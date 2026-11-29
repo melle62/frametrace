@@ -52,6 +52,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   captures; a daily export (02:23 UTC) publishes them to `melle62/frametrace-data`; a daily
   workflow (04:53 UTC) opens a PR that updates the game skills' community-data tables.
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
+- The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
+  repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
 - Not yet: game skills for DayZ and Forza Horizon 6, a settings reader for Forza Horizon 6
   (ForzaTech), settings readers checked on a real Unreal or Unity game, a packaged `.exe`.
 
@@ -92,13 +94,16 @@ Melvin's standing decisions (follow them, don't re-argue them):
   data (`tools/aggregate.py`) or from runs Melvin names himself; research goes in tagged
   "guide" with a link. Don't put your own finding from one session into a skill; write it up
   and let Melvin decide.
-- CS2: never suggest Dynamic Shadows "Sun Only" (a competitive disadvantage). Keep Boost
-  Player Contrast on.
+- CS2: never suggest Dynamic Shadows "Sun Only" (a competitive disadvantage) or Global Shadow
+  Quality "Low" (Medium is the lowest; Low's shorter player-shadow distance isn't worth it).
+  Keep Boost Player Contrast on.
 - Answers stay short: one code-fenced block, what to change and what the last change did.
 - The UI stays "elegantly simple". Collect all shared data; only trusted data reaches skills.
 - The goal stays out of the captures rail: it shapes the report for the AI, not the benchmark.
 - Users will keep Discord running: recommend Discord settings that cut its cost, each one
   benchmarked first, instead of telling them to quit it.
+- Every PR ends "ready for Melvin" with its docs up to date; smaller improvements are done in
+  the loop, never left as "optional" for him. He comments or merges (section 9).
 
 ## 4. Setup and commands (Windows, PowerShell)
 
@@ -196,8 +201,8 @@ benchmarking.
 | | Claude | Grok Bot |
 |---|---|---|
 | Runs in | claude.ai Project "Frametrace" and cloud sessions; on the dev PC (its files and screen) through the Claude desktop app while Melvin has it open | a cloud computer, also while the PC is off |
-| Knows | the full history (the Project's handover doc), Melvin's skills, Supabase | this file, the public repo and dataset, the web |
-| Does | big features end to end, design, skills, data analysis, reviews, the decision log, Windows checks on the dev PC | two Bots: Research (dataset + web → study logs) and Skills (study logs → PRs on `skills/`) |
+| Knows | the full history (`docs/project/`), Melvin's skills, Supabase | this file, `docs/project/`, `bots/`, the public repo and dataset, the web |
+| Does | big features end to end, design, data analysis, Windows checks on the dev PC, and the task "Frametrace PRs" (`bots/claude.md`): reviews skill PRs, works report PRs | two Bots: Research (dataset + web → study logs, the daily improvement report) and Skills (study logs → PRs on `skills/`; opens the report PR) |
 | Can't | in a cloud session: run the window, PresentMon or a game (Linux, no GPU) | run Frametrace or a game; touch app code |
 
 How work moves between them:
@@ -206,20 +211,28 @@ How work moves between them:
    tested (commands, and "on Windows: yes/no"); **Not checked on Windows** (a list: Claude goes
    through it on the dev PC, or Melvin does); follow-ups; and `Made with: Claude | Grok Bot`.
 2. **One agent per branch.** Never commit to another agent's branch unless Melvin asks.
-   Branch names: `feature/<slug>` or `fix/<slug>`.
+   Branch names: `feature/<slug>` or `fix/<slug>`. Two exceptions: a report PR
+   (`feature/report-<YYYYMMDD>`) is opened by the Skills Bot and worked by Claude, and
+   Claude's task may finish a Claude PR whose head commit is over 30 minutes old.
 3. **Check before you start.** `git fetch`, then look at open PRs. If one touches the files you
    need (above all `gui.py`, `report.py`, `summary.py`, `skills/frametrace/SKILL.md`), stop and
    ask Melvin, or build on that branch with his OK.
-4. **Small PRs, rebased on `main`** before review. Claude reviews big or risky PRs, and the
-   Skills Bot's, when Melvin pastes the link into the Claude Project.
-5. **Keep this file true.** A PR that changes the state in section 2, a rule or a command
-   updates this file in the same PR. Claude keeps the long log in the Project's handover doc.
+4. **Small PRs, rebased on `main`** before review. Claude's task "Frametrace PRs" picks up
+   every open PR on a `feature/` branch on its own (`bots/claude.md`); nobody pastes links.
+5. **Keep the docs true, in the same PR.** A PR that changes the state in section 2, a rule or
+   a command updates this file. Every PR adds `docs/project/log/<YYYY-MM-DD>-<slug>.md` and
+   fixes any `docs/project/` doc it makes wrong; Claude folds merged entries into
+   `docs/project/handover.md` daily. The claude.ai Project syncs the repo, so no doc is kept
+   anywhere else.
 6. **Grok Bots stay in their lanes.** The Research Bot only reads (the dataset, the web) and
    keeps one study log per game in the general skill's format, every entry tagged measured
    (community), seen (dataset), guide (with a link) or unknown. The Skills Bot turns those logs
-   into PRs that change `skills/` only (through a Cursor cloud agent, after Melvin's OK):
+   into PRs that change `skills/` only (through a Cursor cloud agent), plus each PR's
+   `docs/project/log/` entry, and opens the daily report PR (only its `docs/reports/` file):
    never app code, never the community-data tables.
    Measured numbers in a skill still come only from `tools/aggregate.py`.
+7. **Instructions live in `bots/`.** Each AI reads its standing instructions from `bots/` on
+   `main` every run (`bots/README.md`). Change them through a PR like any other file.
 
 ## 10. Task queue
 
@@ -242,18 +255,21 @@ order:
 
 **Claude:** the Windows queue above; review the Skills Bot's PRs; game studies for DayZ and
 Forza Horizon 6 with the general skill (Melvin does the runs); next engine readers (ForzaTech
-for FH6 first: the file and its menu map are in the Project doc `claude/frametrace-fh6-config.md`);
-data checks after exports; the handover doc.
+for FH6 first: the file and its menu map are in `docs/project/fh6-config.md`); data checks
+after exports; the daily report PRs (`bots/claude.md`, section 2).
 
-**Grok Bot, Research:** a daily digest of the shared dataset (06:10 Stockholm, after the export)
-and a weekly game-research run (Forza Horizon 6, then DayZ, then CS2 updates). Its "Not
-measured yet" run plans are Melvin's benchmark queue. Engine findings go to its Reader notes,
+**Grok Bot, Research:** a daily digest of the shared dataset (06:10 Stockholm, after the export),
+a daily game-research run (06:40; Forza Horizon 6, then DayZ, then CS2 updates) and a daily
+improvement report (08:05, `docs/project/improvement-report.md`). The report's tests are
+Melvin's benchmark queue. Engine findings go to its Reader notes,
 which become per-engine settings readers here.
 
-**Grok Bot, Skills:** plans changes to `skills/` from the study logs, waits for Melvin's OK in
-chat, then hands each one to a Cursor cloud agent, which opens one PR per game (branch
-`feature/skill-<slug>-<date>`) after `tools/sync_skills.py --check`, `pytest` and
-`ruff check .`. Claude reviews each PR, then Melvin verifies and merges. No GitHub token sits
+**Grok Bot, Skills:** plans changes to `skills/` from the study logs and hands each one to a
+Cursor cloud agent, which opens one PR per game (branch `feature/skill-<slug>-<date>`, with its
+`docs/project/log/` entry) after `tools/sync_skills.py --check`, `pytest` and `ruff check .`.
+Claude reviews each PR in a loop until "ready for Melvin"; Melvin merges. At 08:40 it opens
+the day's improvement report as a PR (`feature/report-<YYYYMMDD>`, only
+`docs/reports/<YYYY-MM-DD>-improve.md`). No GitHub token sits
 on the Bots' shared computer; a ruleset on `main` requires a pull request.
 
 ## 11. Ideas, not decided

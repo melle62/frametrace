@@ -1,0 +1,164 @@
+# Frametrace: handover
+
+The long-lived state of the project, for any AI picking it up. AGENTS.md has the rules; this
+doc has the state, the decisions and why. Every PR adds an entry to `docs/project/log/`;
+Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
+Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
+
+**Status (2026-11-29):** alpha. `main` = PR #22 (`76be5f4`, daily community data). No open PRs
+before the docs-in-repo PR. `pytest` on Linux: 143+ pass. CI on Windows, Python 3.10 and 3.13.
+Dataset `data` `929dcc4`: 61 captures, 20 comparisons, 1 trusted contributor (Melvin), 3
+usable one-change pairs (CS2, Dust Benchmark).
+
+## Docs
+
+| Doc | What |
+|---|---|
+| `docs/project/ai-team.md` | who does what, Claude's PR task, schedules, loop tests |
+| `docs/project/improvement-report.md` | the Research Bot's daily report and its prompt |
+| `docs/project/trial-runs.md` | how Melvin benchmarks so pairs count |
+| `docs/project/fh6-config.md` | FH6's settings file, for the ForzaTech reader |
+| `docs/project/log/` | one entry per PR |
+| `docs/reports/` | the daily improvement reports |
+| `docs/data.md`, `docs/presentmon.md` | data pipeline; PresentMon findings and thresholds |
+| `bots/` | each AI's standing instructions |
+
+Records of finished work stay in the claude.ai Project as history (not updated): captures feed
+(PR #8, #11, #13), benchmark tags and multi-select (PR #17, #18), data collection (PR #6) and
+its revision (PR #19, #20, frametrace-data #1, PR #22), the Cursor trial, the AGENTS.md draft,
+the old review-task prompt (v1-v3).
+
+## What it is
+
+An open-source, lightweight game benchmark for Windows that tells you **which in-game settings
+to change** for a goal you pick. The loop:
+
+1. Pick a goal: higher average FPS, higher 1% lows, lower latency, less stutter, or a target FPS
+   at the best quality.
+2. Benchmark a repeatable scene (hotkey, PresentMon).
+3. Frametrace names the game, reads its graphics settings where it can, and writes one report
+   that is a **ready-made prompt** for any AI.
+4. The AI answers in one short block: 1-3 in-game changes, tried one per run.
+5. Change one, capture again, compare: better for the goal or not (outside run-to-run noise),
+   and the next step.
+
+The idea came from a real CPU upgrade (Ryzen 7 7700 → 7800X3D): comparing CS2 before and after,
+and spotting a RAM speed problem (EXPO off), took a lot of manual work.
+
+## Direction and Melvin's decisions
+
+- **Not a bottleneck finder** (corrected 2026-11-26). The bottleneck split is evidence that
+  tells the AI which kind of setting can move the frame rate, not the headline.
+- **Current settings:** read config files per engine, fall back to asking the user (paste or
+  screenshot). **Goals:** all five. **Delivery:** copy-paste prompt; built-in API calls maybe
+  later as Pro.
+- **Skills:** a game skill per tested game, plus one general skill that runs a game study
+  before a game gets its skill (DayZ, FH6 next).
+- **Data:** "collect all data available and then aggregate the high quality contributors…
+  All data we collect is valuable." Opt-in upload to a Supabase inbox, public export to
+  `melle62/frametrace-data`; consent asked once; privacy contact = GitHub issues.
+- **Answers:** a short text block (what to change, what happened vs the last run), in
+  Frametrace's instrument voice.
+- **Simple:** the UI stays "elegantly simple". The goal stays out of the captures rail.
+- **Runs don't auto-group:** Melvin bundles runs himself.
+- **Skills change only through a PR Melvin merges.** Measured numbers come from
+  `tools/aggregate.py` or runs he names; research goes in tagged "guide" with a link.
+- **CS2 stances:** never suggest Dynamic Shadows "Sun Only" or Global Shadow Quality "Low"
+  (Medium is the lowest); keep Boost Player Contrast on.
+- **Discord:** users keep it running, so recommend Discord settings that cut its cost, each
+  benchmarked first. Hardware Acceleration off is the recommendation for now.
+- **PRs (2026-11-29):** every PR from Claude or a Grok Bot ends "ready for Melvin" with docs
+  up to date; smaller improvements are done in the loop, not left for him; the daily
+  improvement report lands as a PR that Claude works. See `docs/project/ai-team.md`.
+
+## What's built
+
+- **Window** (`python -m frametrace` or `Frametrace.bat`): top bar (status lamp, Start capture,
+  Dark / Light); a rail with RECORDING (Benchmark tag field first, folds) and the captures list
+  as a tree (headings → runs and bundles → a bundle's runs), drag to bundle or move, Ctrl+click
+  multi-select with Delete / Ctrl+G / Esc; tabs Summary, Report, Game, System, Compare; the goal
+  in the action row next to Copy; a game profile page with the best setup and Copy profile.
+- **Analysis:** average, 1% / 0.1% lows (present-to-present and CPU-side), worst second,
+  per-second FPS, hitches, GPU/CPU/waiting split, cap detection, present mode, VSync, tearing,
+  PC latency (Reflex markers).
+- **Game identification:** Steam manifest, else exe version resource, else window title; engine
+  from shipped files. **Settings readers** per engine: Source 2 (checked on CS2), Unreal and
+  Unity (unverified on real installs). Privacy filter drops IDs, paths, e-mail.
+- **System info:** CPU, GPU and driver, RAM speed vs kit, board and BIOS, OS, displays, power
+  plan, Game Mode, HAGS, memory integrity.
+- **Sharing:** opt-in, scrubbed `result.json` + the game's CSV rows; bundles and benchmark tags
+  included; `share-preview` CLI. Inbox: Supabase project `frametrace` (ref
+  `hompvqrkzyoeljcrastw`, eu-north-1). Export daily 02:23 + 04:17 UTC to the `data` branch;
+  aggregate daily 04:53 UTC opens a PR with the community tables. Details: `docs/data.md`.
+- **Skills:** `skills/frametrace` (general, game studies, shared rules, answer templates) and
+  `skills/frametrace-cs2` (tested on one PC, build 26879581). Every report ends with a `Skill:`
+  link to the live SKILL.md. Account copies in Melvin's Claude account don't follow the repo:
+  refresh them after a skill PR merges.
+- **Saved captures:** `Documents\Frametrace\captures\<date>-<game>\` (raw CSV, `result.json`,
+  `report.md`, `trace.json`). CLI: `report`, `compare`, `inspect`, `share-preview`.
+
+## Key numbers and rules
+
+- Compare noise bands (two identical CS2 runs): average and median 1%, lows and P99 3%, 0.1%
+  low and worst second 5%, max frame time 15%, hitch time 0.2 pp, PC latency 3% / 5%, seconds
+  at target 3 pp.
+- GPU-limited: GPU busy ≥ 90% of the frame. Hitch: ≥ 2× the median of 30 neighbours each side
+  and ≥ 4 ms longer. Capped: GPU headroom and per-second FPS pinned. No CPU ceiling.
+- A pair counts as a setting's cost only if `tools/aggregate.py` finds it usable: same system,
+  display, benchmark tag, settings read on both, clean runs, exactly one setting changed.
+
+## Findings on the dev PC
+
+- **CS2 validation** (benchmark map): CPU-side 1% low within 1-1.5% of VProf; repeatable
+  (r 0.996); GPU-limited 97.6%; Frametrace costs nothing measurable. Reflex Off / On / On +
+  Boost: PC latency median 7.25 / 6.83 / 6.30 ms, FPS 430 / 427 / 414.
+- **Discord's Hardware Acceleration** caused the clean/hitchy split (1% low 229 FPS with
+  Discord quit, 155 on defaults with hitches ~105 ms apart, 214 with it off).
+- **Measured community pairs** (Dust Benchmark, RTX 4070 Ti SUPER, 1920×1440, 1 person): High
+  Dynamic Range Quality → Performance +3.0% avg; Global Shadow Quality Medium → Low +3.2%,
+  Low → Medium −3.3%.
+- **Combined change** (2026-11-26): Particle High → Low, MSAA 4X → 2X, AO → Disabled together
+  cut GPU busy 12%; each one alone is unmeasured (the 2026-11-29 report's tests 1-3).
+- **Grok Bot window** draws ~224 frames/s: close it while benchmarking.
+- **Anubis Deathmatch** (2026-11-26): every run after Base ~30% lower on 1% lows from hitches
+  on a ~105 ms rhythm, likely Discord; live play spreads wider than the benchmark map.
+
+## Technical notes and risks
+
+- PresentMon 2.6.0 console, three CSV schemas (trust the header, not Intel's README); needs
+  admin or "Performance Log Users". Debloated Windows: HTTPS falls back to `curl.exe`.
+- Anti-cheat: CS2 (VAC) works; DayZ (BattlEye) unverified.
+- HAGS can overstate GPU busy (its registry value is missing on the dev PC); DLSS Frame
+  Generation frames aren't labelled.
+- Cloud sessions: attach `melle62/frametrace` with push through add_repo; GraphQL is blocked,
+  use REST; workflow dispatch through the API is refused (403). A Claude session can't edit a
+  scheduled task Melvin created, so task prompts point at files in `bots/`.
+- GitHub schedules can run hours late (the export on 2026-11-27 and 2026-11-29).
+
+## Open questions
+
+- Which AIs handle the prompt and answer block best? Does a pasted skill help non-Claude AIs?
+- Typing or pasting settings for games without a reader?
+- An app check for other apps drawing frames and steady-interval hitches (AGENTS.md
+  section 11)?
+- How to make the export reliably precede the 06:10 digest?
+
+## Next steps
+
+1. Trial runs from the daily report (2026-11-29: Particle, MSAA, AO one at a time on Dust;
+   Global Shadow Quality High → Medium).
+2. Windows checks of PR #11, #13, #17, #18, #19 (lists in AGENTS.md section 2).
+3. The ForzaTech settings reader for FH6, then FH6 one-change runs.
+4. Game studies: DayZ (BattlEye, no built-in benchmark) and FH6.
+5. An Unreal and a Unity game on the dev PC to check those readers.
+6. Package as an `.exe` (PyInstaller) with PresentMon, its notices, fonts and icon.
+
+## Latest changes
+
+Folded in from `docs/project/log/` (newest first):
+
+- 2026-11-29: docs, bot rules and improvement reports moved into the repo; one Claude task
+  for all PR kinds (`bots/claude.md`).
+- 2026-11-29: PR #22, community tables daily (04:53 UTC); first CS2 community table.
+- 2026-11-28: PR #21 (measured HDR and shadow pairs), PR #20 (tests never share), PR #19 (bundles
+  and benchmark tags in sharing and aggregation).
