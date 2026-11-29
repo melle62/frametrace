@@ -517,6 +517,10 @@ def test_a_compared_bundle_is_shared_as_its_runs_combined(tmp_path):
     sharer.note_pair(a2, b, "avg_fps", None, a_runs=[a1, a2], a_bundle="20261127-220240-cs2")
     # a bundle compared with one of its own runs gets its own key, not "x~x"
     sharer.note_pair(a2, a2, "avg_fps", None, a_runs=[a1, a2], a_bundle="20261127-220240-cs2")
+    # a run compared with itself (no bundle on either side) is never noted
+    sharer.note_pair(b, b, "avg_fps", None)
+    sharer.note_pair(b, b, "avg_fps", None, a_runs=[b], a_bundle="20261127-221000-cs2")
+    assert len(sharer.state["pairs"]) == 2
     assert sharer.sync(caps).error is None
     keys = [c[2] for c in server.calls if c[:2] == ("share", "comparison")]
     assert keys == [

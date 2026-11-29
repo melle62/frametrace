@@ -5,8 +5,8 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-11-29):** alpha. `main` = PR #22 (`76be5f4`, daily community data). No open PRs
-before the docs-in-repo PR. `pytest` on Linux: 143+ pass. CI on Windows, Python 3.10 and 3.13.
+**Status (2026-11-29):** alpha. `main` = PR #23 (`58fa223`, docs in the repo). Open: PR #24
+(the Bots' rules into `bots/`), PR #25 (the first report PR). `pytest` on Linux: 153 pass, 8 skip. CI on Windows, Python 3.10 and 3.13.
 Dataset `data` `929dcc4`: 61 captures, 20 comparisons, 1 trusted contributor (Melvin), 3
 usable one-change pairs (CS2, Dust Benchmark).
 
@@ -157,8 +157,9 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 Folded in from `docs/project/log/` (newest first):
 
-- 2026-11-29: docs, bot rules and improvement reports moved into the repo; one Claude task
-  for all PR kinds (`bots/claude.md`).
+- 2026-11-29: PR #23 (merged), docs, bot rules and improvement reports moved into the repo;
+  one Claude task for all PR kinds (`bots/claude.md`). PR #25 (this report's PR): sharing no
+  longer notes a run compared with itself.
 - 2026-11-29: PR #22, community tables daily (04:53 UTC); first CS2 community table.
 - 2026-11-28: PR #21 (measured HDR and shadow pairs), PR #20 (tests never share), PR #19 (bundles
   and benchmark tags in sharing and aggregation).
