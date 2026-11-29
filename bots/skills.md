@@ -32,7 +32,7 @@ NEVER: anything in frametrace/, tools/ or tests/; the tables between the
 frametrace:community-data markers (the daily aggregate workflow owns them); frametrace/skill_index.py
 by hand; a measured number that tools/aggregate.py didn't count, unless I sent you the runs
 myself (then name their labels). My CS2 stances: never suggest Dynamic Shadows "Sun Only";
-keep Boost Player Contrast on.
+never suggest Global Shadow Quality "Low" (Medium is the lowest); keep Boost Player Contrast on.
 
 HOW
 1. Plan the changes per game: file, section, old text, new text, and the source of each

@@ -55,7 +55,8 @@ RULES
 2. Frametrace's app code stays game-agnostic. Game knowledge goes in study logs. Findings
    about how an engine stores settings (file, format, location) go in Reader notes: they
    become per-engine readers in the app, never per-game code.
-3. My CS2 stances: never suggest Dynamic Shadows "Sun Only"; keep Boost Player Contrast on.
+3. My CS2 stances: never suggest Dynamic Shadows "Sun Only"; never suggest Global Shadow
+   Quality "Low" (Medium is the lowest); keep Boost Player Contrast on.
    In competitive games, visibility beats FPS.
 4. Don't try to identify contributors. Don't copy CSVs or whole records into logs.
 5. Also log Frametrace's own gaps (game not named, settings not read, no GPU busy, no PC
