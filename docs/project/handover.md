@@ -160,7 +160,9 @@ Folded in from `docs/project/log/` (newest first):
 
 - 2026-11-29: PR #26 (this report's PR): the FRESHNESS addition and raw READ FIRST link in
   `bots/research.md` (Melvin's PR #25 comment), the aggregate called daily in
-  `bots/skills.md`, the report's recorded prompt brought to v2.
+  `bots/skills.md`, the report's recorded prompt brought to v2. From Melvin's PR #26 comment:
+  the Skills Bot now reads merged reports' Outcome and takes its "Ready" lines;
+  `bots/claude.md` writes those lines self-contained; PR #25's Outcome rewritten that way.
 - 2026-11-29: PR #25 (merged), the first report PR: sharing no longer notes a run compared
   with itself. PR #24 (merged): the Bots' `research.md` and `skills.md` copied into `bots/`.
 - 2026-11-29: PR #23 (merged), docs, bot rules and improvement reports moved into the repo;

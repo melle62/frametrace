@@ -102,7 +102,10 @@ the branch is Claude's: you do the work on it, and Melvin comments or merges.
      and small, clearly scoped app or tool fixes (roughly under 100 changed lines, with a
      test). Smaller and "optional" improvements count: do them.
    - **Skills Bot:** skill-file items. Don't edit `skills/` here; skill changes go through the
-     Skills Bot's own PR and section 1. Say whether the report already calls the item ready.
+     Skills Bot's own PR and section 1. The Skills Bot reads the merged report's Outcome
+     (`bots/skills.md`, INPUTS), not this PR's comments, so in the Outcome write each item as
+     one self-contained line it can hand to an agent as is: file, line, what to change, why,
+     ending "Ready" or "Waits on <what>". Never call an item optional.
    - **Melvin:** tests to run (copy the report's TODAY line and the test list as is), bigger
      app features (AGENTS.md section 11 says they need his go: write one line on what it
      would take), and anything that would change one of his standing decisions.
@@ -112,7 +115,8 @@ the branch is Claude's: you do the work on it, and Melvin comments or merges.
 3. Docs, always: add the log entry for this PR (check k), fold the log entries of PRs merged
    since the last report into `docs/project/handover.md` (its status line and the sections
    they change), update any other `docs/project/` doc the work makes wrong, and add the
-   report's outcomes as a short "Outcome" section at the end of the report file.
+   report's outcomes as a short "Outcome" section at the end of the report file (Skills Bot
+   items in the step 2 format).
 4. Run `python tools/sync_skills.py --check`, `pytest` and `ruff check .`. Commit with a
    subject in sentence case (AGENTS.md section 12) and the trailer `Claude-Work: yes`, then
    push to the PR's branch.

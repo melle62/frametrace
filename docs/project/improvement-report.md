@@ -10,8 +10,9 @@ Then (since 2026-11-29): the Skills Bot opens it as a PR at 08:40 (`docs/reports
 section 2). Melvin runs the tests, and comments on or merges the PR.
 
 Why 08:05: the 06:40 research run may start 15 min late and on 2026-11-29 finished at 07:05.
-The Skills Bot reads the study logs, not this report, so running after its 07:40 routine costs
-nothing and lets the report see that morning's skill PRs.
+The Skills Bot reads the study logs and, since PR #26, the Outcome of merged reports (its
+"Skills Bot" lines marked "Ready"), not the report itself, so running after its 07:40 routine
+costs nothing and lets the report see that morning's skill PRs.
 
 ## The prompt (as saved, v2)
 
