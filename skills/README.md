@@ -57,5 +57,5 @@ Each game skill (and the template) has a table between `frametrace:community-dat
 under "Measured costs". It's generated from the shared
 [Frametrace dataset](https://github.com/melle62/frametrace-data) by `tools/aggregate.py`:
 one-change comparisons by trusted contributors only, each person's runs counted once, with
-the GPUs and resolutions behind every row. Don't edit it by hand; a weekly workflow opens a
+the GPUs and resolutions behind every row. Don't edit it by hand; a daily workflow opens a
 PR when it changes. How runs are judged: [docs/data.md](../docs/data.md).
