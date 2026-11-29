@@ -378,7 +378,9 @@ class Sharer:
 
         fa / fb: the run standing for each side; a_runs / b_runs: a bundle's runs that count
         (oldest first) and its id, so the shared comparison is the one the Compare view
-        showed."""
+        showed. A run compared with itself says nothing, so it isn't noted."""
+        if fa == fb and not any(r and len(r) > 1 for r in (a_runs, b_runs)):
+            return
         key = comparison_id(
             fa,
             fb,

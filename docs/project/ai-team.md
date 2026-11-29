@@ -114,7 +114,8 @@ Grok Bot and Cursor cloud agents share one weekly usage pool on the X Subscripti
 
 1. AGENTS.md section 10 said game research is weekly: fixed in the docs-in-repo PR.
 2. From the first report: the CS2 skill's `5edc7d2` cites (lines 299, 435) → `929dcc4`
-   (Skills Bot); the FRESHNESS addition for "no export started today" (`bots/research.md`,
-   once it is in the repo).
+   (Skills Bot); the FRESHNESS addition for "no export started today" and the READ FIRST raw
+   link (`bots/research.md`, once PR #24 has put it in the repo; text in
+   `docs/reports/2026-11-29-improve.md`, section 3, item 2).
 3. FH6 settings reader (ForzaTech) and an app check for other apps drawing frames.
 4. Turn on "Automatically delete head branches" (merged branches pile up).
