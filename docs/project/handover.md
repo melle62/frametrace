@@ -5,8 +5,9 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-11-29):** alpha. `main` = PR #23 (`58fa223`, docs in the repo). Open: PR #24
-(the Bots' rules into `bots/`), PR #25 (the first report PR). `pytest` on Linux: 153 pass, 8 skip. CI on Windows, Python 3.10 and 3.13.
+**Status (2026-11-29):** alpha. `main` = PR #25 (`08608c1`, the first report PR). Open: PR #26
+(the second report PR). `pytest` on Linux: 153 pass, 8 skip. CI on Windows, Python 3.10 and
+3.13.
 Dataset `data` `929dcc4`: 61 captures, 20 comparisons, 1 trusted contributor (Melvin), 3
 usable one-change pairs (CS2, Dust Benchmark).
 
@@ -141,7 +142,7 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 - Typing or pasting settings for games without a reader?
 - An app check for other apps drawing frames and steady-interval hitches (AGENTS.md
   section 11)?
-- How to make the export reliably precede the 06:10 digest?
+- How to make the export reliably precede the 06:10 digest? (The digest now flags it.)
 
 ## Next steps
 
@@ -157,9 +158,15 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 Folded in from `docs/project/log/` (newest first):
 
+- 2026-11-29: PR #26 (this report's PR): the FRESHNESS addition and raw READ FIRST link in
+  `bots/research.md` (Melvin's PR #25 comment), the aggregate called daily in
+  `bots/skills.md`, the report's recorded prompt brought to v2. From Melvin's PR #26 comment:
+  the Skills Bot now reads merged reports' Outcome and takes its "Ready" lines;
+  `bots/claude.md` writes those lines self-contained; PR #25's Outcome rewritten that way.
+- 2026-11-29: PR #25 (merged), the first report PR: sharing no longer notes a run compared
+  with itself. PR #24 (merged): the Bots' `research.md` and `skills.md` copied into `bots/`.
 - 2026-11-29: PR #23 (merged), docs, bot rules and improvement reports moved into the repo;
-  one Claude task for all PR kinds (`bots/claude.md`). PR #25 (this report's PR): sharing no
-  longer notes a run compared with itself.
+  one Claude task for all PR kinds (`bots/claude.md`).
 - 2026-11-29: PR #22, community tables daily (04:53 UTC); first CS2 community table.
 - 2026-11-28: PR #21 (measured HDR and shadow pairs), PR #20 (tests never share), PR #19 (bundles
   and benchmark tags in sharing and aggregation).

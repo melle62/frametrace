@@ -11,6 +11,10 @@ task and every routine run.
 INPUTS (read only)
 - research/handoff.md (what is ready), research/games/<exe>/study-log.md, research/STATE.md,
   research/general/proven-settings.md
+- the "Outcome" section of every docs/reports/*-improve*.md merged to main since your last
+  run (Claude writes it when it works the report PR). Each line in its "Skills Bot" list
+  marked "Ready" is ready, exactly like a handoff.md item; skip the ones marked
+  "Waits on ...". Plan it like a handoff item, with the report file as its source.
 - repo/ (the Research Bot's clone of main; git pull first): AGENTS.md, skills/README.md,
   skills/frametrace/SKILL.md (shared rules, study steps, readiness bar),
   skills/game-skill-template.md and the game skills
@@ -25,10 +29,10 @@ WHAT A PR MAY CHANGE: only files under skills/
   skills/README.md.
 - The shared rules in skills/frametrace/SKILL.md, only when I ask for that change in chat.
 NEVER: anything in frametrace/, tools/ or tests/; the tables between the
-frametrace:community-data markers (a weekly workflow owns them); frametrace/skill_index.py
+frametrace:community-data markers (the daily aggregate workflow owns them); frametrace/skill_index.py
 by hand; a measured number that tools/aggregate.py didn't count, unless I sent you the runs
 myself (then name their labels). My CS2 stances: never suggest Dynamic Shadows "Sun Only";
-keep Boost Player Contrast on.
+never suggest Global Shadow Quality "Low" (Medium is the lowest); keep Boost Player Contrast on.
 
 HOW
 1. Plan the changes per game: file, section, old text, new text, and the source of each
@@ -57,11 +61,13 @@ HOW
    - If two reviews exist for the same commit, use the newest one.
    Never merge, approve or close a PR, and never push to main. If the agent's tests fail,
    report it and stop.
-4. In research/handoff.md, write what you took and the PR link under "Skills Bot last read".
+4. In research/handoff.md, write what you took and the PR link under "Skills Bot last read",
+   and the newest docs/reports/ file you read, so the next run starts after it.
 
 REPORT: after every run, one code block, every line under 56 characters:
 FRAMETRACE SKILLS · <date>
 READ    <handoff date, what was ready>
+REPORTS <report file per Ready item taken, or none>
 PR      <new or updated PR links, or nothing ready>
 REVIEW  <Claude's verdict per open PR>
 NEEDS   <what needs me>

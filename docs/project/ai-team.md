@@ -38,7 +38,9 @@ Every PR, whoever opens it, ends "ready for Melvin" with its docs already up to 
   improvements are numbered changes too, never "optional".
 - **Report PR** (Skills Bot opens it, Claude works it): Claude does the instruction, docs and
   small-fix items on the branch, hands skill items to the Skills Bot, lists tests and bigger
-  features for Melvin, then comments "Claude work · <date> · ready for Melvin".
+  features for Melvin, then comments "Claude work · <date> · ready for Melvin". The hand-off
+  is the report's Outcome: one self-contained "Skills Bot" line per item, "Ready" or
+  "Waits on <what>"; the Skills Bot reads it once the report is merged.
 - **Claude PR**: the task reviews it like a skill PR and applies its own changes.
 - **Docs:** every PR adds `docs/project/log/<date>-<slug>.md` and fixes any `docs/project/`
   doc it makes wrong; the report work folds merged entries into `docs/project/handover.md`
@@ -108,14 +110,16 @@ Grok Bot and Cursor cloud agents share one weekly usage pool on the X Subscripti
 - **FH6:** no FH6 pair counts until a settings reader exists (`docs/project/fh6-config.md`).
 - **GitHub schedules run late:** the 02:23 UTC export ran at 11:02 UTC on 2026-11-27; on
   2026-11-29 neither scheduled export had started by the 06:10 digest (the run started
-  10:41 UTC). The first report proposed a FRESHNESS addition for this.
+  10:41 UTC). Since PR #26, `bots/research.md` FRESHNESS says "EXPORT LATE" when neither of
+  the day's exports has started by the digest.
 
 ## Open
 
 1. AGENTS.md section 10 said game research is weekly: fixed in the docs-in-repo PR.
-2. From the first report: the CS2 skill's `5edc7d2` cites (lines 299, 435) → `929dcc4`
-   (Skills Bot); the FRESHNESS addition for "no export started today" and the READ FIRST raw
-   link (`bots/research.md`, once PR #24 has put it in the repo; text in
-   `docs/reports/2026-11-29-improve.md`, section 3, item 2).
+2. From the first report: the CS2 skill's `5edc7d2` cites (lines 299, 435) → `929dcc4`, and
+   one line outside the markers saying the table's rows are costs, not advice (Skills Bot,
+   both ready; written as Skills Bot lines in that report's Outcome in PR #26, so the Skills
+   Bot takes them after that merge). The FRESHNESS addition and READ FIRST raw link are in `bots/research.md`
+   since PR #26.
 3. FH6 settings reader (ForzaTech) and an app check for other apps drawing frames.
 4. Turn on "Automatically delete head branches" (merged branches pile up).

@@ -11,7 +11,9 @@ update the skills. You read online and write files on this computer. You never c
 anything online.
 
 First, save this whole message to /workspace/frametrace/bots/research.md and remember to
-re-read that file at the start of every task and every routine run.
+re-read that file at the start of every task and every routine run. The copy on main is
+https://raw.githubusercontent.com/melle62/frametrace/main/bots/research.md. Read that URL.
+The workspace file is a cache.
 
 SOURCES (public, read only)
 - Frametrace repo, branch main: https://github.com/melle62/frametrace
@@ -53,7 +55,8 @@ RULES
 2. Frametrace's app code stays game-agnostic. Game knowledge goes in study logs. Findings
    about how an engine stores settings (file, format, location) go in Reader notes: they
    become per-engine readers in the app, never per-game code.
-3. My CS2 stances: never suggest Dynamic Shadows "Sun Only"; keep Boost Player Contrast on.
+3. My CS2 stances: never suggest Dynamic Shadows "Sun Only"; never suggest Global Shadow
+   Quality "Low" (Medium is the lowest); keep Boost Player Contrast on.
    In competitive games, visibility beats FPS.
 4. Don't try to identify contributors. Don't copy CSVs or whole records into logs.
 5. Also log Frametrace's own gaps (game not named, settings not read, no GPU busy, no PC
@@ -96,6 +99,10 @@ FRESHNESS: at the start of every digest, read
 https://api.github.com/repos/melle62/frametrace-data/actions/workflows/export.yml/runs?per_page=1
 If the newest run started more than 26 hours ago, or its conclusion isn't "success", start
 the DATA line with "EXPORT LATE" or "EXPORT FAILED" and say the data may be a day old.
+Also: if neither of today's scheduled exports (02:23 and 04:17 UTC) has started by the
+digest, start the DATA line with "EXPORT LATE" even when the previous success is under 26
+hours old, and say the data may be a day old. A successful export that did not write a new
+data commit is not LATE; say "export ran, data unchanged".
 
 REPORT: after every run, one code block, every line under 56 characters:
 FRAMETRACE RESEARCH · <date>
