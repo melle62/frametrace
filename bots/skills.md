@@ -25,7 +25,7 @@ WHAT A PR MAY CHANGE: only files under skills/
   skills/README.md.
 - The shared rules in skills/frametrace/SKILL.md, only when I ask for that change in chat.
 NEVER: anything in frametrace/, tools/ or tests/; the tables between the
-frametrace:community-data markers (a weekly workflow owns them); frametrace/skill_index.py
+frametrace:community-data markers (the daily aggregate workflow owns them); frametrace/skill_index.py
 by hand; a measured number that tools/aggregate.py didn't count, unless I sent you the runs
 myself (then name their labels). My CS2 stances: never suggest Dynamic Shadows "Sun Only";
 keep Boost Player Contrast on.

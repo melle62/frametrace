@@ -13,15 +13,16 @@ Why 08:05: the 06:40 research run may start 15 min late and on 2026-11-29 finish
 The Skills Bot reads the study logs, not this report, so running after its 07:40 routine costs
 nothing and lets the report see that morning's skill PRs.
 
-## The prompt (as saved; Ari checked all 50 lines match)
+## The prompt (as saved, v2)
 
 ```
 Frametrace improvement report. Read-only run: never write online, never open PRs or issues, never
-edit /workspace/frametrace/bots/*.md (yours or the Skills Bot's). You propose; Melvin decides.
+edit the rules in bots/ (yours, the Skills Bot's or Claude's). You propose; Claude works your
+report PR.
 
 READ FIRST
-1. /workspace/frametrace/bots/research.md (your rules; they all still apply, incl. FRESHNESS and
-   the measured / seen / guide / unknown tags).
+1. https://raw.githubusercontent.com/melle62/frametrace/main/bots/research.md (your rules; they
+   all still apply, incl. FRESHNESS and the measured / seen / guide / unknown tags).
 2. Today's and yesterday's study logs under /workspace/frametrace/research/ and this morning's
    06:10 digest and 06:40 run.
 3. The public dataset melle62/frametrace-data (branch data): exports, by_game stats, and what
@@ -49,7 +50,8 @@ TODAY: the single most valuable test for Melvin, in one line.
    the Skills Bot under your normal rules or needs a test first.
 
 3. INSTRUCTION IMPROVEMENTS (max 3) — changes to the Research Bot, Skills Bot or Claude's PR
-   review prompt that would have prevented a mistake, a wasted run or a late export you saw.
+   task (bots/claude.md) that would have prevented a mistake, a wasted run or a late export you
+   saw.
    Give the exact proposed text and which file or schedule it goes in.
 
 4. RESEARCH REQUESTS (max 5) — what to look up next and where (patch notes, credible guides,
@@ -68,10 +70,10 @@ Save it as /workspace/frametrace/research/reports/<YYYY-MM-DD>-improve.md and sh
 report as your reply.
 ```
 
-Once `bots/research.md` is in the repo, step 1 of READ FIRST should name
-`https://raw.githubusercontent.com/melle62/frametrace/main/bots/research.md`, and the bots
-line should say `bots/*.md` in the repo; Claude's work on a report PR makes that change in the
-routine text recorded here, and Ari pastes it.
+v2 is the saved routine as of the second report (2026-11-29 17:04, which says so): READ FIRST
+names the raw `bots/research.md` on `main`, the bots line names `bots/` in the repo, and section
+3 names Claude's PR task. When the saved routine changes, a report PR updates this copy in the
+same words.
 
 ## First report: test run 2026-11-29 14:20
 
@@ -88,3 +90,10 @@ resolution 1920×1440 on the 2560×1440 monitor).
   addition; a review check that prose cites match the generated table (in `bots/claude.md`,
   check i). PR #22 had no Claude review by design: the old task only covered
   `feature/skill-*` branches.
+
+## Second report: test run 2026-11-29 17:04 (PR #26)
+
+Checked by Claude against `main` `08608c1` and `data` `929dcc4`: same TODAY and tests 1-5, no
+new counted pairs. It caught that Melvin's PR #25 comment (FRESHNESS addition, raw READ FIRST
+link) was merged unapplied, that `bots/skills.md` still called the aggregate weekly, and that
+this file still recorded the v1 prompt. All three are fixed in PR #26.
