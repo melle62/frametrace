@@ -1,11 +1,11 @@
 name: Aggregate dataset
 
-# Weekly: read the shared dataset, score it, and update the game skills' Community data
+# Daily, after the dataset's export (02:23 and 04:17 UTC): read the shared dataset, score it, and update the game skills' Community data
 # tables. Opens a PR when a table changed (never pushes to main). Needs "Allow GitHub Actions
 # to create and approve pull requests" in Settings → Actions → General.
 on:
   schedule:
-    - cron: "41 4 * * 1" # Mondays 04:41 UTC
+    - cron: "53 4 * * *" # every day 04:53 UTC
   workflow_dispatch:
 
 permissions:

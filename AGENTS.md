@@ -49,8 +49,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   right-click (bundle, benchmark, move, delete) and dragging act on all of them; Esc clears.
   Not checked on Windows yet.
 - Live services: a Supabase inbox (project `frametrace`, eu-north-1) receives opt-in shared
-  captures; a daily export (02:23 UTC) publishes them to `melle62/frametrace-data`; a weekly
-  workflow (Mondays 04:41 UTC) opens a PR that updates the game skills' community-data tables.
+  captures; a daily export (02:23 UTC) publishes them to `melle62/frametrace-data`; a daily
+  workflow (04:53 UTC) opens a PR that updates the game skills' community-data tables.
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
 - Not yet: game skills for DayZ and Forza Horizon 6, a settings reader for Forza Horizon 6
   (ForzaTech), settings readers checked on a real Unreal or Unity game, a packaged `.exe`.

@@ -7,7 +7,7 @@
 Everything people share stays in the dataset. This tool reads all of it, judges every
 comparison from the two captures themselves (frametrace/quality.py), and lets only
 one-change comparisons from trusted contributors into the table between the
-`frametrace:community-data` markers of each game skill. The weekly workflow
+`frametrace:community-data` markers of each game skill. The daily workflow
 (.github/workflows/aggregate.yml) runs it and opens a PR when a table changed.
 
 Pairs come from two places: comparisons people opened in the Compare view, and consecutive

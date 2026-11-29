@@ -15,7 +15,7 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
                            data branch: one JSON per submission (no history)
                            releases csv-YYYY-MM: the CSVs
                                         │
-                                        │ weekly: tools/aggregate.py (frametrace/quality.py)
+                                        │ daily: tools/aggregate.py (frametrace/quality.py)
                                         ▼
                          skills/frametrace-<game>/SKILL.md
                            "Community data" table, as a PR to main
@@ -142,7 +142,7 @@ python tools/aggregate.py --data <checkout> --check                       # exit
 python tools/aggregate.py --data <checkout> --report                      # levels, pairs per benchmark
 ```
 
-`.github/workflows/aggregate.yml` runs it every Monday and opens a PR when a table changed.
+`.github/workflows/aggregate.yml` runs it every day at 04:53 UTC, after the export, and opens a PR when a table changed.
 It needs **Settings → Actions → General → Allow GitHub Actions to create and approve pull
 requests** turned on in this repository.
 
