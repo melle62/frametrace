@@ -1056,3 +1056,143 @@ the lit "Analyzing" button (S3-02), the hotkey error drawn as orange text (S3-03
 the keyboard can't reach (S3-04) and dropdown lists in Plex Mono (S3-05). Most P3s are places
 where the window and `components.md` both work but disagree; S3-28 and the Derived Designs are
 where the spec has fallen behind the window.
+
+## Stage 4: the window on the dev PC (2026-11-30)
+
+Branch `fix/design-audit` at `fb92d25` (stage 3). Nothing in the app or the design system was
+changed; this section only records findings. Question: on real hardware, in light mode and at
+125% and 150% (dark mode at 100% was audited earlier the same day, `AGENTS.md` section 2), does
+the window pass hue's screenshot review and the design system's own checks?
+
+### Method
+
+- Rules: hue `SKILL.md` Phase 14 step 2 (screenshot self-review, four questions, both modes),
+  adapted to Frametrace: (a) IBM Plex or a fallback font; (b) the squint test (`SKILL.md:46`)
+  and principles 1, 2 and 7 (`SKILL.md:24-30`); (c) clipped, cramped, or content stranded
+  above dead space; (d) rendered colours against `design-model.yaml`. Then quick validation
+  (`SKILL.md:74`) and workflow step 6, the extremes (`SKILL.md:102`).
+- Machine: the dev PC (`AGENTS.md` section 8), 2560 × 1440 primary OLED, HDR on, Windows 11
+  26H2. The primary display's scale was set in Settings to 100%, 125% and 150% in turn, then
+  back to 100%. Tk picked each one up without signing out: 96, 120 and 144 DPI,
+  `theme.SCALE` 1.0, 1.25 and 1.5.
+- Code: the dev PC's `~\frametrace` checkout. Its `gui.py`, `instruments.py`, `theme.py` and
+  `tools/window_shots.py` equal `main` at `3a2d7e1`; this branch only adds documents.
+- Synthetic views: `python tools/window_shots.py` run unchanged at 100% (S4-01, S4-16 come from
+  that run). Then, at each scale, a wrapper (`shots\stage4\stage4.py` on the dev PC, not
+  committed) that registers the bundled Plex with `theme.load_fonts()` as
+  `python -m frametrace` does and calls `window_shots.shots()`: 35 views × 2 modes × 3 scales,
+  210 shots. The wrapper closes the rename dialog itself (S4-16). Looked at: all 35 light views
+  at 100%, the views that change most with width at 125% and 150% (Summary, its narrow shot,
+  Compare, the wide rail, the rename dialog), and dark wherever the real window didn't cover it.
+- Extremes, built with `window_shots`' own `frames()` and `write_capture()`: 30 FPS (60 s),
+  1000 FPS (30 s), 3600 s at 60 FPS (223,412 frames), 60 s without GPU columns, and an empty
+  captures folder. Each in both modes: Summary top and bottom, Report for the long capture,
+  Compare 30 against 1000 FPS. 12 × 2 × 3 = 72 shots.
+- The real window: `Frametrace.bat` on Melvin's 76 real captures, with his saved settings (the
+  rail dragged to 553 px, so the main column is about 620 px at 100%). At each scale, in both
+  modes: Summary top and bottom, Report, Game, System, Compare top and bottom, the baseline
+  page, the CS2 profile, a row's menu, the goal list; at 100%, Rename (cancelled). A watcher
+  (`shots\stage4\watch.py`) saved the window's pixels each time they changed: 179 grabs, 49
+  looked at. The theme was put back to dark at the end; no capture was changed.
+- (a) The font each type role resolves to, read from Tk (`tkfont.Font.actual()`) at each scale,
+  and whether the five Plex families are installed system-wide. (b) The Summary in both modes
+  and a CPU-limited run blurred 6 px at 100%; at 125% and 150%, the same views by eye (the
+  layout only scales). (d) Every colour counted and matched to the nearest token resolved from
+  `design-model.yaml` in the Summary at 100% and 125% and Compare at 150%, both modes, and in
+  real-window grabs at 100%; trace, primary button, selected edge, tab underline, split bar,
+  screen and panels sampled by hand.
+- Caveats. While Claude holds the screen, the desktop app draws an orange glow at the screen's
+  edges; it tints the left and top edges of the unchanged tool run at 100%, the first dark shots
+  at 125% and the bottom of the 150% real window (none of the findings rests on it). With HDR on,
+  the computer-use screenshots show light mode washed out; the PNG grabs don't (pixels in (d)).
+  `window_shots.py`'s "narrow" shot asks for 900 px, which the window's minimum size turns into
+  1250 px at 125% and 1500 px at 150%.
+- Paths: screenshots are relative to `docs/project/audits/`; code paths as in stage 2.
+
+### The four questions
+
+| Scale | Mode | (a) Plex | (b) Squint, principles 1, 2, 7 | (c) Clipped, cramped, stranded | (d) Pixels |
+|---|---|---|---|---|---|
+| 100% | light | Window: yes. `window_shots.py`: no (S4-01) | S4-10, S4-12; 1, 2 and 7 hold | S4-02 to S4-07, S4-14 | Match |
+| 100% | dark | Window: yes. `window_shots.py`: no (S4-01) | S4-10 | S4-02 to S4-07, S4-14 (extremes and real captures) | Match |
+| 125% | light | Yes | S4-10, S4-12 | S4-02 to S4-06 | Match |
+| 125% | dark | Yes | S4-10 | S4-02 to S4-07 | Match |
+| 150% | light | Yes | S4-10, S4-12 | S4-02, S4-04, S4-06, S4-07, S4-09 | Match |
+| 150% | dark | Yes | S4-10 | S4-02 to S4-07, S4-09 | Match |
+
+- (a) In the window every role resolves to its Plex face at all three scales (`IBM Plex Sans`,
+  `Sans Medm`, `Sans SmBld`, `Mono`, `Mono Medm`); none is installed system-wide, so only
+  `theme.load_fonts()` brings them in.
+- (c) Stranded content: pages top-align and the shorter ones (the baseline page with two
+  changes, the Game tab of a game without a reader, System) leave the lower half of the column
+  empty. That reads as an instrument page, not as a layout fault, so it isn't a finding.
+- (d) In every shot and grab, at every scale and in both modes, the large areas are the model's
+  exact values: `background`, `surface1` to `surface3`, `text1` to `text4`, `accent` (#F5C518
+  dark, #7F6100 light), `trace` #F5C518 in both, `ch2`, `ch3`, `screen`, `graticule`,
+  `success`. Off-model colours are only ClearType's fringes on text (under 0.1% each), the CH1
+  band (#3C3414, #635215: S3-23), the glow above, and the desktop showing through the real
+  window's invisible resize border.
+
+### Quick validation and extremes
+
+| Check | Result |
+|---|---|
+| Cover the labels | Readouts pass: every value has `FPS` or `ms`, the scope's top axis labels carry the unit, Compare's A and B columns carry theirs. The rail fails (S4-11). |
+| Cover the numbers | Passes under "Higher average FPS" (every synthetic and real view): FRAME RATE (average, 1% low, CPU-side 1% low or 0.1% low), LATENCY (PC latency, P95), the scope's legend and the checks describe a complete panel. Fails under "Hit a target FPS" (S4-13). |
+| 30 FPS | Readouts and scope (15 FPS/div, 20 ms/div) fit; the P95 tile's note wraps at 100% (S4-07). |
+| 1000 FPS | The average drops to `readout_sm`, as designed; the rail clips it (S4-02); Compare's card prints it differently (S4-15); +3378.6% bars stop at the edge as they should. |
+| 3600 s | 223,412 frames trace and report without trouble; 24 hitch markers stay legible; the scale is dropped at 100% (S4-14). |
+| Zero captures | Passes: `---` and `no data` in every readout, `NO CAPTURES YET` on the screen, Copy report disabled, Start capture the only yellow. |
+| No GPU columns | Passes: "No bottleneck data.", `NO GPU BUSY DATA` under an empty bar (S3-19), the CH2 chip disabled. |
+
+Earlier findings seen on screen, not counted again: S1-03 (the `text4` placeholders and the
+disabled Compare tab, faint in light mode), S1-04 (the profile's `+11.2%` in green text on
+`surface1`), S1-05 (the unchecked "Share captures with the dataset" box in light mode), S1-06
+(dark mode at rest: trace, Start capture, selected-row edge, active-tab underline), S3-19, S3-25
+(Compare's legend chips), S3-23.
+
+### Findings
+
+Severity as in stage 1. Evidence is the screenshot; the text after it says what it shows.
+
+| ID | Where (file:line) | Rule broken | Evidence | Severity | Proposed fix |
+|---|---|---|---|---|---|
+| S4-01 | `tools/window_shots.py:493-506`; `frametrace/gui.py:4417`; `frametrace/theme.py:127-138`; `AGENTS.md:72-75` | hue Phase 14 step 2 (a); `SKILL.md:50` (Plex Sans for words, Plex Mono for numbers) | `shots/s4-01-fonts.png`. `window_shots.py` never calls `theme.load_fonts()` (only `gui.main()` does), and Plex isn't installed system-wide on the dev PC, so every shot the tool takes there renders Segoe UI and Consolas: the verdict, the body and every number. The README images (`docs/images/window-*.png`) are the same fallback: `AGENTS.md:74-75` has them taken on the dev PC because "this Linux Tk can't load Plex", but the tool can't load it there either. With Plex, the same view is wider (S4-04 only shows with Plex). | P1 | Call `theme.load_fonts()` in `window_shots.main()` before the first `tk.Tk()`, print the family each role resolves to, and fail when a role falls back. Take the README images again. |
+| S4-02 | `frametrace/gui.py:965-968` | Principle 3 (`SKILL.md:26`); hue (c) | `shots/s4-02-rail-1000fps.png`. The rail's value column is measured for `0000.0`, but values print with a thousands separator: `1,021.8` shows as `ι,021.ℓ`, cut at both ends, at 100%, 125% and 150% in both modes. | P1 | Measure the column for `0,000.0` (or the widest value in the list). |
+| S4-03 | `frametrace/gui.py:2987-3030` | Principle 7 (`SKILL.md:30`: a lamp plus a word); hue (c) | `shots/s4-03-compare-verdicts.png`. In Compare's table the columns before the verdict have fixed widths (11, 11, 9 characters) and the word comes last, so when the main column narrows (the real window, rail at 553 px) the grid cuts it: `BETTER` → `BET` at 100%, `BE` at 125%; `WORSE` → `WOR`/`WO`; `SAME` → `SAM`/`SA`; `CHANGED` → `CHA`. | P1 | Let the bar column give way first (a minimum of 48 px), then drop the A column, before the verdict loses a letter. |
+| S4-04 | `frametrace/gui.py:2368-2381` | `components.md:785` ("The header always shows the full name"); hue (c) | `shots/s4-04-header.png`. The tags pack first, so the title and the meta line get what's left and are cut with no ellipsis. With Plex the meta line ends `… 49,488 frames · first` at 100%, `first 1 s s` at 150%; with the real window's rail the title ends `+2 mo`. | P2 | Wrap the title to two lines before cutting it; end the meta line with an ellipsis (`_fit`, as Compare's cards do); move the tags under the title when they don't fit. |
+| S4-05 | `frametrace/gui.py:2757-2777` | Principle 2 (a channel is named by its swatch and label); `components.md` section 31 | `shots/s4-05-compare-legend.png`. Compare's scope head packs its scale with no fit check (the Summary has one, `frametrace/gui.py:2586-2602`), so with a narrower column the last-packed chip loses: the real window shows only `CH1 B` at 100% and a sliver of `REF A` at 150%. The grey trace then has no legend. | P2 | Use `_fit_scope_head`'s rule here: drop the scale before a chip. |
+| S4-06 | `frametrace/gui.py:2586-2602` | hue (c) | `shots/s4-06-scope-title.png`. When even the title and the chips don't fit, pack squeezes the title from both sides: `AND FRAME TIME · NEWEST RUN THAT COU` in the 900 px shot, `ND FRAME TIME · NEWEST RUN THAT CO` in the real window at 100%; the same at 125% and 150%. | P2 | Drop the title's suffix (`· newest run that counts`) first, then put the chips on their own line. |
+| S4-07 | `frametrace/instruments.py:352-362`; the notes' text in `frametrace/gui.py` | `SKILL.md:52` (a unit sits beside its value, separated by a thin space); principle 3 | `shots/s4-07-unit-wrap.png`. A readout's note wraps at any space, so `median 2.08 ms` breaks into `median 2.08` / `ms` at 100% and 150% in the narrow shots, and `median 1.24` / `ms` in the real window at all three scales. | P2 | Join a number and its unit with a no-break space (U+00A0, or U+202F for the thin space the rule asks for) in every note. |
+| S4-08 | `frametrace/gui.py:4385-4388` | hue (c); `components.md` section 39 (a modal over the window) | `shots/s4-08-rename-dialog.png`. Rename opens at the screen's top-left corner, (0, 0), while the window sits at (312, 312); every `window_shots` dialog shot shows the same. The centring code runs, but the dialog lands at the corner. | P2 | Read the window's position after `update_idletasks()` on the root too, and set the geometry after the dialog is mapped (`after_idle`), then check it on Windows. |
+| S4-09 | `frametrace/gui.py:183-187` | hue (c) | `shots/s4-09-window-150.png`. At 150% the window asks for 1230 px plus its title bar; the cap is 88% of the screen height (1267 px), not of the work area. Windows placed it at y = 154, so its frame reaches the screen's bottom edge, y = 1440 (`watch.log`: rect 228, 154, 2050, 1440): the window runs behind the taskbar, and on the dev PC the action row ends just above it and the rail foot meets it. | P2 | Cap the height by the work area (`SystemParametersInfoW(SPI_GETWORKAREA)` on Windows) and place the window inside it. |
+| S4-10 | `SKILL.md:46`, `:25`; `references/components.md` section 30 | Squint test (`SKILL.md:46`) | `shots/s4-10-squint-split-bar.png`. Blurred, three things stay bright: the trace, Start capture and the split bar, a full-width cyan bar on a GPU-limited run (magenta on a CPU-limited one), at every scale in both modes. Principle 2 allows the colour; the squint test says to remove it. | P2 | Melvin decides: keep the bar's colour and name it in the squint test as the one allowed exception, or draw the bar's segments in neutral tones with only the 8 px channel swatches in colour. |
+| S4-11 | `frametrace/gui.py:504-505`, `:915`; `frametrace/feed.py:63-69` | Principle 3 ("A number without a unit or label is a bug"); quick validation (`SKILL.md:74`) | `shots/s4-11-cover-labels.png`. With the column heads covered, the rail's numbers have no unit: `499.9`, `+11.2%`; under "Hit a target FPS", `100`, `+0 pp` and `40`. The unit lives only in the column head (`AVERAGE FPS`, `AT TARGET %`). | P2 | Add the unit to each heading's row in `text3` (`FPS`, `%`), or after the value on the selected row (`499.9 FPS`). |
+| S4-12 | `SKILL.md:46` | Squint test; principle 6 (`SKILL.md:29`) | `shots/s4-12-squint-light.png`. In light mode the strongest mass in the blurred view is the scope screen, dark on paper; the test only speaks of bright things, so it has no answer for light mode. | P3 | Add a light-mode line to the test: "in light mode the screen is the one dark mass; beyond it only the trace and the primary button may stand out." |
+| S4-13 | `frametrace/gui.py` readout row (`self.readouts`); `frametrace/goals.py` | Quick validation (`SKILL.md:74`: the labels describe a complete panel) | `shots/s4-13-target-readouts.png`. Under "Hit a target FPS" the rail ranks rows by `AT TARGET %`, but the Summary has no readout for time at target, so the panel's labels don't name the goal's own measure. | P3 | Under the target goal, show `AT TARGET` (percent of seconds at or above the target) in the readout row, in place of the CPU-side 1% low. |
+| S4-14 | `frametrace/instruments.py:685-690`; `frametrace/gui.py:2586-2602` | hue (c) | `shots/s4-14-3600s.png`. A 3600 s capture prints `3599.0 s` in the header and the scale, and at 100% the scale (`25 FPS/div · 7.5 ms/div · 300 s/div · 3599.0 s`) no longer fits beside the chips and is dropped; it fits at 125% and 150%. | P3 | Print lengths of 10 minutes or more as `59:59` (and `s/div` as `5 min/div`), which keeps the scale short enough to stay. |
+| S4-15 | `frametrace/gui.py:2692` | Internal consistency (one number, one format) | `shots/s4-15-number-format.png`. Compare's capture card prints the average as `1021.8`; the readout, the rail and the report print `1,021.8`. | P3 | Format the card's value like the readout. |
+| S4-16 | `tools/window_shots.py:350-355` | `AGENTS.md` section 6 (`window_shots.py shots` is the check for UI work) | `shots/s4-16-shots-hang.png`. On the dev PC the light pass stopped at the rename dialog in both runs: the Escape sent to `root.focus_get()` didn't reach the dialog, so the run waited until the dialog was cancelled by hand. | P3 | Close the dialog by destroying its toplevel after the grab (the stage 4 wrapper does this). |
+
+### Count
+
+| Severity | Findings |
+|---|---|
+| P1 | 3 |
+| P2 | 8 |
+| P3 | 5 |
+
+| Measure | Count |
+|---|---|
+| Synthetic shots taken / looked at (35 views, 2 modes, 3 scales) | 210 / 51 |
+| Extreme shots taken / looked at (12 views, 2 modes, 3 scales) | 72 / 17 |
+| Unchanged `window_shots.py` run at 100% | 70 shots |
+| Real-window grabs saved / looked at | 179 / 49 |
+| Hue's four questions answered (3 scales × 2 modes) | 6 rows, 24 answers |
+
+The P1s to settle first: S4-01, because every screenshot the project publishes depends on it,
+and S4-02 and S4-03, where a number and a verdict become unreadable. Most P2s are one cause:
+the main column narrower than the layouts assume (a dragged rail, 125% and 150%), which
+`window_shots.py` doesn't reach at its default width. S4-10 changes a design rule, so it needs
+Melvin's call. The shots are on the dev PC in `~\frametrace\shots\` (untracked, safe to
+delete); the committed evidence is in `docs/project/audits/shots/`.

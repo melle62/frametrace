@@ -1,4 +1,4 @@
-# Design audit, stages 1 to 3: the design system, the code against it, the components
+# Design audit, stages 1 to 4: the design system, the code, the components, the window
 
 - Why: Melvin asked for a five-stage design audit against hue (github.com/dominikmartn/hue)
   and the Frametrace design rules; stage 1 audits `design/frametrace-design/` itself.
@@ -41,3 +41,23 @@
 - Open: S3-01 (the copy note's lamp shows success for failures) and the four P2s (the lit
   "Analyzing" button, the hotkey error as orange text, controls the keyboard can't reach,
   dropdown lists in Plex Mono) are user-facing. S3-28 and the Derived Designs are spec updates.
+
+## Stage 4: the window on the dev PC
+
+- Why: stage 4 follows hue's Phase 14 step 2 (screenshot review, four questions, both modes)
+  and the design system's squint test, quick validation and extremes, on the dev PC, in light
+  mode and at 125% and 150% (dark at 100% was audited earlier the same day).
+- Changed: a "Stage 4" section in `docs/project/audits/design-audit.md`: the four questions per
+  scale and mode, quick validation and the five extremes, 16 findings (3 P1, 8 P2, 5 P3), and
+  one screenshot per finding in `docs/project/audits/shots/`. No design or app file changed.
+- Checked: on Windows: yes. Claude on the dev PC through the desktop app; display scale set to
+  100%, 125% and 150% in Settings (Tk read 96, 120, 144 DPI) and back to 100%.
+  `tools/window_shots.py` unchanged at 100%; every view again with Plex registered at each
+  scale (210 shots, 51 looked at); the extremes (72 shots, 17 looked at); the real window on
+  Melvin's 76 captures in both modes at each scale (179 grabs, 49 looked at). Colours counted
+  against the model in both modes at each scale; every file:line reference resolves.
+- Open: S4-01 (`window_shots.py` and the README images render without Plex), S4-02 (the rail
+  cuts `1,021.8`) and S4-03 (Compare cuts BETTER/WORSE) first. S4-10 changes the squint rule,
+  so it needs Melvin's call. When S4-01 is fixed, `AGENTS.md` section 2's README line and its
+  "Light mode by eye and 125%/150% are still open" change with it. The shots and the two
+  helper scripts are on the dev PC in `~\frametrace\shots\` (untracked, safe to delete).
