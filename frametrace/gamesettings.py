@@ -335,6 +335,34 @@ def read_unity(game: GameInfo) -> GameSettings | None:
     return GameSettings("Unity PlayerPrefs (registry)", rf"HKCU\{sub}", settings)
 
 
+# --- the game's own resolution ----------------------------------------------------------------
+
+# Where each engine's settings keep the resolution the game renders at (width key, height key),
+# which can differ from the display's (CS2 at 1920 × 1440 stretched on a 2560 × 1440 screen).
+RESOLUTION_KEYS = (
+    ("defaultres", "defaultresheight"),  # Source 2 video config
+    ("ResolutionSizeX", "ResolutionSizeY"),  # Unreal GameUserSettings.ini
+    ("Screenmanager Resolution Width", "Screenmanager Resolution Height"),  # Unity PlayerPrefs
+)
+
+
+def resolution(settings) -> tuple[int, int] | None:
+    """The game's resolution from its read settings ((key, value) pairs), or None when its
+    engine's keys aren't there. An Unreal key may carry its section ("…Settings.ResolutionSizeX")."""
+    values: dict[str, str] = {}
+    for kv in settings or []:
+        if len(kv) == 2:
+            values.setdefault(str(kv[0]).rsplit(".", 1)[-1], str(kv[1]))
+    for wk, hk in RESOLUTION_KEYS:
+        try:
+            w, h = int(float(values[wk])), int(float(values[hk]))
+        except (KeyError, ValueError):
+            continue
+        if w > 0 and h > 0:
+            return w, h
+    return None
+
+
 # --- entry point -----------------------------------------------------------------------------
 
 READERS: list[Callable[[GameInfo], GameSettings | None]] = [read_source2, read_unreal, read_unity]

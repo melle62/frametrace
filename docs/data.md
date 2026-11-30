@@ -171,8 +171,11 @@ Only usable pairs from trusted contributors count, grouped by
 first, then the median across contributors goes in the table, so one prolific contributor
 can't outvote the rest. The table (between the `frametrace:community-data` markers in each
 game skill and the template) shows runs, people, the change in average FPS, 1% low, CPU-side
-1% low, GPU busy and PC latency, and the GPUs and resolutions behind it. The shared rules tell
-the AI how to weigh it (similar hardware and more people first).
+1% low, GPU busy and PC latency, and the GPUs and resolutions behind it. A resolution is the
+game's own when its settings say (`gamesettings.resolution()`: Source 2 `defaultres`, Unreal
+`ResolutionSizeX`, Unity `Screenmanager Resolution Width`, and their heights), on the display
+when that differs (`1920×1440 on 2560×1440`, CS2 stretched to 4:3); else the display's. The
+shared rules tell the AI how to weigh it (similar hardware and more people first).
 
 ```
 python tools/aggregate.py --data <checkout of the data branch>            # write the tables

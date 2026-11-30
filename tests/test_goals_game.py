@@ -285,6 +285,20 @@ CS2_CONVARS = """"config"
 """
 
 
+def test_the_games_own_resolution_per_engine():
+    res = gamesettings.resolution
+    assert res([("defaultres", "1920"), ("defaultresheight", "1440")]) == (1920, 1440)
+    unreal = [["ShooterGameUserSettings.ResolutionSizeX", "2560"], ["ResolutionSizeY", "1440"]]
+    assert res(unreal) == (2560, 1440)  # a key may carry its section; lists work as pairs
+    unity = [("Screenmanager Resolution Width", "1280"), ("Screenmanager Resolution Height", "720")]
+    assert res(unity) == (1280, 720)
+    assert res([("defaultres", "1920.000000"), ("defaultresheight", "1080")]) == (1920, 1080)
+    assert res([("defaultres", "1920")]) is None  # a width alone says nothing
+    assert res([("defaultres", "0"), ("defaultresheight", "0")]) is None  # "use the desktop's"
+    assert res([("defaultres", "wide"), ("defaultresheight", "1440")]) is None
+    assert res(None) is None and res([]) is None
+
+
 def test_source2_reads_rendering_convars_next_to_the_video_config(tmp_path):
     exe = steam_library(tmp_path)
     cfg = tmp_path / "Steam" / "userdata" / "42" / "730" / "local" / "cfg"

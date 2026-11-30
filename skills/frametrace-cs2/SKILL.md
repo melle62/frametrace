@@ -326,14 +326,14 @@ below changes.
 
 | Setting | A → B | Runs | People | Average | 1% low | CPU-side 1% low | GPU busy | PC latency | Measured on |
 |---|---|---|---|---|---|---|---|---|---|
-| `videocfg_ao_detail` | 0 → 3 | 2 | 1 | −2.1% | −0.1% | +0.7% | +3.0% | +3.2% | RTX 4070 Ti SUPER (2560×1440) |
-| `msaa_samples` | 2 → 4 | 1 | 1 | −4.9% | −0.1% | +3.0% | +7.9% | +8.3% | RTX 4070 Ti SUPER (2560×1440) |
-| `videocfg_hdr_detail` | -1 → 3 | 1 | 1 | +3.0% | +0.9% | −0.8% | −3.9% | −4.4% | RTX 4070 Ti SUPER (2560×1440) |
-| `videocfg_particle_detail` | 0 → 2 | 1 | 1 | −2.5% | −3.3% | −10.2% | +1.1% | +1.4% | RTX 4070 Ti SUPER (2560×1440) |
-| `videocfg_shadow_quality` | 0 → 1 | 1 | 1 | −3.3% | −2.4% | −3.4% | +3.3% | +3.1% | RTX 4070 Ti SUPER (2560×1440) |
-| `videocfg_shadow_quality` | 1 → 0 | 1 | 1 | +3.2% | +1.5% | +2.6% | −3.2% | −3.4% | RTX 4070 Ti SUPER (2560×1440) |
-| `videocfg_shadow_quality` | 1 → 2 | 1 | 1 | −3.4% | −1.9% | −1.1% | +3.8% | +4.2% | RTX 4070 Ti SUPER (2560×1440) |
-| `videocfg_shadow_quality` | 2 → 1 | 1 | 1 | +3.5% | +2.0% | +0.6% | −3.3% | −2.8% | RTX 4070 Ti SUPER (2560×1440) |
+| `videocfg_ao_detail` | 0 → 3 | 2 | 1 | −2.1% | −0.1% | +0.7% | +3.0% | +3.2% | RTX 4070 Ti SUPER (1920×1440 on 2560×1440) |
+| `msaa_samples` | 2 → 4 | 1 | 1 | −4.9% | −0.1% | +3.0% | +7.9% | +8.3% | RTX 4070 Ti SUPER (1920×1440 on 2560×1440) |
+| `videocfg_hdr_detail` | -1 → 3 | 1 | 1 | +3.0% | +0.9% | −0.8% | −3.9% | −4.4% | RTX 4070 Ti SUPER (1920×1440 on 2560×1440) |
+| `videocfg_particle_detail` | 0 → 2 | 1 | 1 | −2.5% | −3.3% | −10.2% | +1.1% | +1.4% | RTX 4070 Ti SUPER (1920×1440 on 2560×1440) |
+| `videocfg_shadow_quality` | 0 → 1 | 1 | 1 | −3.3% | −2.4% | −3.4% | +3.3% | +3.1% | RTX 4070 Ti SUPER (1920×1440 on 2560×1440) |
+| `videocfg_shadow_quality` | 1 → 0 | 1 | 1 | +3.2% | +1.5% | +2.6% | −3.2% | −3.4% | RTX 4070 Ti SUPER (1920×1440 on 2560×1440) |
+| `videocfg_shadow_quality` | 1 → 2 | 1 | 1 | −3.4% | −1.9% | −1.1% | +3.8% | +4.2% | RTX 4070 Ti SUPER (1920×1440 on 2560×1440) |
+| `videocfg_shadow_quality` | 2 → 1 | 1 | 1 | +3.5% | +2.0% | +0.6% | −3.3% | −2.8% | RTX 4070 Ti SUPER (1920×1440 on 2560×1440) |
 <!-- /frametrace:community-data -->
 Table rows are measured costs, not advice: never suggest Global Shadow Quality Low (see Visual cost).
 
