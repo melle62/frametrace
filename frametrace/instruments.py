@@ -200,9 +200,12 @@ class FlatButton(tk.Frame):
         self.enabled, self.hover, self.pressed = True, False, False
         self.parent_bg = parent.cget("bg")
         c = t.c
+        # focus: Tk's ring in place of the edge. On the primary it is text1: accent is the
+        # button's own fill in dark mode, so an accent ring wouldn't show (seen on Windows)
+        ring = c["text1"] if variant == "primary" else c["accent"]
         super().__init__(
             parent, bg=self._bg(), bd=0, highlightthickness=1, highlightbackground=self._edge(),
-            highlightcolor=c["accent"], takefocus=1, cursor="hand2",
+            highlightcolor=ring, takefocus=1, cursor="hand2",
         )  # fmt: skip
         side, top = CONTROL["button_small" if small else "button"]
         pad = (px(side), px(top))
@@ -981,6 +984,7 @@ class Tabs(tk.Frame):
     def __init__(self, parent, t: Theme, names: list[str], command: Callable[[str], None]):
         super().__init__(parent, bg=t.c["background"])
         self.t, self.command, self.tabs, self.disabled = t, command, {}, set()
+        self.rings: dict[str, tk.Frame] = {}
         self.current, self.hover = names[0], None
         self.names = names
         row = frame(self, t)
@@ -989,28 +993,32 @@ class Tabs(tk.Frame):
         for name in names:
             cell = frame(row, t)
             cell.pack(side="left", padx=(0, sp("lg")))
-            # a tab takes focus (Tab), shown by a 1 px accent ring that replaces 1 px of padding
-            lab = silk(
+            # a tab takes focus (Tab), shown by a 1 px accent ring that replaces 1 px of padding.
+            # The ring is a frame's: Tk on Windows doesn't draw a label's highlight ring
+            ring = tk.Frame(
                 cell,
-                t,
-                name,
+                bg=t.c["background"],
                 cursor="hand2",
                 takefocus=1,
                 highlightthickness=1,
                 highlightbackground=t.c["background"],
                 highlightcolor=t.c["accent"],
             )
-            lab.pack(pady=(px(above) - 1, px(under) - 1))
+            ring.pack(pady=(px(above) - 1, px(under) - 1))
+            lab = silk(ring, t, name, cursor="hand2")
+            lab.pack()
             bar = tk.Frame(cell, height=px(2), bg=t.c["background"])
             bar.pack(fill="x")
-            lab.bind("<Button-1>", lambda _e, n=name: self.select(n))
-            lab.bind("<Left>", lambda _e: self._key(-1))
-            lab.bind("<Right>", lambda _e: self._key(1))
-            lab.bind("<space>", lambda _e, n=name: self.select(n))
-            lab.bind("<Return>", lambda _e, n=name: self.select(n))
-            lab.bind("<Enter>", lambda _e, n=name: self._hover(n))
-            lab.bind("<Leave>", lambda _e: self._hover(None))
+            for w in (ring, lab):
+                w.bind("<Button-1>", lambda _e, n=name: self.select(n))
+                w.bind("<Enter>", lambda _e, n=name: self._hover(n))
+                w.bind("<Leave>", lambda _e: self._hover(None))
+            ring.bind("<Left>", lambda _e: self._key(-1))
+            ring.bind("<Right>", lambda _e: self._key(1))
+            ring.bind("<space>", lambda _e, n=name: self.select(n))
+            ring.bind("<Return>", lambda _e, n=name: self.select(n))
             self.tabs[name] = (lab, bar)
+            self.rings[name] = ring
         self.extra = frame(row, t)
         self.extra.pack(side="right")
         rule(self, t).pack(fill="x")
@@ -1033,7 +1041,7 @@ class Tabs(tk.Frame):
     def _key(self, step: int) -> str:
         """← and → on a focused tab: select the next enabled tab and keep focus on it."""
         self.cycle(step)
-        self.tabs[self.current][0].focus_set()
+        self.rings[self.current].focus_set()
         return "break"
 
     def set_disabled(self, name: str, disabled: bool) -> None:
@@ -1054,10 +1062,9 @@ class Tabs(tk.Frame):
                 fg = "text4"
             else:
                 fg = "text2" if name == self.hover else "text3"
-            lab.configure(
-                fg=c[fg], cursor="arrow" if name in self.disabled else "hand2",
-                takefocus=0 if name in self.disabled else 1,
-            )  # fmt: skip
+            cursor = "arrow" if name in self.disabled else "hand2"
+            lab.configure(fg=c[fg], cursor=cursor)
+            self.rings[name].configure(cursor=cursor, takefocus=0 if name in self.disabled else 1)
             bar.configure(bg=c["text1"] if on else c["background"])  # neutral: the label says
 
 

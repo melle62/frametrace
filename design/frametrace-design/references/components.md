@@ -37,7 +37,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | **Disabled** | `--text4` text, `--surface1` fill, `--border` border; primary loses its yellow |
 | **Focus** | 1px `--accent` outline, 2px offset |
 
-**In the desktop app** focus is Tk's highlight ring: 1px `--accent` drawn in place of the control's own edge, 0px offset, because a Tk widget can't draw outside itself (`platforms.tk.focus`). Every "1px `--accent` outline, 2px offset" below reads that way in the window.
+**In the desktop app** focus is Tk's highlight ring: 1px `--accent` drawn in place of the control's own edge, 0px offset, because a Tk widget can't draw outside itself (`platforms.tk.focus`). On the primary button that ring is `--text1`, because `--accent` is its own fill in dark mode. Every "1px `--accent` outline, 2px offset" below reads that way in the window.
 
 ---
 

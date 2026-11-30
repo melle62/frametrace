@@ -2742,7 +2742,7 @@ class App:
         width = self.tabs.winfo_width()
         if width <= 1:
             return
-        tabs = sum(lab.master.winfo_reqwidth() + px(24) for lab, _ in self.tabs.tabs.values())
+        tabs = sum(lab.master.winfo_reqwidth() + sp("lg") for lab, _ in self.tabs.tabs.values())
         fits = tabs + self.tab_hint.winfo_reqwidth() <= width
         if fits and not self.tab_hint.winfo_manager():
             self.tab_hint.pack(side="right")

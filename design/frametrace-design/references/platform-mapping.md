@@ -360,7 +360,7 @@ Tk point sizes (`TYPE` in `frametrace/theme.py`, `platforms.tk.points` in the mo
 - Tags: `mono_xs`, Plex Mono 400: there is no Plex Mono 500 at label size.
 - Control sizes (`theme.CONTROL`, `platforms.tk.controls`): buttons 34 px tall (14 by 7 px of padding round a Plex SemiBold 10 pt line, inside a 1 px ring), the ghost the same, small 28 px (10 by 4); fields 32 px (8 by 5); tabs 33 px; the top bar 52 px. The 36 px controls in `components.md` are the web sizes.
 - Strokes (`platforms.tk.strokes`): Tk can't draw 1.5 px. CH1, the FPS line and REF are `max(2, px(2))` (2 px, 3 px at 150%), CH2 and CH3 `px(1)`, the fold chevrons 2 px; the phosphor bloom is a line twice the trace's width of CH1 mixed 35% into the screen, because Tk has no blur.
-- Focus (`platforms.tk.focus`): Tk's highlight ring, 1 px `accent` drawn in place of the control's own 1 px edge at 0 px offset; a Tk widget can't draw outside itself. A segmented control's well edge turns `accent`.
+- Focus (`platforms.tk.focus`): Tk's highlight ring, 1 px `accent` drawn in place of the control's own 1 px edge at 0 px offset; a Tk widget can't draw outside itself. A segmented control's well edge turns `accent`; on the primary button the ring is `text1` (`accent` is its fill in dark mode). Give the ring to a frame: Tk on Windows draws no highlight ring on a label, so a tab's label sits in a frame that takes focus.
 - Yellow: the trace and its swatches, the primary button, the focus ring and the selected row's edge only. The tab underline, the recording line, a drop target's ring and the wordmark's glyph are `text1`.
 
 ### Spacing & Radius Constants

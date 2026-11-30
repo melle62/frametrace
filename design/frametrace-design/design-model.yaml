@@ -556,7 +556,7 @@ platforms:
     fonts: "the bundled TTFs register for the process (theme.load_fonts). GDI names each weight as its own family: IBM Plex Sans, IBM Plex Sans Medm, IBM Plex Sans SmBld, IBM Plex Mono, IBM Plex Mono Medm"
     controls: "theme.CONTROL: buttons 34px tall (14px by 7px of padding round a Plex SemiBold 10pt line, inside a 1px ring), the ghost the same, small 28px (10 by 4); fields 32px (8 by 5); tabs 33px (8px, a 14px silk line, 8px, the 2px underline, the 1px rule); the top bar 52px. The 36px controls in components are the web sizes"
     strokes: "Tk can't draw 1.5px: CH1, the FPS line and REF are 2px (3px at 150%), CH2 and CH3 1px, the fold chevrons 2px; the bloom is a line twice the trace's width of CH1 mixed 35% into the screen, under the trace (Tk has no blur)"
-    focus: "Tk's highlight ring: 1px {accent} drawn in place of the control's own 1px edge, 0px offset (a Tk widget can't draw outside itself); a segmented control's well edge turns {accent}"
+    focus: "Tk's highlight ring: 1px {accent} drawn in place of the control's own 1px edge, 0px offset (a Tk widget can't draw outside itself); a segmented control's well edge turns {accent}. On the primary button the ring is {text1}, because {accent} is its own fill in dark mode. The ring belongs to a frame: Tk on Windows draws no ring on a label, so a tab's label sits in a frame that takes focus"
 
 # ── APP SCREEN ──────────────────────────────────────────
 app_screen:

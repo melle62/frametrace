@@ -733,3 +733,27 @@ def test_window_shares_a_compared_bundle_as_its_runs(tk_root, tmp_path, monkeypa
     assert list(pairs) == [key]
     assert pairs[key]["a_runs"] == [str(f0), str(f1)] and "b_runs" not in pairs[key]
     app.on_close()
+
+
+def test_focus_rings_show_on_tabs_and_the_primary_button(tk_root):
+    """Seen on Windows: Tk draws no ring on a label, and an accent ring on the yellow primary
+    button is the button's own colour. Tabs ring a frame; the primary rings in text1."""
+    from frametrace.instruments import FlatButton, Tabs
+
+    for mode in ("dark", "light"):
+        t = theme.apply(tk_root, mode)
+        tabs = Tabs(tk_root, t, ["Summary", "Report"], lambda _n: None)
+        tabs.pack()
+        for name, ring in tabs.rings.items():
+            assert ring.winfo_class() == "Frame" and str(ring.cget("takefocus")) == "1"
+            assert int(ring.cget("highlightthickness")) == 1
+            assert tabs.tabs[name][0].master is ring
+        tabs.set_disabled("Report", True)
+        assert str(tabs.rings["Report"].cget("takefocus")) == "0"
+        primary = FlatButton(tk_root, t, "Start capture", lambda: None, "primary")
+        assert primary.cget("highlightcolor").upper() == t.c["text1"].upper()
+        assert primary.cget("highlightcolor").upper() != primary.cget("bg").upper()
+        ghost = FlatButton(tk_root, t, "Open folder", lambda: None, "ghost")
+        assert ghost.cget("highlightcolor").upper() == t.c["accent"].upper()
+        for w in (tabs, primary, ghost):
+            w.destroy()
