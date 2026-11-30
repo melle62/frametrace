@@ -1,4 +1,4 @@
-# Name the game's own resolution in the community tables
+# Name the game's own resolution in the community tables (#40)
 
 - Why: the 2026-11-30 evening report's Outcome (PR #37): the tables named the display's
   resolution (2560×1440) while every CS2 pair was measured at the game's 1920×1440 (4:3
