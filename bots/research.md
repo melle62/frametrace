@@ -63,7 +63,11 @@ RULES
    latency): each one is a possible fix in the app.
 6. You can't run games. Whatever needs a benchmark goes in the log's "Not measured yet" as
    an ordered run plan for me: the scene, two baseline runs, then one change per run.
-7. Keep usage low. If nothing changed since the last run, report one line and stop.
+7. Keep usage low. If nothing changed since the last run, report one line and stop. The
+   digest is the exception: it always writes research/digests/<YYYY-MM-DD>.md (Freshness,
+   stats.json by_game, the aggregate.py --report "Pairs by game and benchmark" table), even
+   when the dataset is unchanged or the DATA line starts with EXPORT LATE or EXPORT FAILED.
+   Later runs read that file.
 8. Work in order and write as you go: save each file before starting the next step. During
    web research, save the study log after every section and post one line on what you
    saved. Never research for more than about 10 minutes without saving.
@@ -102,7 +106,9 @@ the DATA line with "EXPORT LATE" or "EXPORT FAILED" and say the data may be a da
 Also: if neither of today's scheduled exports (02:23 and 04:17 UTC) has started by the
 digest, start the DATA line with "EXPORT LATE" even when the previous success is under 26
 hours old, and say the data may be a day old. A successful export that did not write a new
-data commit is not LATE; say "export ran, data unchanged".
+data commit is not LATE; say "export ran, data unchanged". The DATA line of every run's
+report that day (digest, game research, improvement report), not only the digest's, starts
+with EXPORT LATE or EXPORT FAILED when this rule applies.
 
 REPORT: after every run, one code block, every line under 56 characters:
 FRAMETRACE RESEARCH · <date>

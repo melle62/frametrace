@@ -5,10 +5,12 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-11-29):** alpha. `main` = PR #25 (`08608c1`, the first report PR). Open: PR #26
-(the second report PR). `pytest` on Linux: 153 pass, 8 skip. CI on Windows, Python 3.10 and
-3.13.
-Dataset `data` `929dcc4`: 61 captures, 20 comparisons, 1 trusted contributor (Melvin), 3
+**Status (2026-11-30):** alpha. `main` = PR #27 (`6c859f4`, one time-left bar while
+recording). Open: PR #28 (baselines in the captures tree), PR #29 (CS2 skill cites `929dcc4`),
+PR #30 (the 2026-11-30 report PR). `pytest` on Linux: 153 pass, 8 skip. CI on Windows, Python
+3.10 and 3.13.
+Dataset `data` `929dcc4` (no new export since 2026-11-28): 61 captures, 20 comparisons, 1
+trusted contributor (Melvin), 3
 usable one-change pairs (CS2, Dust Benchmark).
 
 ## Docs
@@ -142,7 +144,8 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 - Typing or pasting settings for games without a reader?
 - An app check for other apps drawing frames and steady-interval hitches (AGENTS.md
   section 11)?
-- How to make the export reliably precede the 06:10 digest? (The digest now flags it.)
+- How to make the export reliably precede the 06:10 digest? (The digest flags it. The
+  2026-11-30 report proposes a third cron in frametrace-data's `export.yml`, 19:23 UTC.)
 
 ## Next steps
 
@@ -158,7 +161,15 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 Folded in from `docs/project/log/` (newest first):
 
-- 2026-11-29: PR #26 (this report's PR): the FRESHNESS addition and raw READ FIRST link in
+- 2026-11-30: PR #30 (this report's PR): `bots/claude.md` no longer counts a Claude
+  session's unprefixed comment (it ends with the Claude Code footer) as Melvin's, and
+  re-fetches comments right before a "Claude work ·" comment (PR #28 got a third "ready"
+  that changed nothing; PR #29 two reviews 7 s apart). `bots/research.md`: the digest always
+  writes its file, and every run's DATA line carries EXPORT LATE. `fh6-config.md`: a reader
+  must not miss Store installs.
+- 2026-11-30: PR #27 (merged): time left shows only in the top bar while recording (the
+  summary box's bar and the scope sweep are gone). Open: a look on Windows, dark and light.
+- 2026-11-29: PR #26 (merged), the second report PR: the FRESHNESS addition and raw READ FIRST link in
   `bots/research.md` (Melvin's PR #25 comment), the aggregate called daily in
   `bots/skills.md`, the report's recorded prompt brought to v2. From Melvin's PR #26 comment:
   the Skills Bot now reads merged reports' Outcome and takes its "Ready" lines;
