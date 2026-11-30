@@ -26,22 +26,22 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #32 (merged 2026-11-30). `pytest` on Linux: 166 pass, 12 skip (Tk and
+- `main` has PR #33 (merged 2026-11-30). `pytest` on Linux: 166 pass, 12 skip (Tk and
   Windows-only); with a display (`xvfb-run`) 177 pass, 1 skip; on the dev PC's Python 3.15
-  177 pass, 1 skip (counts with the design-audit PR, #33).
+  177 pass, 1 skip.
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
-  heading). 125% and 150% were only simulated in code; real Windows scaling is still task 3.
+  heading). 125% and 150% seen through `tools/window_shots.py` on the dev PC (2026-11-30).
 - Since PR #11, runs don't stack on their own: the user drags a run onto another to bundle
   repeats (`user.bundle` in `result.json`), a bundle opens as a tree of its runs, and rows drag
-  out of bundles and between groups. Not checked on Windows yet: dragging with a real mouse,
-  the tree at 125% and 150%.
+  out of bundles and between groups. Not checked on Windows yet: dragging with a real mouse
+  (the tree at 125% and 150% seen in `tools/window_shots.py`, 2026-11-30).
 - Since PR #13, the rail reads as a tree (heading → runs and bundles → a bundle's runs), the
   goal sits in the action row next to Copy instead of the rail, RECORDING folds, names wrap,
-  and the rail's width drags (280-640 px). Not checked on Windows yet: guide lines and chevrons
-  at 100%, 125% and 150%, clicking a bundle's chevron, the goal controls at narrow widths,
-  dragging the rail's edge, two- and three-line rows.
+  and the rail's width drags (280-640 px). Seen in `tools/window_shots.py` at 100%, 125% and
+  150% (2026-11-30): guide lines, chevrons, two- and three-line rows. Not checked by hand yet:
+  clicking a bundle's chevron, the goal controls at narrow widths, dragging the rail's edge.
 - Benchmark tags (`user.benchmark` in `result.json`): the rail's Benchmark field tags the next
   captures with the scene ("Mirage Benchmark"); its list holds every tag captures already have,
   and right-click › Benchmark retags runs. Each tag gets its own base, and a row is named after
@@ -58,7 +58,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   `feed.layer_summary`): every bound row against the baseline, best first for the goal, with
   what each changed; its menu can bind the rest of the heading (a session group) in one go. Logic in `feed.bind_layers`; the window keeps a layer bound when the
   run it's named after leaves (`App._repoint`). `tools/aggregate.py` pairs each bound row with
-  its baseline. Not checked on Windows yet.
+  its baseline. The well, guides and baseline page seen in `tools/window_shots.py` at 100%,
+  125% and 150% (2026-11-30); not checked by hand yet: dragging onto a baseline's header with a
+  real mouse.
 - A design audit of the window on the dev PC (2026-11-30, Claude through the desktop app, at
   100% and 1440p) fixed: disabled menu entries that looked clickable, the benchmark field's
   stuck selection highlight, hitch markers hatching a hitchy run's trace, Compare's bars and
@@ -306,8 +308,9 @@ checklist Melvin runs; code-only Windows work is tested on CI's `windows-latest`
 order:
 
 1. Windows checks of PRs: `pytest` (GUI tests included) on the dev PC's Python 3.15, then the
-   PR's "Not checked on Windows" list, reported in the PR. Open now: PR #11's and PR #13's
-   lists (section 2), plus bundling the 7800X3D baselines again.
+   PR's "Not checked on Windows" list, reported in the PR. Open now: the hand checks in
+   section 2 (PR #11, #13, #28: dragging, a bundle's chevron, the rail's edge), plus bundling
+   the 7800X3D baselines again.
 2. Labels, groups and delete to the Recycle Bin (`SHFileOperationW`) on Windows; the
    `TextDialog` title bar.
 3. The window on real hardware: Compare with real captures, the sharing foot row. (Light mode,
