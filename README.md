@@ -75,8 +75,8 @@ crowds, physics) when the CPU does. Automatic checks flag what to fix before tou
 desktop compositor, VSync, FPS caps, power plan, Game Mode, HAGS and memory integrity. Compare
 mode lays two captures over each other, before and after a settings change: whether B is better
 for your goal (outside run-to-run noise), which in-game settings changed, both runs' FPS and
-frame-time traces on one screen, every metric from A to B, and what changed in the system. Its text is a follow-up
-prompt: keep the change or not, and what to try next.
+frame-time traces on one screen, every metric from A to B, and what changed in the system. Its
+text is a follow-up prompt: keep the change or not, and what to try next.
 
 ## Use it (Windows 10/11)
 
