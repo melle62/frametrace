@@ -13,7 +13,7 @@ All components are `source: derived`: Frametrace is a new brand with no prior UI
 | Ghost | transparent | `--text2` | none | 2px | 32px |
 | Destructive | transparent | `--error` | 1px solid `--error` | 2px | 36px |
 
-One primary button per screen. In the desktop app it is **Start capture** on every view (it becomes **Stop capture** while recording); Copy report is secondary. There are two sizes, large and small: no larger button.
+One primary button per screen. In the desktop app it is **Start capture** on every view (it becomes **Stop capture** while recording); Copy report is secondary. There are two sizes, large and small: no larger button. The heights here are the web sizes; the window's buttons are 34px, the ghost too, and small 28px (`platforms.tk.controls`, `theme.CONTROL`).
 
 ### Specs
 
@@ -37,6 +37,8 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | **Disabled** | `--text4` text, `--surface1` fill, `--border` border; primary loses its yellow |
 | **Focus** | 1px `--accent` outline, 2px offset |
 
+**In the desktop app** focus is Tk's highlight ring: 1px `--accent` drawn in place of the control's own edge, 0px offset, because a Tk widget can't draw outside itself (`platforms.tk.focus`). Every "1px `--accent` outline, 2px offset" below reads that way in the window.
+
 ---
 
 ## 2. CARDS / SURFACES
@@ -49,7 +51,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 - Shadow: none (light) / none (dark)
 
 ### Featured Card
-- Background: `--surface1` + a 2px `--accent` top edge (used once per screen at most, for the selected capture summary)
+- Background: `--surface1` + a 2px `--text1` top edge (used once per screen at most, for the selected capture summary; neutral: yellow is the trace's)
 - Radius: 4px
 - Shadow: `0 0 0 1px #C8C5BC` (light) / `0 0 0 1px #3A3A36` (dark)
 
@@ -63,7 +65,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 - Description: `--body-sm`, `--text2`
 - Metadata: `--caption`, `--text3`, Plex Mono for any value
 - Internal spacing between elements: `--space-sm`
-- Press state: interactive cards go one surface step up on hover and show the 2px accent edge when selected
+- Press state: interactive cards go one surface step up on hover and show a 2px `--text1` edge when selected (a card isn't a row: yellow marks only the selected row's edge)
 
 ---
 
@@ -73,7 +75,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 
 | Property | Value |
 |----------|-------|
-| Height | 36px |
+| Height | 36px (the window: 32px, 8px by 5px of padding, `theme.CONTROL`) |
 | Background | `--background` (a well, one step below the panel) |
 | Border | 1px solid `--border-control` (3:1 against the panel) |
 | Radius | 2px |
@@ -96,7 +98,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Disabled | `--surface1` fill, `--text4` text |
 
 ### Multiline
-- The report viewer is a read-only multiline field: `--background` well, Plex Mono 12px, line-height 1.5, 16px padding, 1px `--border`, at most 920px wide with its scrollbar right beside it (long report lines are hard to read across a wide window)
+- The report viewer is a read-only multiline field: `--background` well, Plex Mono 12px (`mono_sm`), 20 to 21px from one line to the next (2px above and below each line) and 18 to 19px between the lines of a wrapped one, 16px padding, 1px `--border`, at most 920px wide with its scrollbar right beside it (long report lines are hard to read across a wide window)
 - Editable textareas share the text field border and focus rules, min-height 96px
 
 ---
@@ -124,7 +126,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Multi-selected (compare) | Same as selected; a mono `A` / `B` marker replaces the lamp |
 
 ### Data Row (Label + Value)
-- Label left in `--label` uppercase `--text3`, value right in Plex Mono `--text1`, unit in `--caption` `--text3`
+- Label left in `--label` uppercase `--text3`, in a column sized to the longest label; the value left-aligned after it in Plex Mono `--text1`, so a long value stays next to its key; unit in `--caption` `--text3`
 - Used for the system block: `CPU  7800X3D 8C/16T`, `RAM  6000 MT/s`
 
 ---
@@ -133,19 +135,19 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 
 ### Tab Bar
 - Desktop app uses underline tabs at the top of the main column: `SUMMARY`, `REPORT`, `GAME`, `SYSTEM`, `COMPARE`
-- Height 36px, labels in `--label` style, gap 24px, bottom rule 1px `--border`
+- Height 36px (the window: 33px, 8px, a 14px silk line, 8px, the 2px indicator, the 1px rule), labels in `--label` style, gap 24px, bottom rule 1px `--border`
 
 ### Tab States
 
 | State | Treatment |
 |-------|-----------|
-| Active | `--text1` + 2px `--accent` underline |
+| Active | `--text1` + 2px `--text1` underline (neutral: the label says which tab) |
 | Inactive | `--text3` |
 | Hover | `--text2` |
 | Disabled | `--text4` (COMPARE until two captures are selected) |
 
 ### Navigation Bar
-- Window top bar: 48px, `--background`, wordmark left, status lamp and state text center-left; right: the Dark / Light segmented switch, then the primary action
+- Window top bar: 52px, `--background`, wordmark left (its trace-shaped glyph in `--text1`: it names the product, it isn't the measurement), status lamp and state text center-left; right: the Dark / Light segmented switch, then the primary action. A fixed-length recording fills a 2px `--text1` line along its bottom
 - Marketing header: 64px, wordmark, four mono links, primary button
 
 ---
@@ -163,7 +165,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Line height | 1 |
 
 ### Selected State
-- `--accent-subtle` fill, `--accent` text (dark: yellow on deep brass; light: brass on cream)
+- `--surface3` fill, `--text1` text (neutral: yellow is the trace's)
 
 ### Status Variants
 - `--success-bg` / `--success`, `--warning-bg` / `--warning`, `--error-bg` / `--error`
@@ -199,7 +201,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Item height | 32px |
 | Item padding | 0 12px |
 | Item hover | `--surface2` |
-| Checked item | Leading 8px square in `--accent` |
+| Checked item | Leading 8px square in `--text1` |
 | Divider | 1px `--border`, 4px vertical margin |
 | Disabled item | `--text4`, set on each disabled entry (and its submenus') as the menu opens: Windows otherwise draws it in the menu's text colour until hovered, so it looks clickable (`gui.Menu.dim`). Only for entries that do nothing because they can't: a title or the current value is read, so it is a normal entry in `--text2` that does nothing |
 
@@ -214,7 +216,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 - Above it, in the verdict panel: "No captures yet." at heading size and one sentence in `--text2` saying how to start. No second button: Start capture in the top bar stays the one primary on the screen
 
 ### Loading
-- Recording: the scope shows an empty graticule with a static message, the status lamp is `--error` with `REC`, and the top bar alone shows elapsed / length in mono; a fixed-length capture also fills its 2px `--accent` line (a manual one has no end, so no line)
+- Recording: the scope shows an empty graticule with a static message, the status lamp is `--error` with `REC`, and the top bar alone shows elapsed / length in mono; a fixed-length capture also fills its 2px `--text1` line (a manual one has no end, so no line)
 - Analysis: the status lamp is info (`--text3`) with `ANALYZING`, and the scope shows the static message `ANALYZING · READING THE FRAMES`; never a shimmer. While PresentMon stops and the frames are read, Start capture keeps its label and is disabled (it loses its yellow): a click there would do nothing
 
 ### Error
@@ -236,8 +238,8 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Thumb | 12x12px square, `--radius-indicator` (1px), 2px inset |
 | Off track | `--surface2`, 1px `--border-visible` |
 | Off thumb | `--text3` |
-| On track | `--accent` |
-| On thumb | `--on-accent` |
+| On track | `--text1` (neutral, like the checked checkbox) |
+| On thumb | `--background` |
 | Label | `--body-sm` right of the track, 8px gap |
 | Motion | thumb slides 100ms ease-out |
 
@@ -248,7 +250,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Hover | Off track `--surface3` |
 | Focus | 1px `--accent` outline, 2px offset |
 | Disabled off | `--surface1` track, `--text4` thumb |
-| Disabled on | brand.600 track at 50% opacity |
+| Disabled on | `--text4` track, `--surface1` thumb |
 
 ---
 
@@ -261,7 +263,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Size | 16x16px |
 | Radius | 2px |
 | Border | 1px `--border-control` |
-| Checked fill | `--text1` (neutral: yellow is the trace, the primary button and focus only) |
+| Checked fill | `--text1` (neutral: yellow is the trace, the primary button, focus and the selected row's edge only) |
 | Checkmark | CSS shape, 2px `--background` strokes, butt ends |
 | Label | `--body-sm`, 8px gap |
 
@@ -289,7 +291,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Size | 16x16px |
 | Shape | Square, radius 2px (a round radio would be the only circle in the system) |
 | Border | 1px `--border-control` |
-| Selected | 8x8px `--accent` square centered |
+| Selected | 8x8px `--text1` square centered, border `--text1` |
 | Label | `--body-sm`, 8px gap |
 
 ### States
@@ -311,7 +313,7 @@ Prefer a segmented control over a radio group when there are two or three option
 | Property | Value |
 |----------|-------|
 | Track | 4px tall, `--surface3`, butt ends |
-| Fill | `--accent` |
+| Fill | `--text2` |
 | Thumb | 4x16px vertical bar in `--text1`, `--radius-indicator` (a cursor line, like a scope marker) |
 | Value | Plex Mono readout above the thumb |
 | Ticks | 1px `--border-visible` at labelled stops (30 s, 60 s, 100 s, 300 s) |
@@ -320,7 +322,7 @@ Prefer a segmented control over a radio group when there are two or three option
 
 | State | Treatment |
 |-------|-----------|
-| Hover | Thumb `--accent` |
+| Hover | Fill `--text1` |
 | Active | Thumb 6px wide |
 | Focus | 1px `--accent` outline around the thumb |
 | Disabled | Fill `--text4`, thumb `--text4` |
@@ -410,7 +412,7 @@ Same as the Multiline input: `--background` well, 1px `--border-visible`, radius
 | Height | 36px |
 | Font | `--label` uppercase |
 | Gap | 24px |
-| Indicator | 2px `--accent`, full label width, butt ends |
+| Indicator | 2px `--text1`, full label width, butt ends |
 | Hint | Right of the tabs, silk `--text3` for words, `mono_xs` `--text3` for counts and keys (`CTRL+CLICK A SECOND CAPTURE TO COMPARE`); shown only when it fits whole beside the tabs |
 
 ### States
@@ -447,6 +449,7 @@ Same as the Multiline input: `--background` well, 1px `--border-visible`, radius
 |------|------------|
 | sm | 20px |
 | md | 28px |
+| header | 36px: the capture header's tile, initials in `mono_sm` |
 | lg | 40px |
 
 ### Specs
@@ -562,6 +565,8 @@ Frametrace has no users, so avatars stand for games. They never show photos or l
 
 Capture results never use a toast. They open in the main column.
 
+**In the desktop app** there is no floating toast. A copy confirms in a note at the right end of the action row: `--surface1`, a 1px `--border-visible` ring, 12px by 8px of padding; lamp, the sentence in `--body-sm` with its numbers in `mono_sm`, then the count in `mono_xs` `--text3` (`Report copied to the clipboard. 2,184 chars`). It stays 2 s, then it's gone. Its lamp says how it went: a failure is never a green lamp.
+
 ---
 
 ## 23. PROGRESS BAR
@@ -572,7 +577,7 @@ Capture results never use a toast. They open in the main column.
 |----------|-------|
 | Height | 4px |
 | Track | `--surface2` |
-| Fill | `--accent` |
+| Fill | `--text1` |
 | Ends | Butt caps, radius 0 |
 | Labels | Elapsed left, remaining right, Plex Mono `--caption` |
 
@@ -580,7 +585,7 @@ Capture results never use a toast. They open in the main column.
 
 | Context | Fill |
 |---------|------|
-| Recording (the top bar's 2px line) | `--accent` |
+| Recording (the top bar's 2px line) | `--text1` |
 | Download complete | `--success` |
 | Download failed | `--error` |
 | Bottleneck split | Segments in `--ch2` (GPU), `--ch3` (CPU), `--text4` (waiting) |
@@ -593,7 +598,7 @@ Capture results never use a toast. They open in the main column.
 
 | Property | Value |
 |----------|-------|
-| Form | A 16px square with a 2px `--accent` segment sweeping its perimeter (no circular spinners) |
+| Form | A 16px square with a 2px `--text1` segment sweeping its perimeter (no circular spinners) |
 | Speed | 900ms linear |
 | Use | Only for indeterminate waits under 2 s (checking PresentMon, reading system info); one size, 16px; never inside a button (a button that waits is disabled, section 8) |
 
@@ -652,7 +657,7 @@ Used for the System block and the raw notes in the report view.
 | Label | `--label` uppercase `--text3`, with an optional 8px channel swatch |
 | Value | `--readout` 32px Plex Mono 500, `--text1`, tabular figures |
 | Unit | Caption size in Plex Mono (`mono_sm`), `--text3`, 4px after the value |
-| Sub-line | `--caption` `--text3` mono, e.g. `P95 10.5 ms` |
+| Sub-line | `mono_xs` (label size) in `--text3`, 8px under the value, e.g. `P95 10.5 ms` |
 | Empty | `---` in `--text3` |
 | Groups | On the Summary page the tiles sit under silk-screen group legends, the compare view's groups: `FRAME RATE` over the FPS tiles, `LATENCY` over the ms tiles. A legend is the silk word then a 1px `--border-visible` rule to the group's right edge, 8px above the tiles; 16px between groups, 8px between tiles |
 
@@ -661,21 +666,21 @@ Used for the System block and the raw notes in the report view.
 | Property | Value |
 |----------|-------|
 | Background | `--screen` in both modes |
-| Split screen | Two panes over one time axis, each on its own scale so both read: FPS on top, frame time under it, 16px of screen between them (the FPS pane's `0` and the frame-time pane's top label never touch). Both panes 4 divisions of 32px; the FPS pane adds 128px to the screen (184 → 312) so frame time keeps its size. The `FPS` chip hides the pane and the screen returns to 184px of frame time |
+| Split screen | Two panes over one time axis, each on its own scale so both read: FPS on top, frame time under it, 16px of screen between them (the FPS pane's `0` and the frame-time pane's top label never touch). The screen is 184px with frame time alone (one 144px pane, 4 divisions of 36px) and 312px split (two 128px panes, 4 divisions of 32px), inside 16px above and 24px below: frame time gives up 16px while the FPS pane shows. The `FPS` chip hides the pane and the screen returns to 184px of frame time |
 | Fit | Each pane fits only what's on. The frame-time pane sizes to CH1's band and median when CH1 is on; with CH1 hidden, to GPU and CPU busy (each without its top 1% of moments), so they fill the pane instead of its bottom fifth; with nothing on, it keeps CH1's screen. REF counts by its median |
 | Graticule | 1px `--graticule`; 4 major divisions down each pane. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line. Minor ticks (five per division) on each pane's horizontal centre line |
 | FPS pane | Frames per second in each moment (a trace bucket's frames over the time they took, so it averages like the Average readout): one 1.5px line in `--ch1`, because it is CH1's signal as a rate. No band, no bloom: the frame-time trace stays the one with phosphor. Scale from 0, 4 divisions with round labels (`nice_fps_div`: 50, 100, 200, 400 FPS a division, never 175), sized to the run without its top 1% of moments. The top label carries the unit: `800 FPS` |
-| Traces | CH1 frame time `--ch1`, CH2 GPU busy `--ch2`, CH3 CPU busy `--ch3`; 1.5px, butt caps |
-| Phosphor bloom | CH1 only: a 4px blur copy at 35% opacity under the trace |
+| Traces | CH1 frame time `--ch1`, CH2 GPU busy `--ch2`, CH3 CPU busy `--ch3`; 1.5px, butt caps. The window can't draw 1.5px: CH1, the FPS line and REF are 2px (3px at 150%), CH2 and CH3 1px (`platforms.tk.strokes`) |
+| Phosphor bloom | CH1 only: a 4px blur copy at 35% opacity under the trace. The window has no blur: a line twice the trace's width, CH1 mixed 35% into `--screen` |
 | CH1 band | CH1's spread behind its median: `--ch1` mixed 18% into `--screen` |
 | Hitch marker | Every hitch: a 1px `--hitch` line mixed 70% into `--screen`, dashed 3 on 3 off, down the whole screen (both panes, so a dip in FPS lines up with its spike) while there are 20 or fewer; above that a 6px `--hitch` tick on the screen's top edge instead (a rug), so a hitchy run reads as an orange strip, not hatching over the trace. `--hitch` is amber.500 in both modes: the screen stays dark |
-| Hitch tick | Frame-time pane only. The worst 20 hitches (`instruments.HITCH_TICKS`): a 1px tick from the median at its moment up to its value, CH1 mixed 50% into `--screen`; the worst one full CH1 with a mono label in `--hitch` on a `--screen` plate 4px wider each side: `14.8 ms @ 61.4 s`. A hitch above the pane's top ends in a 6px caret on its top edge |
+| Hitch tick | Frame-time pane only. The worst 20 hitches (`instruments.HITCH_TICKS`): a 1px tick from the median at its moment up to its value, CH1 mixed 50% into `--screen`; the worst one full CH1 with a `mono_xs` label in `--hitch` on a `--screen` plate 4px wider each side: `14.8 ms @ 61.4 s`. A hitch above the pane's top ends in a 6px caret on its top edge |
 | Minor ticks | `--screen-text` mixed 45% into `--screen`, 2px above and 3px below each pane's centre line |
 | Messages | A centred `mono_sm` line in `--screen-text` on a `--screen` plate with 8px by 4px of padding: `NO CAPTURES YET`, `READING FRAMES`, `NO TRACE FOR THIS CAPTURE` |
 | Layers | bottom to top: hitch markers, FPS pane (REF, then the FPS line), CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (the busy channels sit above the band so they never hide under it) |
 | Legend | Chips in the panel head, left to right `FPS`, `CH1 FRAME`, `CH2 GPU`, `CH3 CPU`, each with an 8px swatch (FPS takes CH1's yellow: same signal). Title `FPS AND FRAME TIME`, or `FRAME TIME` with the FPS pane hidden |
-| Axis | Each pane's values on its left, mono `--caption` in `--screen-text` (mode-fixed: the screen is dark in light mode too); the left margin grows to the widest label (`1600 FPS`), never below 46px. Time values once, under the bottom pane |
-| Scale | Mono `--caption` beside the panel legend: `200 FPS/div · 1 ms/div · 10 s/div · 99.0 s` (no FPS part with the pane hidden). The channel chips have the header's space first. When the head is too narrow, in this order: the scale steps aside (a clipped scale reads wrong), then the title drops its suffix (`· NEWEST RUN THAT COUNTS`), then the chips move to a line of their own under the title. Compare's head follows the same order |
+| Axis | Each pane's values on its left, `mono_xs` (label size) in `--screen-text` (mode-fixed: the screen is dark in light mode too); the left margin grows to the widest label (`1600 FPS`), never below 46px. Time values once, under the bottom pane |
+| Scale | `mono_xs` beside the panel legend: `200 FPS/div · 1 ms/div · 10 s/div · 99.0 s` (no FPS part with the pane hidden). The channel chips have the header's space first. When the head is too narrow, in this order: the scale steps aside (a clipped scale reads wrong), then the title drops its suffix (`· NEWEST RUN THAT COUNTS`), then the chips move to a line of their own under the title. Compare's head follows the same order |
 | Radius | 4px |
 
 ## 29. LAMP (instrument part)
@@ -692,9 +697,10 @@ Used for the System block and the raw notes in the report view.
 | Property | Value |
 |----------|-------|
 | Height | 8px |
-| Segments | GPU-limited `--ch2`, CPU-limited `--ch3`, waiting `--text4`; 1px `--background` gap between segments |
+| Segments | GPU-limited `--ch2`, CPU-limited `--ch3`, waiting `--text4`; each followed by a 1px gap in the panel's own ground (a cut, not a notch) |
 | Ends | Butt, radius 0 |
-| Legend | Below: swatch, label, mono percentage, then the median time behind the share in mono `--text3`: `GPU 99% busy 1.92 ms`, `CPU 1% busy 1.00 ms`, `Waiting 0% in Present 0.10 ms`; 24px between items, or one item a line when the row doesn't fit the panel. Without GPU busy data: silk `NO GPU BUSY DATA` in `--text3` and the CPU's busy time if known |
+| Legend | Below: swatch, label, mono percentage, then the median time behind the share in mono `--text3`: `GPU 99% busy 1.92 ms`, `CPU 1% busy 1.00 ms`, `Waiting 0% in Present 0.10 ms`; 24px between items, or one item a line when the row doesn't fit the panel. Without GPU busy data, on the Summary: an empty `--surface2` bar, silk `NO GPU BUSY DATA` in `--text3` and the CPU's busy time if known; in Compare: no bar, `no GPU busy data` in `mono_xs` `--text3` |
+| Colour | The one coloured mass on a page besides the trace and the primary button: the squint test's named exception (`SKILL.md` 2.1), because the share is the verdict's evidence |
 | Place | Inside the verdict panel, full width under the sentence it proves |
 
 ## 31. REFERENCE TRACE (instrument part)
@@ -704,7 +710,7 @@ Used for the System block and the raw notes in the report view.
 | Use | Compare view: capture A as the stored reference (REF A) under capture B, in both panes: A's FPS line under B's, A's frame-time median under B's. A and B share each pane's scale |
 | Color | `--ref` `#A8A59D`, both modes (it sits on the dark screen) |
 | Line | 1.5px median, butt caps, no band, no bloom |
-| Legend | `REF A` with a neutral 8px swatch, then `CH1 B` with the yellow swatch |
+| Legend | A plain key, not chips: an 8px swatch and a `mono_xs` `--text2` label each, `REF A` (neutral) then `CH1 B` (yellow), 16px apart, no chip ground and no ring, because nothing there toggles (CH2 and CH3 are off in Compare) |
 | Time axis | Each capture on its own seconds; the axis spans the longer one |
 
 ## 32. DELTA ROW (instrument part)
@@ -712,7 +718,7 @@ Used for the System block and the raw notes in the report view.
 | Column | Treatment |
 |--------|-----------|
 | Metric | `--body-sm`, `--text2` |
-| A | Plex Mono, `--text2`, right-aligned |
+| A | Plex Mono, `--text3` (the older run), right-aligned |
 | B | Plex Mono, `--text1`, right-aligned |
 | Bar | A 10px canvas: an 8px track (`--surface2` mixed 60% into the row's ground, 1px in from top and bottom) and a 1px `--text4` centre line the full 10px. Fill grows right for better and left for worse, full width at 25%. It stretches with the panel (the metric column at least 150px); when the panel narrows the bar gives way first, down to 48px, then the A column goes: the status word is never cut |
 | Bar fill | status color mixed 55% into `--surface1`: better `--success`, worse `--warning`, same and changed `--text4` |
@@ -744,9 +750,9 @@ Run-to-run noise bands (measured on CS2): average and median 1%, lows and P99 3%
 |----------|-------|
 | Where | Verdict sentence, check rows, compare notes, alert banners |
 | Words | Plex Sans, the line's own size and color |
-| Numbers | Plex Mono at the matching size, `--text1`, unit included: `2.16 ms`, `93%`, `6000 MT/s`, `~200` |
+| Numbers | Plex Mono, `--text1`, unit included: `2.16 ms`, `93%`, `6000 MT/s`, `~200`. One step below the words, because Plex Mono runs wider: `body_sm` words with `mono_sm` numbers, `caption` with `mono_xs`. A verdict headline is the exception: its numbers are `readout` beside `heading` words, one step above, so the figure the claim rests on reads as an instrument value |
 | Hotkeys | Keys and chords are Plex Mono like numbers: `F10`, `Ctrl+G`, `Esc`, `Del`; in silk hints too (`3 SELECTED · CTRL+G GROUP`: the count and keys in `mono_xs`) |
-| Not numbers | Digits inside names stay in the sans: `7800X3D`, `DDR5`, `P95`, `SHA-256` |
+| Not numbers | Digits inside names stay in the sans: `7800X3D`, `DDR5`, `P95`, `SHA-256`, `F1 25` (an F-key followed by a number is a name, not a key) |
 | Wrapping | A no-break space between number and unit, so `2.16 ms` never splits across lines |
 
 ## 35. SCROLLBAR
@@ -783,13 +789,13 @@ One row is one run, or one **bundle**: runs the user put together by dragging on
 | Rail width | A fifth of the screen (in 100% pixels), 320 to 440, so long run names get room on a big monitor. The rail's right edge is an 8px grip around the 1px `--border` rule (cursor: horizontal resize): drag it between 280 and 640 px (at most half the window), double-click for the default. Remembered in `settings.json` `rail_width`; names re-fit when the drag ends |
 | List header | Silk `CAPTURES` + run count in `mono_xs` `--text3`; right: the column heads in silk `--text3`, the goal's metric with its unit (`AVERAGE FPS`, `1% LOW FPS`, `LATENCY MS`, `HITCHES %`) ending where the value column ends, and `VS BASE` over the change column. While a row is dragged, the heads give way to what the drop will do (mono `--text1`) |
 | Shelf | A 1px `--border` rule above every heading but the first (12px above it, 4px below), inset 8px both sides: the top level reads at a glance in a long list |
-| Heading | The list's strongest line: 10px chevron (1.5px stroke, square caps, `--text3`; right when folded, down when open), click folds. The game or group name in Plex Sans Medium at body-sm (`group`), `--text1`, cut with an ellipsis; click opens the profile (section 46), and while it's shown the heading takes the selected treatment (`--surface2`, 2px `--accent` edge). Right: the row count in `mono_xs` `--text3` in the change column and the list's unit in the value column, or the heading's own metric in silk `--text3` when it differs from the list's column head (a game without Reflex markers under a latency goal); a group the user made also says silk `GROUP` in `--text3` before it. On `--surface2` (profile shown) those `--text3` parts read `--text2`. 4px above (after the shelf rule), 2px below |
+| Heading | The list's strongest line: 10px chevron (1.5px stroke, 2px in the window, square caps, `--text3`; right when folded, down when open), click folds. The game or group name in Plex Sans Medium at body-sm (`group`), `--text1`, cut with an ellipsis; click opens the profile (section 46), and while it's shown the heading takes the selected treatment (`--surface2`, 2px `--accent` edge). Right: the row count in `mono_xs` `--text3` in the change column and the list's unit in the value column, or the heading's own metric in silk `--text3` when it differs from the list's column head (a game without Reflex markers under a latency goal); a group the user made also says silk `GROUP` in `--text3` before it. On `--surface2` (profile shown) those `--text3` parts read `--text2`. 4px above (after the shelf rule), 2px below |
 | Headings | One per game (captures that only know their exe join the game's heading when another capture of the same exe has the name), or per group the user made (right-click › Move to group) |
 | Order | Headings by their newest run; rows newest first, a bundle at its oldest run (so it doesn't jump when a run is added) |
 | Tree | Four layers, one 16px step each, like a layers panel: heading (game or group) / baseline / run or bundle / a bundle's runs. A heading at the left edge; its rows and baseline layers one step in; a baseline's rows one more step in, inside its well; an open bundle's runs one step under their bundle. A row's gutter carries a 1px guide under the chevron of each level above it (the heading's and a bundle's in `--border-visible`, a baseline's in `--ref-line`), unbroken from row to row; a baseline's row and a bundle's run add a tick from the guide above them, and the last one's guide stops at its tick (under it, that level's guide is gone, as in any tree). A bundle's chevron sits at its own step, under the name of the level above; a single run leaves that slot empty, so names at one level line up |
-| Row | A 28px row, the name centred in it; a name that wraps adds one line height a line. Gutter (8px + 16px per level + a chevron's 10px and 8px), name, `×N`, value, change. The chevron, tick, `×N` and both number columns line up with the name's first line. Selected: `--surface2` plus the 2px `--accent` left edge; A / B in mono when two rows are compared; no selection while a profile is shown. A dragged row's landing spot gets a 1px `--accent` ring laid over the row's edges (no layout shift, guides unbroken) |
+| Row | A 28px row, the name centred in it; a name that wraps adds one line height a line. Gutter (8px + 16px per level + a chevron's 10px and 8px), name, `×N`, value, change. The chevron, tick, `×N` and both number columns line up with the name's first line. Selected: `--surface2` plus the 2px `--accent` left edge; A / B in mono when two rows are compared; no selection while a profile is shown. A dragged row's landing spot gets a 1px `--text1` ring laid over the row's edges (no layout shift, guides unbroken) |
 | Bundle's runs | Click a bundle's chevron (or its slot) to open it, remembered in `settings.json` `open_bundles`. Its runs follow, newest first, names and values in `--text3` (`--text2` while the row is hovered or selected). A run's change column: its difference from the bundle's number in `--text3` (`0.0%`, `-1.2%`), no lamp; or warning lamp + `out` in `--text2` when it's left out of the bundle's numbers |
-| Drag | Press and move 6px to drag a row (a click still selects). Drop on a run or bundle of the same game: bundle them (a bundle moves whole; the target bundle opens and is selected; the runs join the target's baseline layer if it's in one). Drop on a baseline's header: bind it to that baseline (section 48). Drop on its own heading: straight under the heading, out of its bundle and its baseline. Drop on a group's heading: move it there (a run leaves its bundle, a bound row its baseline; a baseline moves with its rows). Drop on its game's heading from a group: back under its game. The target shows the yellow ring (rows) or a yellow name (headings, baseline headers); the CAPTURES header says what the drop does (`Bundle with Baseline`, `Measure against Baseline`, `Move to Map`, `Take out of the baseline`) in `--text1` mono, or `Drop on a run, a bundle or a heading` |
+| Drag | Press and move 6px to drag a row (a click still selects). Drop on a run or bundle of the same game: bundle them (a bundle moves whole; the target bundle opens and is selected; the runs join the target's baseline layer if it's in one). Drop on a baseline's header: bind it to that baseline (section 48). Drop on its own heading: straight under the heading, out of its bundle and its baseline. Drop on a group's heading: move it there (a run leaves its bundle, a bound row its baseline; a baseline moves with its rows). Drop on its game's heading from a group: back under its game. The target shows a 1px `--text1` ring laid over its edges (a row, a heading or a baseline header); the CAPTURES header says what the drop does (`Bundle with Baseline`, `Measure against Baseline`, `Move to Map`, `Take out of the baseline`) in `--text1` mono, or `Drop on a run, a bundle or a heading` |
 | Name | Three tones: a name that says what the row is (`--text1`), a time (`--text2`), a run inside a bundle (`--text3`). The user's label (Plex Sans `body_sm`), else what changed from the setup before in Plex Mono: `shadow_quality 2 → 1` (a key namespace three or more keys share is dropped: `videocfg_`, `sg.`), `+N more` for more changes (keys today's reader no longer reads, like CS2's `cpu_level`, are not changes; a key only the newer run has is: `fps_max - → 200`), `RAM speed 4800 → 5600 MT/s` for a system change, else the capture time (`26 Nov 22:11`). A long name wraps instead of being cut: up to three lines for the user's own names (benchmark names often carry the settings), two for the rest. A change wraps only between its key and its values (`msaa_samples` / `4 → 2`). Only when that isn't enough is it shortened: a change drops its old value (`shadow_quality → 1`), then `+2 more` becomes `+2`, then the last line ends with an ellipsis. The header always shows the full name |
 | ×N | `mono_xs` `--text3` right after the name, only for bundles; `×2/3` when a run was left out. Always quiet: a left-out run shows in the tree and the Runs panel, runs that differ in the Runs panel |
 | Value | The goal's first deciding metric, runs combined, mono `--text1`, right-aligned in a fixed column measured for `0,000.0` (values print with a thousands separator: `1,021.8`). Its unit is in the column head (`AVERAGE FPS`) and on each heading's line, `mono_xs` `--text3`, ending where the values end (`FPS`, `%`), so a number in the list never stands without its unit |
@@ -901,7 +907,7 @@ The scene a run benchmarked ("Mirage Benchmark", "Anubis DM"), in the user's wor
 
 | Part | Value |
 |------|-------|
-| Field | The first row under RECORDING's title, 8px below it, and the one that stays when RECORDING folds (it changes with the scene; the other recording settings are set once): key `Benchmark` in `--text2` in the rail's key column, then an editable select (section 3) in `--body-sm`, hint `e.g. Mirage Benchmark` in `--text3` in the same Plex Sans (a field's hint takes the field's font: mono for keys and numbers, Sans for the user's words). Its list: every tag a capture has, newest used first. Enter, picking, or leaving the field saves it (`settings.json` `benchmark`); a tag that matches an existing one apart from case takes that one's spelling. Empty: no tag |
+| Field | The first row under RECORDING's title, 8px below it, and the one that stays when RECORDING folds (it changes with the scene; the other recording settings are set once): key `Benchmark` in `--text2` in the rail's key column (sentence-case `--body-sm`, like Hotkey, Length and Game: principle 4's one exception), then an editable select (section 3) in `--body-sm`, hint `e.g. Mirage Benchmark` in `--text3` in the same Plex Sans (a field's hint takes the field's font: mono for keys and numbers, Sans for the user's words). Its list: every tag a capture has, newest used first. Enter, picking, or leaving the field saves it (`settings.json` `benchmark`); a tag that matches an existing one apart from case takes that one's spelling. Empty: no tag |
 | Status line | When a tag is set: `Press F10 in game to start a 30 s capture of <tag>`, the tag in `--text1` |
 | Row name | The first run of a tag: the tag in Plex Sans `body_sm`, `--text1` (like a label). Header subtitle of a selected run: `<tag> · …` unless the title is the tag |
 | Row menu | Benchmark ▸ every tag (a ✓ on the tag all the row's runs share), New benchmark… (text dialog with the tags as choices), No benchmark |

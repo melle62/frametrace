@@ -180,14 +180,14 @@
     .rec-time { font-family: var(--font-mono); font-size: var(--text-readout); font-weight: 500; line-height: 1; }
     .rec-time small { font-size: var(--text-caption); color: var(--text3); font-weight: 400; margin-left: 4px; }
     .bar { position: relative; height: 4px; background: var(--surface2); margin-top: 16px; }
-    .bar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+    .bar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--text1); }
     .bar-meta { display: flex; justify-content: space-between; margin-top: 8px; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); }
     .mini-scope { height: 92px; background: var(--screen); border-radius: var(--radius-element); margin-top: 12px; overflow: hidden; }
     .mini-scope svg { display: block; width: 100%; height: 100%; }
 
     .verdict { font-family: var(--font-display); font-size: var(--text-heading); font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; }
     .verdict-sub { font-size: var(--text-body-sm); color: var(--text2); margin-top: 4px; }
-    .split { display: flex; gap: 1px; height: 8px; margin-top: 16px; background: var(--background); }
+    .split { display: flex; gap: 1px; height: 8px; margin-top: 16px; padding-right: 1px; background: var(--surface1); }
     .split span { display: block; height: 100%; }
     .seg-gpu { background: var(--ch2); }
     .seg-cpu { background: var(--ch3); }
@@ -216,7 +216,7 @@
 
     /* Pricing */
     .lp-pricing .container { padding-top: 96px; padding-bottom: 96px; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
-    .price-card { background: var(--surface1); border: 1px solid var(--border); border-top: 2px solid var(--accent); border-radius: var(--radius-component); padding: 32px; }
+    .price-card { background: var(--surface1); border: 1px solid var(--border); border-top: 2px solid var(--text1); border-radius: var(--radius-component); padding: 32px; }
     .price { font-family: var(--font-mono); font-size: var(--text-display); font-weight: 500; line-height: 1; margin: 12px 0 4px; }
     .price small { font-size: var(--text-body-sm); color: var(--text3); font-weight: 400; margin-left: 8px; }
     .price-card ul { list-style: none; margin: 24px 0 32px; display: flex; flex-direction: column; gap: 8px; }
@@ -245,7 +245,7 @@
 
   <header class="lp-header">
     <div class="container">
-      <a class="wordmark" href="#"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--ch1)" stroke-width="1.75" stroke-linecap="butt"/></svg>Frametrace</a>
+      <a class="wordmark" href="#"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--text1)" stroke-width="1.75" stroke-linecap="butt"/></svg>Frametrace</a>
       <nav class="lp-nav"><a href="#">How it works</a><a href="#">Sample report</a><a href="#">AI skill</a><a href="#">GitHub</a></nav>
       <a class="btn btn-secondary" href="#"><i class="ti ti-download"></i>Download</a>
     </div>
@@ -268,9 +268,9 @@
 
         <div class="hero-composition">
           <div class="hero-legend">
-            <span><i class="sw" style="background:var(--ch1)"></i>CH1 FRAME TIME</span>
-            <span><i class="sw" style="background:var(--ch2)"></i>CH2 GPU BUSY</span>
-            <span><i class="sw" style="background:var(--ch3)"></i>CH3 CPU BUSY</span>
+            <span><i class="sw" style="background:var(--ch1)"></i>CH1 FRAME</span>
+            <span><i class="sw" style="background:var(--ch2)"></i>CH2 GPU</span>
+            <span><i class="sw" style="background:var(--ch3)"></i>CH3 CPU</span>
           </div>
           <div class="hero-scope">
             <svg viewBox="0 0 1024 300" preserveAspectRatio="none" aria-label="A 100 second CS2 capture">
@@ -433,7 +433,7 @@ Median GPU busy 2.08 ms (GPU alone could do ~480 FPS)
     <div class="container">
       <div class="foot-grid">
         <div>
-          <a class="wordmark" href="#"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--ch1)" stroke-width="1.75" stroke-linecap="butt"/></svg>Frametrace</a>
+          <a class="wordmark" href="#"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--text1)" stroke-width="1.75" stroke-linecap="butt"/></svg>Frametrace</a>
           <p>A game benchmarking tool that writes answers instead of graphs. Built on Intel PresentMon.</p>
         </div>
         <div class="foot-col"><h4>Product</h4><a href="#">Download</a><a href="#">Sample report</a><a href="#">Changelog</a><a href="#">CS2 profile</a></div>

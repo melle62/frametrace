@@ -28,13 +28,13 @@ Raw scales derived from the brand. These are the building blocks: semantic token
 
 | Step | Hex | Use |
 |------|-----|-----|
-| 50 | `#FEF9E7` | Light `--accent-subtle` |
+| 50 | `#FEF9E7` | Light `--accent-subtle` (hue's standard tint; nothing draws it) |
 | 400 | `#F6CB33` | `--trace-hover`: the primary button under the pointer, both modes |
 | 500 | `#F5C518` | Primary accent, the trace |
 | 600 | `#C9A10E` | `--trace-pressed`: the primary button pressed, both modes |
-| 700 | `#7F6100` | Light-mode accent for text and borders |
-| 800 | `#5E4800` | Light `--accent-hover`: brass text under the pointer, never a fill |
-| 950 | `#2B2203` | Dark `--accent-subtle` |
+| 700 | `#7F6100` | Light-mode accent: the focus ring and the selected row's edge; light `--ch1-text` |
+| 800 | `#5E4800` | Light `--accent-hover` (hue's standard token, never a fill; nothing draws accent text) |
+| 950 | `#2B2203` | Dark `--accent-subtle` (nothing draws it) |
 
 Only the steps a token uses are kept.
 
@@ -146,9 +146,9 @@ Semantic tokens reference the primitives above. Components use semantic tokens, 
 | `--text2` | `{neutral.400}` | `#A8A59D` | Secondary text, descriptions; `--text3` content on `--surface2` |
 | `--text3` | `{neutral.500}` | `#8C8A83` | Labels, units, timestamps, placeholders, hints, `---` |
 | `--text4` | `{neutral.600}` | `#66645E` | Disabled controls, decorative separators, idle lamps |
-| `--accent` | `{brand.500}` | `#F5C518` | The trace, the primary action, focus rings |
-| `--accent-hover` | `{brand.400}` | `#F6CB33` | Accent text hover |
-| `--accent-subtle` | `{brand.950}` | `#2B2203` | Tinted background behind accent tags |
+| `--accent` | `{brand.500}` | `#F5C518` | Focus rings, the selected row's edge (the trace and the primary button draw `--ch1` and `--trace`) |
+| `--accent-hover` | `{brand.400}` | `#F6CB33` | hue's standard hover token; nothing draws accent text |
+| `--accent-subtle` | `{brand.950}` | `#2B2203` | hue's standard tint; nothing draws it (a selected tag is neutral) |
 | `--on-accent` | `{neutral.950}` | `#141413` | Text on a yellow fill |
 | `--trace` | `{brand.500}` | `#F5C518` | Primary button fill, CH1 trace |
 | `--trace-hover` | `{brand.400}` | `#F6CB33` | Primary button hover |
@@ -182,9 +182,9 @@ Semantic tokens reference the primitives above. Components use semantic tokens, 
 | `--text2` | `{neutral.700}` | `#3A3A36` | Secondary text; `--text3` content on `--surface2` |
 | `--text3` | `{neutral.600}` | `#66645E` | Labels, units, placeholders, hints, `---` |
 | `--text4` | `{neutral.400}` | `#A8A59D` | Disabled controls, decorative separators |
-| `--accent` | `{brand.700}` | `#7F6100` | Accent text, focus ring, selected edge |
-| `--accent-hover` | `{brand.800}` | `#5E4800` | Accent text hover; never a fill |
-| `--accent-subtle` | `{brand.50}` | `#FEF9E7` | Tinted background for accent tags |
+| `--accent` | `{brand.700}` | `#7F6100` | Focus ring, the selected row's edge |
+| `--accent-hover` | `{brand.800}` | `#5E4800` | hue's standard hover token, never a fill; nothing draws accent text |
+| `--accent-subtle` | `{brand.50}` | `#FEF9E7` | hue's standard tint; nothing draws it |
 | `--on-accent` | `{neutral.950}` | `#141413` | Text on a yellow fill |
 | `--trace` | `{brand.500}` | `#F5C518` | Primary button fill stays yellow |
 | `--trace-hover` / `--trace-pressed` | unchanged | `#F6CB33` / `#C9A10E` | The button stays yellow under the pointer and when pressed |
@@ -198,11 +198,11 @@ Semantic tokens reference the primitives above. Components use semantic tokens, 
 | `--warning` | `{amber.700}` | `#A9541A` | Warn lamps |
 | `--error` | `{red.700}` | `#B42328` | Errors |
 
-The primary button keeps its `#F5C518` fill (`--trace`, brand.500) in light mode, and its hover and press (`--trace-hover`, `--trace-pressed`) stay yellow too; only accent *text* switches to brass. `--accent-hover` is brass #5E4800 in light mode: under a yellow button's black label it would read 2.1:1, so it is never a fill.
+The primary button keeps its `#F5C518` fill (`--trace`, brand.500) in light mode, and its hover and press (`--trace-hover`, `--trace-pressed`) stay yellow too; only `--accent`, the focus ring and the selected row's edge, switches to brass. `--accent-hover` is brass #5E4800 in light mode: under a yellow button's black label it would read 2.1:1, so it is never a fill.
 
 ### Channel Text
 
-Channel colors as text on light surfaces, for any page that names a channel in its color (the window never does: a channel is named by its 8 px swatch).
+Channel colors as text, for any page that names a channel in its color (the window never does: a channel is named by its 8 px swatch). One name in both modes, in the model and `theme.py` alike: `ch1_text`, `ch2_text`, `ch3_text`.
 
 | Token | Dark | Light |
 |-------|------|-------|
@@ -214,14 +214,14 @@ Channel colors as text on light surfaces, for any page that names a channel in i
 
 | Token | Primary (dark) | Secondary (light) | Usage |
 |-------|---------|-----------|-------|
-| `--accent-subtle` | `#2B2203` | `#FEF9E7` | Tinted backgrounds for accent tags |
+| `--accent-subtle` | `#2B2203` | `#FEF9E7` | hue's standard tint; nothing draws it |
 | `--success-bg` | `#12381A` | `#EAF7EC` | Success alerts and tags |
 | `--warning-bg` | `#4A2410` | `#FDF1E8` | Warning alerts and tags |
 | `--error-bg` | `#3D1113` | `#FDECEC` | Error alerts and tags |
 
 ### Color Usage Rules
 
-- Yellow budget: the trace, one primary button, the focus ring, the selected-row edge. Count them; more than that is a violation.
+- Yellow budget: the trace and the swatches that name it, one primary button, the focus ring, the selected row's edge. Count them; anything else in yellow is a violation. An active tab's underline, a switch that is on, the radio dot, a checked menu item, progress and spinner fills, a selected tag or card, links, a drop target and the wordmark's glyph are `--text1`.
 - The reference trace (`--ref`, capture A in the compare view) is neutral, never a channel color: yellow stays the one live signal.
 - A baseline in the captures rail is the session's stored reference, so it takes the same neutral: an 8px `--ref` swatch on its header, a `--ref-line` guide down its layer, and a recessed `--surface1` well. Layers of the rail are told apart by tone, never by a channel color.
 - Channel colors appear only inside the scope, beside a channel label as an 8 px swatch, and in the bottleneck split bar (GPU cyan, CPU magenta, waiting `--text4`).

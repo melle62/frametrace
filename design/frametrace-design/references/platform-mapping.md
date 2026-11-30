@@ -293,7 +293,7 @@ LIGHT = {
     "text3": "#66645E",
     "text4": "#A8A59D",
     "accent": "#7F6100",
-    "accent_hover": "#5E4800",  # brass text hover: never a fill
+    "accent_hover": "#5E4800",  # hue's standard token, never a fill: nothing draws accent text
     "accent_subtle": "#FEF9E7",
     "ch1_text": "#7F6100",
     "ch2_text": "#0B7385",
@@ -358,6 +358,10 @@ Tk point sizes (`TYPE` in `frametrace/theme.py`, `platforms.tk.points` in the mo
 - Menus: native Tk menus have one font for labels and accelerators (`body_sm`, Plex Sans), so counts and shortcuts in a menu stay Sans; no level 2 ring; Tk's item height and separators; a checked entry is a `✓` glyph in the item's own colour.
 - Dropdown lists: a combobox's list is a Tk listbox, one line a row with no side padding. Plex Sans for words; the hotkey and length lists set Plex Mono on their own listbox.
 - Tags: `mono_xs`, Plex Mono 400: there is no Plex Mono 500 at label size.
+- Control sizes (`theme.CONTROL`, `platforms.tk.controls`): buttons 34 px tall (14 by 7 px of padding round a Plex SemiBold 10 pt line, inside a 1 px ring), the ghost the same, small 28 px (10 by 4); fields 32 px (8 by 5); tabs 33 px; the top bar 52 px. The 36 px controls in `components.md` are the web sizes.
+- Strokes (`platforms.tk.strokes`): Tk can't draw 1.5 px. CH1, the FPS line and REF are `max(2, px(2))` (2 px, 3 px at 150%), CH2 and CH3 `px(1)`, the fold chevrons 2 px; the phosphor bloom is a line twice the trace's width of CH1 mixed 35% into the screen, because Tk has no blur.
+- Focus (`platforms.tk.focus`): Tk's highlight ring, 1 px `accent` drawn in place of the control's own 1 px edge at 0 px offset; a Tk widget can't draw outside itself. A segmented control's well edge turns `accent`.
+- Yellow: the trace and its swatches, the primary button, the focus ring and the selected row's edge only. The tab underline, the recording line, a drop target's ring and the wordmark's glyph are `text1`.
 
 ### Spacing & Radius Constants
 
@@ -377,7 +381,7 @@ The window draws every corner square (0 px), so there is no radius constant. Tha
 
 ### Instruments on Canvas
 
-- **Scope:** `tk.Canvas(bg=c["screen"], highlightthickness=0)`. Draw the graticule with `create_line(..., fill=c["graticule"])`, each channel with one `create_line(*points, fill=c["ch1"], width=1.5, capstyle="butt")`. Downsample frames to two points per pixel column (min and max) so a 40,000-frame capture draws instantly and hitches survive.
+- **Scope:** `tk.Canvas(bg=c["screen"], highlightthickness=0)`. Draw the graticule with `create_line(..., fill=c["graticule"])`, each channel with one `create_line(*points, fill=c["ch1"], width=max(2, px(2)), capstyle="butt")` (CH2 and CH3 `width=px(1)`: Tk can't draw 1.5 px). Downsample frames to two points per pixel column (min and max) so a 40,000-frame capture draws instantly and hitches survive.
 - **Lamp:** a `tk.Frame(width=8, height=8, bg=color)` with `pack_propagate(False)`.
 - **Split bar:** a Canvas 8 px tall with three rectangles (`ch2`, `ch3`, `text4`), 1 px gaps.
 - **Readout:** a `Panel.TFrame` with a label (`Label.TLabel`), a value label in `IBM Plex Mono Medm` 22 pt (`readout`) and a unit label in `IBM Plex Mono` 9 pt (`mono_sm`).

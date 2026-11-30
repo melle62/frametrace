@@ -119,7 +119,7 @@
 
     .verdict { font-family: var(--font-display); font-size: var(--text-heading); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
     .verdict-sub { color: var(--text2); font-size: var(--text-body-sm); margin-top: 4px; }
-    .split { display: flex; gap: 1px; height: 8px; margin-top: auto; background: var(--background); }
+    .split { display: flex; gap: 1px; height: 8px; margin-top: auto; padding-right: 1px; background: var(--surface1); }
     .split span { display: block; height: 100%; }
     .seg-gpu { background: var(--ch2); }
     .seg-cpu { background: var(--ch3); }
@@ -203,7 +203,7 @@
 
   <header class="pv-head">
     <span class="wordmark">
-      <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--ch1)" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/></svg>
+      <svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--text1)" stroke-width="1.75" stroke-linecap="butt" stroke-linejoin="miter"/></svg>
       Frametrace
     </span>
     <span class="pv-meta">cs2.exe · 25 Nov 22:34 · 100.0 s · 42,772 frames</span>
@@ -246,9 +246,9 @@
       <div class="scope">
         <div class="scope-legend">
           <span><i class="sw" style="background:var(--ch1)"></i>FPS</span>
-          <span><i class="sw" style="background:var(--ch1)"></i>CH1 FRAME TIME</span>
-          <span><i class="sw" style="background:var(--ch2)"></i>CH2 GPU BUSY</span>
-          <span><i class="sw" style="background:var(--ch3)"></i>CH3 CPU BUSY</span>
+          <span><i class="sw" style="background:var(--ch1)"></i>CH1 FRAME</span>
+          <span><i class="sw" style="background:var(--ch2)"></i>CH2 GPU</span>
+          <span><i class="sw" style="background:var(--ch3)"></i>CH3 CPU</span>
         </div>
         <div class="scope-mark">3 HITCHES · WORST 14.8 ms @ 61.4 s</div>
         <div class="scope-plot fps">

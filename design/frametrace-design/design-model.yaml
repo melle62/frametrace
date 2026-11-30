@@ -61,8 +61,8 @@ tokens:
       text4:          "{neutral.600}"   # disabled controls and decorative separators only: 2.9:1 on panels
       border_control: "{neutral.575}"   # inputs, selects, checkboxes: 3.1:1 on surface1 (WCAG 1.4.11)
       accent:         "{brand.500}"
-      accent_hover:   "{brand.400}"     # accent text under the pointer
-      accent_subtle:  "{brand.950}"
+      accent_hover:   "{brand.400}"     # hue's standard hover token: nothing draws accent text (rules: the yellow budget)
+      accent_subtle:  "{brand.950}"     # hue's standard tint: nothing draws it (a selected tag is neutral)
       on_accent:      "{neutral.950}"
       trace:          "{brand.500}"     # primary button fill and the CH1 trace, identical in both modes
       trace_hover:    "{brand.400}"     # primary button hover, both modes
@@ -76,6 +76,9 @@ tokens:
       hitch:          "{amber.500}"     # hitch markers on the screen, both modes
       ref:            "{neutral.400}"   # stored reference trace (compare), same in both modes
       ref_line:       "{neutral.600}"   # a baseline layer's tree guide in the rail: REF, quieter
+      ch1_text:       "{brand.500}"     # a channel named in its colour as text, on a page that does (the window names a channel by its swatch)
+      ch2_text:       "{cyan.400}"
+      ch3_text:       "{magenta.400}"
     light:
       background:     "{neutral.50}"
       surface1:       "{neutral.100}"
@@ -89,8 +92,8 @@ tokens:
       text4:          "{neutral.400}"   # disabled controls and decorative separators only
       border_control: "{neutral.525}"   # inputs, selects, checkboxes: 3.0:1 on surface1
       accent:         "{brand.700}"
-      accent_hover:   "{brand.800}"     # brass text under the pointer; never a fill
-      accent_subtle:  "{brand.50}"
+      accent_hover:   "{brand.800}"     # hue's standard hover token, never a fill: nothing draws accent text
+      accent_subtle:  "{brand.50}"      # hue's standard tint: nothing draws it
       on_accent:      "{neutral.950}"
       trace:          "{brand.500}"     # the primary button keeps the yellow fill in light mode
       trace_hover:    "{brand.400}"     # mode-fixed, like the fill: never the brass accent_hover
@@ -104,17 +107,17 @@ tokens:
       hitch:          "{amber.500}"     # amber.700 would read 3.5:1 on the dark screen
       ref:            "{neutral.400}"   # stored reference trace (compare), same in both modes
       ref_line:       "{neutral.400}"   # a baseline layer's tree guide, darker than the bundle guides
+      ch1_text:       "{brand.700}"     # on paper the 400 and 500 steps fall under 4.5:1
+      ch2_text:       "{cyan.700}"
+      ch3_text:       "{magenta.700}"
     success:    { light: "{green.700}", dark: "{green.500}" }
     warning:    { light: "{amber.700}", dark: "{amber.500}" }
     error:      { light: "{red.700}",   dark: "{red.500}" }
     success_bg: { light: "{green.50}", dark: "{green.900}" }
     warning_bg: { light: "{amber.50}", dark: "{amber.900}" }
     error_bg:   { light: "{red.50}",   dark: "{red.900}" }
-    channel_text_light:                # channel colors used as TEXT on light surfaces
-      ch1: "{brand.700}"
-      ch2: "{cyan.700}"
-      ch3: "{magenta.700}"
     rules:
+      - "Yellow marks four things and nothing else: the trace and the swatches that name it (CH1, the FPS pane, Compare's B), the primary button, the focus ring, and the selected row's edge (the rail row, heading or baseline header whose page shows, both rows while A and B are compared; a table's selected row). Every other state is neutral: the active tab's underline, a switch that is on, the radio dot, a checked menu item, the spinner and progress fills (the recording line too), a featured or selected card's edge, a selected tag, links, a drop target's ring and the wordmark's glyph are {text1}; a slider's fill is {text2}"
       - "text3 on surface2 or surface3 steps up to text2: text3 measures 4.45:1 (dark) and 4.35:1 (light) on surface2, 3.3:1 and 3.4:1 on surface3. A row that turns surface2 on hover or selection lifts its text3 parts with it"
       - "text4 is for disabled controls and decorative separators only (rules, the waiting segment, an idle lamp). Placeholders, hints and empty markers (---, n/a, unknown) are text3: they are read"
       - "Status colors never color text on a panel: a lamp carries the status, the number stays text1 or text2, a warning sentence is text1 after a warning lamp"
@@ -314,18 +317,19 @@ components:
     label: "label style, {text3}, with a 8px channel swatch when the value is a signal"
     value: "readout type, {text1}; steps down to readout_sm only when the value and its unit would not fit"
     unit: "caption size in Plex Mono (mono_sm), {text3}, 4px after the value"
+    sub: "an optional mono_xs line under the value in {text3}, 8px below it: median 2.08 ms, P95 10.5 ms"
     empty: "--- in {text3}"
     justified_by: "Numbers are instruments."
   scope:
     source: "derived"
     background: "{screen}"
     graticule: "{graticule}, 64px major / 16px minor"
-    split: "two panes over one time axis (a scope's split screen), each on its own scale so both read: FPS on top, frame time under it; 4 divisions of 32px each, 16px of screen between them; the FPS pane adds 128px (184 to 312). The FPS chip hides it and frame time gets the screen back"
+    split: "two panes over one time axis (a scope's split screen), each on its own scale so both read: FPS on top, frame time under it, 16px of screen between them. The screen is 184px with frame time alone (one 144px pane, 4 divisions of 36px) and 312px split (two 128px panes, 4 divisions of 32px), inside 16px above and 24px below, so frame time gives up 16px while the FPS pane shows. The FPS chip hides the pane and frame time gets the screen back"
     fps_pane: "frames per second in each moment (a bucket's frames over the time they took): one CH1 line, no band, no bloom, because it is CH1's signal as a rate. From 0, round steps only (50, 100, 200, 400 FPS a division), sized to the run without its top 1% of moments; top label carries the unit: 800 FPS"
     divisions: "4 down each pane. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line"
     fit: "each pane fits only what is on: with CH1 hidden, GPU and CPU busy get the frame-time pane; REF counts by its median"
-    scale: "mono caption beside the panel legend: 200 FPS/div · 1 ms/div · 10 s/div · 99.0 s (no FPS part with the pane hidden)"
-    labels: "axis labels, the worst hitch's label and messages in {screen_text}: the screen is dark in both modes, so its labels are mode-fixed"
+    scale: "mono_xs (label size) beside the panel legend: 200 FPS/div · 1 ms/div · 10 s/div · 99.0 s (no FPS part with the pane hidden)"
+    labels: "axis and time labels and the worst hitch's label in mono_xs (label size), messages in mono_sm, all in {screen_text}: the screen is dark in both modes, so its labels are mode-fixed"
     layers: "hitch markers (down both panes), FPS pane (REF, FPS line), CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (1px)"
     band: "CH1's spread: {ch1} mixed 18% into {screen}"
     minor_ticks: "{screen_text} mixed 45% into {screen}, 2px above and 3px below each pane's centre line"
@@ -333,7 +337,7 @@ components:
     hitches: "every hitch marked down both panes (a 1px {hitch} line mixed 70% into {screen}, dashed 3 on 3 off, while 20 or fewer; a 6px {hitch} rug on the top edge above that); only the worst 20 get a tick to their value in the frame-time pane, CH1 mixed 50% into {screen} with the worst at full CH1 and its mono label in {hitch} on a {screen} plate 4px wide each side, a caret when off the pane"
     message: "a centred mono_sm line in {screen_text} on a {screen} plate, 8px by 4px of padding"
     trace_width: 1.5
-    legend: "chips FPS (CH1's swatch), CH1 FRAME TIME (yellow), CH2 GPU BUSY (cyan), CH3 CPU BUSY of the presenting thread (magenta); title FPS AND FRAME TIME, or FRAME TIME with the FPS pane hidden"
+    legend: "chips FPS (CH1's swatch), CH1 FRAME (frame time, yellow), CH2 GPU (GPU busy, cyan), CH3 CPU (CPU busy of the presenting thread, magenta); title FPS AND FRAME TIME, or FRAME TIME with the FPS pane hidden"
     line_caps: "butt"
     justified_by: "The scope screen is the brand's hero and stays dark in both modes, like a real instrument."
   ref_trace:
@@ -341,10 +345,12 @@ components:
     color: "{ref}"
     width: 1.5
     use: "Compare view: capture A drawn as the scope's stored reference (REF A) under capture B's live CH1 trace, in both panes (A's FPS under B's, A's median under B's). Median only, no band. A and B share each pane's scale."
+    legend: "a plain key in the panel head: an 8px swatch and a mono_xs label in {text2} each, REF A (neutral) then CH1 B (yellow), 16px apart; no chip and no ring, because nothing there toggles (CH2 and CH3 are off in Compare)"
     justified_by: "Bench scopes show a stored waveform in white beside the live channel. Yellow stays the one live signal."
   prose_numbers:
     source: "derived"
     rule: "Numbers inside sentences (verdict, checks, notes, banners) are set in Plex Mono {text1} with their unit; a no-break space keeps a number and its unit on one line"
+    pairs: "Plex Mono runs wider than Plex Sans, so numbers sit one step below their words: body_sm with mono_sm, caption with mono_xs. A headline is the exception: its numbers are readout beside heading words, one step above, because the figure the verdict rests on reads as an instrument value"
     justified_by: "Every number is a readout, even mid-sentence."
   scrollbar:
     source: "derived"
@@ -354,7 +360,7 @@ components:
     justified_by: "A scope has no window chrome; scrolling is a quiet edge, not a control."
   delta_row:
     source: "derived"
-    layout: "metric (body-sm, text2) | A (mono, text2, right) | B (mono, text1, right) | delta bar | change (mono) | lamp + word"
+    layout: "metric (body-sm, text2) | A (mono, text3, right: the older run) | B (mono, text1, right) | delta bar | change (mono) | lamp + word"
     bar: "a 10px canvas: an 8px track ({surface2} mixed 60% into the row's ground, 1px in from top and bottom) and a 1px {text4} centre line the full 10px; diverging from the centre, full width at 25%; fill = status color mixed 55% into surface1 (better success, worse warning, same/changed text4)"
     width: "the bar stretches with the panel (metric column at least 150px). When the panel narrows it gives way first, down to 48px; below that the A column goes. The status word is never cut. On the baseline page the same bar takes a third of the spare width, 64-320px"
     status: "BETTER (success lamp), WORSE (warning lamp), SAME (idle lamp, inside run-to-run noise), CHANGED (info lamp, no better direction), N/A"
@@ -389,6 +395,7 @@ components:
     header: "chevron, 8px {ref} swatch, silk BASELINE {text3}, the baseline's name {text2}, mono count of bound rows {text3}; click opens the baseline page, rows dropped on it are bound to it"
     guide: "1px {ref_line} under the header's chevron, a tick to each row, ending at the baseline (the last row, like a layers panel's base layer)"
     rows: "bound rows newest first, named after what changed from the baseline and measured against it; the baseline last with silk BASE"
+    drop: "a dragged row's landing spot (a row, a heading or a baseline header) gets a 1px {text1} ring laid over its edges: no layout shift, guides unbroken"
     justified_by: "The baseline is the session's stored reference, so it takes the REF trace's neutral: the layer is coded by tone and a REF line, never by a channel color."
   baseline_page:
     source: "derived"
@@ -462,6 +469,7 @@ components:
     item_padding: "0 12px"
     elevation: "level2"
     divider: "1px {border}, 4px above and below"
+    checked: "a leading 8px {text1} square (the window: a ✓ in the item's own colour)"
   tooltip:
     source: "derived"
     max_width: 240
@@ -471,15 +479,18 @@ components:
     source: "derived"
     width: 300
     duration: "2s, out in 160ms"
+    desktop: "the window has no floating toast: a copy confirms in a note at the action row's right end ({surface1}, 1px {border_visible} ring, 12px by 8px of padding; lamp, body_sm sentence, mono_xs count in {text3}) for 2s, then it is gone. Capture results never confirm this way: they open in the main column"
   spinner:
     source: "derived"
     size: 16
+    form: "a 16px square with a 2px {text1} segment sweeping its perimeter"
     period: "900ms linear"
     use: "indeterminate waits under 2s only; never inside a button"
   slider:
     source: "derived"
-    track: "4px tall"
-    thumb: "4x16px"
+    track: "4px tall, {surface3}"
+    fill: "{text2}, {text1} under the pointer"
+    thumb: "4x16px, {text1}"
   rows:
     source: "derived"
     standard: "40px, 52px for two lines (the captures rail has its own 28px rows)"
@@ -488,7 +499,7 @@ components:
     accordion_header: 40
   tabs:
     source: "derived"
-    active: "{text1} + 2px {accent} underline"
+    active: "{text1} + 2px {text1} underline: the label says which tab, so the mark stays neutral"
     inactive: "{text3}"
   table:
     source: "derived"
@@ -499,7 +510,36 @@ components:
     source: "derived"
     track: "34x18, radius 2"
     thumb: "12x12, radius {radii.indicator}, 2px in from the track's edge"
-    on: "{accent} track, {on_accent} square thumb"
+    on: "{text1} track, {background} square thumb (neutral, like the checked checkbox)"
+  top_bar:
+    source: "derived"
+    height: 52
+    layout: "wordmark left, the status lamp and its word, the hotkey hint; right: the Dark / Light switch, then the primary button"
+    recording_line: "2px {text1} along the bar's bottom, filling as elapsed over length (a fixed-length capture only: a manual one has no end)"
+  wordmark:
+    source: "derived"
+    glyph: "a trace-shaped mark in {text1}: it names the product, it isn't the measurement"
+    name: "wordmark role, {text1}"
+  rail_settings:
+    source: "derived"
+    keys: "the RECORDING keys (Benchmark, Hotkey, Length, Game) in a column: sentence-case body_sm in {text2}, the one exception to silk labels (principle 4): they read with the field beside them like a settings sheet"
+  data_row:
+    source: "derived"
+    layout: "key left in a column sized to the longest key, the value left-aligned after it in mono {text1}: a long value stays next to its key (the System and Game tabs)"
+  avatar:
+    source: "derived"
+    sizes: "sm 20, md 28, header 36 (the capture header's tile), lg 40"
+    content: "mono initials of the game in {text2} on {surface2}, 1px {border}"
+  split_bar:
+    source: "derived"
+    height: 8
+    segments: "GPU-limited {ch2}, CPU-limited {ch3}, waiting {text4}, each followed by a 1px gap in the panel's own ground (a cut, not a notch)"
+    no_data: "Summary: an empty {surface2} bar and silk NO GPU BUSY DATA in {text3}; Compare: no bar, 'no GPU busy data' in mono_xs {text3}"
+    color: "the one coloured mass on a page besides the trace and the primary button, named as the squint test's exception: its share is the verdict's evidence"
+  report:
+    source: "derived"
+    font: "mono_sm, {text1} on a {background} well"
+    pitch: "20 to 21px from one line to the next (2px above and below a 16-17px Plex Mono line), 18 to 19px between the lines of a wrapped one"
 
 # ── PLATFORMS ───────────────────────────────────────────
 platforms:
@@ -514,6 +554,9 @@ platforms:
     dropdown_list: "a combobox's list is a Tk listbox: one line a row, no side padding. Plex Sans (body_sm) for words; Plex Mono (mono_sm) only for the hotkey and length lists"
     tag: "mono_xs (Plex Mono 400): the window has no Plex Mono 500 at label size"
     fonts: "the bundled TTFs register for the process (theme.load_fonts). GDI names each weight as its own family: IBM Plex Sans, IBM Plex Sans Medm, IBM Plex Sans SmBld, IBM Plex Mono, IBM Plex Mono Medm"
+    controls: "theme.CONTROL: buttons 34px tall (14px by 7px of padding round a Plex SemiBold 10pt line, inside a 1px ring), the ghost the same, small 28px (10 by 4); fields 32px (8 by 5); tabs 33px (8px, a 14px silk line, 8px, the 2px underline, the 1px rule); the top bar 52px. The 36px controls in components are the web sizes"
+    strokes: "Tk can't draw 1.5px: CH1, the FPS line and REF are 2px (3px at 150%), CH2 and CH3 1px, the fold chevrons 2px; the bloom is a line twice the trace's width of CH1 mixed 35% into the screen, under the trace (Tk has no blur)"
+    focus: "Tk's highlight ring: 1px {accent} drawn in place of the control's own 1px edge, 0px offset (a Tk widget can't draw outside itself); a segmented control's well edge turns {accent}"
 
 # ── APP SCREEN ──────────────────────────────────────────
 app_screen:
@@ -526,7 +569,7 @@ app_screen:
   required_tokens_checklist:
     - "background, surface1, surface2, surface3, border, border_visible"
     - "text1, text2, text3, text4"
-    - "accent, accent_subtle, on_accent, ch1, ch2, ch3, screen, graticule, ref, ref_line"
+    - "accent, accent_subtle, on_accent, ch1, ch2, ch3, ch1_text, ch2_text, ch3_text, screen, graticule, ref, ref_line"
     - "success, warning, error and their _bg tints"
     - "mono for every number, label style for every legend"
     - "radii.control, radii.component"

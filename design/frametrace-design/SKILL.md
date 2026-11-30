@@ -21,10 +21,10 @@ Lineage: bench oscilloscopes (graticule screens, CH1/CH2/CH3 channel colors, squ
 
 ### Design principles
 
-1. **One trace, one yellow.** `--accent` yellow appears on the trace (CH1), the single primary action, and the focus ring. Nowhere else on the screen.
+1. **One trace, one yellow.** Yellow marks four things: the trace (CH1) and the swatches that name it, the single primary action, the focus ring, and the selected row's edge. Nowhere else on the screen: every other state (an active tab, a switch that is on, a checked item, a progress fill, the wordmark's glyph) is neutral.
 2. **Channels mean signals.** Cyan is always the GPU, magenta is always the CPU. A channel color never decorates, never marks status, never fills a button.
 3. **Every number is a readout.** Numbers are set in IBM Plex Mono. In a readout the unit sits beside the value, small, in `--text3`; in a sentence it follows its number in the number's own tone. A number without a unit or label is a bug.
-4. **Labels are silk-screen.** Field and panel labels are 11 px uppercase Plex Sans 500 at 0.08em, in `--text3`. Sentence case is for prose and verdicts only.
+4. **Labels are silk-screen.** Field and panel labels are 11 px uppercase Plex Sans 500 at 0.08em, in `--text3`. Sentence case is for prose and verdicts only, with one exception: the rail's RECORDING keys (Benchmark, Hotkey, Length, Game) are sentence-case body-sm in `--text2`, read with the field beside them like a settings sheet.
 5. **Depth comes from panels, not light.** Surfaces step up one neutral level at a time with a 1 px border. No shadows except overlays.
 6. **The screen stays dark.** The scope screen is `--screen` in both modes, like a real instrument face. Light mode changes the housing, never the screen.
 7. **Status is a lamp.** State is shown by an 8 px square lamp plus a word. No round dots, no colored text paragraphs.
@@ -43,7 +43,7 @@ Lineage: bench oscilloscopes (graticule screens, CH1/CH2/CH3 channel colors, squ
 | **Screen** | The scope: FPS over frame time, two panes on one graticule time axis | `--screen`, graticule `--graticule`, never light |
 | **Signal** | Trace, channel swatches, the one primary button | `--accent` / `--ch2` / `--ch3` only |
 
-Squint test: with the screen blurred, the only bright things left must be the trace and the primary button. If a third thing glows, remove its color. In light mode the scope screen is the one dark mass; beyond it only the trace and the primary button may stand out.
+Squint test: with the screen blurred, the only bright things left must be the trace and the primary button, plus one named exception: the bottleneck split bar, whose colour is the verdict's evidence. If anything else glows, remove its color. In light mode the scope screen is the one dark mass; beyond it only the trace, the primary button and the split bar may stand out.
 
 ### 2.2 Typography discipline
 
@@ -62,7 +62,7 @@ Squint test: with the screen blurred, the only bright things left must be the tr
 - Warning is orange, never yellow. Yellow belongs to the trace; a yellow warning would read as "this is the measurement".
 - Status colors never color text on a panel. The lamp carries the status; the number stays `--text1` or `--text2`; a warning sentence is `--text1` after a warning lamp.
 - `--text4` is for disabled controls and decorative separators. Anything someone reads, placeholders and `---` included, is `--text3` or stronger, and `--text3` steps up to `--text2` on `--surface2` and `--surface3` (a hovered or selected row), where it falls under 4.5:1.
-- In light mode the accent text color is `--accent` (#7F6100, dark brass) because #F5C518 fails contrast on paper. The trace and the primary button fill stay #F5C518 in both modes.
+- In light mode `--accent` is #7F6100, dark brass, because #F5C518 fails contrast on paper: the focus ring and the selected row's edge turn brass. The trace and the primary button fill stay #F5C518 in both modes. Nothing is set in accent text.
 
 ### 2.5 Composition
 
@@ -82,13 +82,13 @@ Cover the labels: can you still tell which number is FPS and which is latency fr
 - No gradients on surfaces, buttons or text. The only soft light allowed is the trace's phosphor bloom.
 - No border-radius above 4 px anywhere. No pills, no circles for status, no rounded avatars.
 - No drop shadows on panels or cards. Shadows exist only on popovers and modals.
-- No yellow except the trace, the primary button and the focus ring. Not for warnings, not for highlights, not for links.
+- No yellow except the trace and the swatches that name it, the primary button, the focus ring and the selected row's edge. Not for warnings, highlights or links, and not for an active tab, a switch, a checked item, progress or the wordmark: those are `--text1`.
 - No cyan or magenta outside signal contexts (traces, channel swatches, the bottleneck split bar).
 - No numbers in the sans font. FPS, ms, MT/s, percentages, timestamps and hotkeys are always Plex Mono.
 - No round stroke caps. Bars, gauges, traces and progress fills end square.
 - No gamer styling: no RGB gradients, no neon glows, no angular "esports" shapes, no italic speed type.
 - No hype copy. No "blazing", "ultimate", "insane". Write the claim, then the number.
-- No toast popups for capture results. A finished capture opens its report in the main column; the status lamp and a short beep confirm it.
+- No toast popups for capture results. A finished capture opens its report in the main column; the status lamp and a short beep confirm it. In the window a copy confirms in a note at the end of the action row for 2 s, never a floating toast.
 - No skeleton shimmer. A capture shows elapsed / length in the top bar, with a determinate 2px line when it has a fixed length.
 - No spring or overshoot motion. Transitions are 100 to 220 ms ease-out, and the only continuous motion is the top bar's line while recording.
 
@@ -99,7 +99,7 @@ Cover the labels: can you still tell which number is FPS and which is latency fr
 1. **Declare fonts**: check `references/platform-mapping.md` for loading instructions (web and Tkinter)
 2. **Set tokens**: apply variables from `references/tokens.md`
 3. **Build components**: use specs from `references/components.md`
-4. **Check hierarchy**: squint test: only the trace and the primary action stay bright
+4. **Check hierarchy**: squint test: only the trace, the primary action and the split bar stay bright
 5. **Verify both modes**: dark is primary; light ("bench daylight") must keep the scope screen dark
 6. **Test extremes**: 30 FPS and 1000 FPS readouts, a 3600 s capture, zero captures, a capture with no GPU columns
 7. **Platform-adapt**: consult `references/platform-mapping.md` for CSS, Tkinter/ttk and Tailwind

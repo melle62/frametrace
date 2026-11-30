@@ -191,14 +191,14 @@
     .tag { white-space: nowrap; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: var(--radius-element); background: var(--surface2); color: var(--text2); font-family: var(--font-mono); font-size: var(--text-label); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; line-height: 1; }
     .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); }
     .tab { height: 34px; display: flex; align-items: center; font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); border-bottom: 2px solid transparent; margin-bottom: -1px; }
-    .tab.is-active { color: var(--text1); border-bottom-color: var(--accent); }
+    .tab.is-active { color: var(--text1); border-bottom-color: var(--text1); }
     .tabs-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 
     .panel { background: var(--surface1); border: 1px solid var(--border); border-radius: var(--radius-component); padding: 16px; min-width: 0; }
     .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
     .verdict { font-family: var(--font-display); font-size: var(--text-heading); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
     .verdict-sub { font-size: var(--text-body-sm); color: var(--text2); margin-top: 4px; }
-    .split { display: flex; gap: 1px; height: 8px; margin-top: 16px; background: var(--background); }
+    .split { display: flex; gap: 1px; height: 8px; margin-top: 16px; padding-right: 1px; background: var(--surface1); }
     .split span { display: block; height: 100%; }
     .seg-gpu { background: var(--ch2); }
     .seg-cpu { background: var(--ch3); }
@@ -216,11 +216,11 @@
     .scope-plot.fps, .y-ticks.fps { bottom: auto; height: 128px; }
     .scope-plot.ft, .y-ticks.ft { top: calc(16px + 128px + 16px); }
     .scope-plot svg { display: block; width: 100%; height: 100%; }
-    .y-ticks { position: absolute; left: 0; width: calc(64px - 8px); white-space: nowrap; top: 16px; bottom: 24px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--screen-text); }
+    .y-ticks { position: absolute; left: 0; width: calc(64px - 8px); white-space: nowrap; top: 16px; bottom: 24px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-family: var(--font-mono); font-size: var(--text-label); color: var(--screen-text); }
     .y-ticks span { transform: translateY(-50%); }
     .y-ticks span:last-child { transform: translateY(50%); }
-    .x-ticks { position: absolute; left: 64px; right: 12px; bottom: 4px; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--screen-text); }
-    .scope-mark { position: absolute; top: calc(16px + 128px + 16px); font-family: var(--font-mono); font-size: var(--text-caption); color: var(--hitch); background: var(--screen); padding: 0 4px; }
+    .x-ticks { position: absolute; left: 64px; right: 12px; bottom: 4px; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: var(--text-label); color: var(--screen-text); }
+    .scope-mark { position: absolute; top: calc(16px + 128px + 16px); font-family: var(--font-mono); font-size: var(--text-label); color: var(--hitch); background: var(--screen); padding: 0 4px; }
     .phosphor { filter: blur(4px); opacity: 0.35; }
     .scope-notes { display: flex; align-items: baseline; gap: 24px; margin-top: 8px; }
     .scope-notes b { font-family: var(--font-mono); font-weight: 400; font-size: 12px; color: var(--text1); margin-left: 8px; }
@@ -234,7 +234,7 @@
     .ro .label { display: flex; align-items: center; gap: 8px; }
     .ro-value { font-family: var(--font-mono); font-weight: 500; font-size: var(--text-readout); line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
     .ro-unit { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); margin-left: 4px; font-weight: 400; letter-spacing: 0; }
-    .ro-sub { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); }
+    .ro-sub { font-family: var(--font-mono); font-size: var(--text-label); color: var(--text3); }
 
     .check { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; font-size: var(--text-body-sm); color: var(--text2); line-height: 1.45; }
     .check.is-warn { color: var(--text1); padding: 4px 0; }
@@ -244,11 +244,12 @@
     .lamp-idle { background: var(--text4); }
 
     .actions { display: flex; align-items: center; gap: 8px; }
-    .actions .input { width: 200px; }
+    .actions .input { width: 184px; flex-shrink: 0; white-space: nowrap; }
+    .actions .btn { flex-shrink: 0; }
     .v-rule { width: 1px; height: 24px; background: var(--border); margin: 0 8px; }
 
-    .toast { position: absolute; right: 16px; bottom: calc(24px + 36px + 16px); display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: var(--surface1); box-shadow: var(--shadow-2); border-radius: var(--radius-container); font-size: var(--text-body-sm); }
-    .toast small { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
+    .note { margin-left: auto; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface1); border: 1px solid var(--border-visible); font-size: var(--text-body-sm); white-space: nowrap; }
+    .note small { font-family: var(--font-mono); font-size: var(--text-label); color: var(--text3); }
     .cursor { position: absolute; width: 18px; height: 18px; pointer-events: none; z-index: 20; }
   </style>
 </head>
@@ -262,7 +263,7 @@
     </div>
 
     <div class="topbar">
-      <span class="wordmark"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--ch1)" stroke-width="1.75" stroke-linecap="butt"/></svg>Frametrace</span>
+      <span class="wordmark"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--text1)" stroke-width="1.75" stroke-linecap="butt"/></svg>Frametrace</span>
       <span class="status"><i class="lamp lamp-ok"></i><span class="status-word">Ready</span><span class="status-hint">Press <span class="key">F10</span> in game to start a 100 s capture</span></span>
       <span class="topbar-right">
         <span class="icon-btn"><i class="ti ti-sun"></i></span>
@@ -402,11 +403,11 @@
           <button class="btn btn-secondary"><i class="ti ti-copy"></i>Copy report</button>
           <button class="btn btn-ghost"><i class="ti ti-folder-open"></i>Open folder</button>
           <button class="btn btn-ghost"><i class="ti ti-arrows-diff"></i>Compare</button>
+          <span class="note"><i class="lamp lamp-ok"></i>Report copied.<small>2,184 chars</small></span>
         </div>
       </section>
     </div>
 
-    <div class="toast"><i class="lamp lamp-ok"></i>Report copied to the clipboard.<small>2,184 chars</small></div>
     <svg class="cursor" style="left:236px;top:356px" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 1 L2 15 L6 11 L9 17 L11 16 L8 10 L14 10 Z" fill="var(--neutral-50)" stroke="var(--neutral-950)" stroke-width="1"/></svg>
   </div>
 
