@@ -865,3 +865,162 @@ def profile_text(p: Profile) -> str:
         ),
     ]
     return "\n".join(lines)
+
+
+# --- a baseline's page: every row bound to it, measured against it ---------------------------
+
+
+@dataclass
+class LayerRow:
+    """One row bound to a baseline, measured against it for the goal."""
+
+    setup: Setup
+    status: str  # better, worse, same, na
+    change: float | None  # the deciding metric's change: percent, or points when absolute
+    change_text: str  # "+20.1%", "n/a"
+    gain: float | None  # the change in the better direction, for the ranking
+    absolute: bool
+    values: list[float | None]  # one per LayerSummary.metrics
+    changes: list[str]  # everything that differs from the baseline: "shadow_quality 1 → 2"
+
+
+@dataclass
+class LayerSummary:
+    """A baseline and the rows bound to it, best first for the goal."""
+
+    heading: Heading
+    layer: Layer
+    goal: goals.Goal
+    target: int | None
+    metrics: list[str]  # the columns: Average, 1% low, and the goal's metric when another
+    decides: str | None  # the metric the ranking goes by
+    base_values: list[float | None]
+    rows: list[LayerRow]  # best first; rows that can't be measured against it last
+
+    def count(self, status: str) -> int:
+        return sum(r.status == status for r in self.rows)
+
+
+def change_list(setup: Setup) -> list[str]:
+    """What differs from the row's baseline (or the row before), every one of them, keys
+    shortened as in its name."""
+    first = setup.runs[0][1]
+    keys = [k for k, _ in _settings(first)]
+    return [
+        f"{short_key(k, keys) if k in keys else k} {a} → {b}" for k, a, b in setup.changes
+    ]
+
+
+def layer_summary(
+    h: Heading, layer: Layer, goal: goals.Goal, target: int | None = None
+) -> LayerSummary:
+    """Every row bound to the baseline against it, best first for the goal: the numbers of a
+    tuning session at a glance."""
+    base = layer.base
+    metrics = ["Average", "1% low"]
+    if h.metric and h.metric not in metrics:
+        metrics.append(h.metric)
+    rows: list[LayerRow] = []
+    decides = None
+    for s in layer.setups:
+        values = [metric_value(s.result, m, target) for m in metrics]
+        status, change, text, gain, absolute = "na", None, "n/a", None, False
+        if comparable(base.result, s.result):
+            st, decide = summary.goal_status(base.result, s.result, goal, target)
+            if st != "na" and decide:
+                d = decide[0]
+                decides = decides or d.label
+                status, change, text, absolute = st, d.change, d.change_text(), d.absolute
+                if change is not None and d.higher_is_better is not None:
+                    gain = change if d.higher_is_better else -change
+        rows.append(LayerRow(s, status, change, text, gain, absolute, values, change_list(s)))
+    rows.sort(key=lambda r: (r.gain is None, -(r.gain or 0.0)))
+    base_values = [metric_value(base.result, m, target) for m in metrics]
+    return LayerSummary(h, layer, goal, target, metrics, decides, base_values, rows)
+
+
+def _quoted(s: Setup) -> str:
+    """A row's name in a sentence: a key change in `ticks` (mono), the user's words quoted."""
+    return f'"{s.name}"' if s.kind in TYPED else f"`{s.name}`"
+
+
+def layer_verdict(ls: LayerSummary) -> tuple[str, str]:
+    """(headline, sentence) for a baseline's page. Names and numbers in `ticks`."""
+    goal = ls.goal
+    phrase = goal.phrase if goal.key != "target" else f"holding {ls.target} FPS"
+    n = len(ls.rows)
+    if not n:
+        return (
+            "Nothing is measured against it yet.",
+            (
+                "Drop runs or bundles on the baseline's header, or right-click a row and pick"
+                " Measure against. Each one is named after what it changed from the baseline"
+                " and ranked here."
+            ),
+        )
+    better, worse, same, na = (ls.count(k) for k in ("better", "worse", "same", "na"))
+    if na == n:
+        return (
+            "None of these can be measured against it.",
+            "They were captured on another benchmark, display or length than the baseline.",
+        )
+    if better:
+        head = f"{better} of {n} change{'s' if n != 1 else ''} {'beats' if better == 1 else 'beat'}"
+        head += " the baseline."
+    else:
+        head = "No change beats the baseline yet."
+    top = ls.rows[0]
+    lead = "Best" if better else "Closest"
+    sentence = f"{lead} for {phrase}: {_quoted(top.setup)}, `{top.change_text}`."
+    rest = [(worse, "worse"), (same, "inside run-to-run noise"), (na, "not comparable")]
+    if better:
+        rest = [(better - 1, "more better"), *rest]
+    words = [f"{k} {w}" for k, w in rest if k]
+    if words:
+        sentence += " " + ", ".join(words).capitalize() + "."
+    return head, sentence
+
+
+def layer_text(ls: LayerSummary) -> str:
+    """A baseline's page as text to paste into an AI: every change against the baseline."""
+    h, base, goal = ls.heading, ls.layer.base, ls.goal
+    title = goal.label if goal.key != "target" else f"{goal.label} ({ls.target} FPS)"
+
+    def num(m: str, v: float | None) -> str:
+        n, unit = metric_text(m, v)
+        return n if n == "---" else f"{n} {unit}".strip()
+
+    base_nums = ", ".join(f"{m} {num(m, v)}" for m, v in zip(ls.metrics, ls.base_values))
+    runs = len(base.used_runs)
+    head, sentence = layer_verdict(ls)
+    lines = [
+        f"Frametrace baseline · {base.name} ({h.title})",
+        f"Goal: {title}",
+        f'Baseline: "{base.name}", {runs} run{"s" if runs != 1 else ""}: {base_nums}.',
+        "",
+        head + " " + sentence.replace("`", ""),
+    ]
+    if ls.rows:
+        units = [metric_text(m, 0.0)[1] for m in ls.metrics]
+        cols = [f"{m} ({u})" if u else m for m, u in zip(ls.metrics, units)]
+        lines += [
+            "",
+            "## Each setup against the baseline, best first",
+            "| Setup | Runs | " + " | ".join(cols) + " | vs baseline | Changed from the baseline |",
+            "|---" * (len(cols) + 4) + "|",
+        ]
+        for r in ls.rows:
+            vals = " | ".join(metric_text(m, v)[0] for m, v in zip(ls.metrics, r.values))
+            vs = r.change_text if r.status == "na" else f"{r.change_text} {r.status}"
+            what = "; ".join(r.changes) or "nothing read"
+            lines.append(
+                f"| {r.setup.name} | {len(r.setup.used_runs)} | {vals} | {vs} | {what} |"
+            )
+    lines += [
+        "",
+        (
+            "Use these measured results on my PC before guesses or general advice. Visual cost"
+            " isn't measured: say what each kept change costs in looks."
+        ),
+    ]
+    return "\n".join(lines)

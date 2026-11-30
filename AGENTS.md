@@ -26,8 +26,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #27 (merged 2026-11-30). `pytest` on Linux: 157 pass, 10 skip (Tk and
-  Windows-only); with a display (`xvfb-run`) 166 pass, 1 skip.
+- `main` has PR #27 (merged 2026-11-30). `pytest` on Linux: 159 pass, 11 skip (Tk and
+  Windows-only); with a display (`xvfb-run`) 169 pass, 1 skip.
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -53,7 +53,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   baseline → run or bundle → a bundle's runs), shown as a recessed well with a REF swatch and
   guide. Rows dropped on its header are bound to it: named after the change from the baseline,
   measured against it, and one selected bound row compares against it with no second click
-  (`App.compare_keys`). Logic in `feed.bind_layers`; the window keeps a layer bound when the
+  (`App.compare_keys`). A click on a baseline's header opens its page (`App.render_layer`,
+  `feed.layer_summary`): every bound row against the baseline, best first for the goal, with
+  what each changed; its menu can bind the rest of the heading (a session group) in one go. Logic in `feed.bind_layers`; the window keeps a layer bound when the
   run it's named after leaves (`App._repoint`). `tools/aggregate.py` pairs each bound row with
   its baseline. Not checked on Windows yet.
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,

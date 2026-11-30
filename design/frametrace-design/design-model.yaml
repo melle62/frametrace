@@ -328,10 +328,14 @@ components:
   baseline_layer:
     source: "derived"
     container: "a recessed {surface1} well from under the heading's name to the rail's edge, holding a header and the rows bound to the baseline"
-    header: "chevron, 8px {ref} swatch, silk BASELINE {text3}, the baseline's name {text2}, mono count of bound rows {text4}; click shows the baseline, rows dropped on it are bound to it"
+    header: "chevron, 8px {ref} swatch, silk BASELINE {text3}, the baseline's name {text2}, mono count of bound rows {text4}; click opens the baseline page, rows dropped on it are bound to it"
     guide: "1px {ref_line} under the header's chevron, a tick to each row, ending at the baseline (the last row, like a layers panel's base layer)"
     rows: "bound rows newest first, named after what changed from the baseline and measured against it; the baseline last with silk BASE"
     justified_by: "The baseline is the session's stored reference, so it takes the REF trace's neutral: the layer is coded by tone and a REF line, never by a channel color."
+  baseline_page:
+    source: "derived"
+    order: "header (baseline name, benchmark, changes, runs, time span, goal), verdict (how many rows beat the baseline, the best one, the rest by status; the baseline's own numbers on a REF line), ranking (baseline first, then every bound row best first for the goal: runs, Average, 1% low, the goal's metric, a diverging bar, change, lamp + word, and what it changed from the baseline)"
+    justified_by: "A tuning session is one question: which change helped. The page answers it in one table, measured against the reference the user chose."
   text_dialog:
     source: "derived"
     layout: "subheading title, body-sm prompt in {text2}, one field, Cancel (ghost) then Save (primary) right-aligned"

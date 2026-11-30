@@ -389,6 +389,8 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
         app.toggle_layer(layer.id)
         grab(root, out / f"{name}-baseline-folded.png")
         app.toggle_layer(layer.id)
+        app.open_profile(gui.LAYER_PAGE + layer.id)  # the header's click: the session's page
+        grab(root, out / f"{name}-baseline-page.png")
         app.select(base, add=False)
         grab(root, out / f"{name}-bundle.png")
         app.page_summary.canvas.yview_moveto(1.0)

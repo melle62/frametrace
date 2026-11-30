@@ -84,6 +84,7 @@ DEFAULTS = {
 LENGTHS = ["10", "20", "30", "60", "90", "100", "120", "180", "300"]
 RAIL_MIN, RAIL_MAX = 280, 640  # the rail's width range, 100% pixels
 TABS = ["Summary", "Report", "Game", "System", "Compare"]
+LAYER_PAGE = "baseline:"  # profile_key for a baseline's page: LAYER_PAGE + its id
 GOAL_LABELS = {g.label: g.key for g in goals.GOALS.values()}
 NOTE_MS = 2000  # how long a confirmation stays up
 
@@ -971,18 +972,20 @@ class App:
     def _layer_head(self, parent, h: feed.Heading, layer: feed.Layer, shut: bool) -> None:
         """A baseline layer's header: the top of its well. Chevron (folds it), the REF swatch
         and silk BASELINE (the compare view's stored reference), the baseline's name, and how
-        many rows are measured against it. A click shows the baseline; rows dropped here are
-        bound to it."""
+        many rows are measured against it. A click opens the baseline's page (every bound row
+        against it); rows dropped here are bound to it."""
         t = self.t
         self._tree_gap(parent, 4, well=False)
         step, first = px(16), px(6)
         gutter_w = first + step + px(18)
         high = px(28)
         y0 = high // 2
-        bg = "surface1"
+        page = LAYER_PAGE + layer.id
+        shown = self.profile_key == page  # its page fills the main column
+        bg = "surface2" if shown else "surface1"
         row = tk.Frame(parent, bg=t.c[bg], cursor="hand2")
         row.pack(fill="x")
-        edge = tk.Frame(row, width=2, bg=t.c["background"])
+        edge = tk.Frame(row, width=2, bg=t.c["accent" if shown else "background"])
         edge.pack(side="left", fill="y")
         gutter = tk.Canvas(row, width=gutter_w, height=high, bg=t.c["background"],
                            highlightthickness=0, bd=0)  # fmt: skip
@@ -1015,7 +1018,7 @@ class App:
         parts = [row, tag, count, name]
 
         def paint(hover: bool) -> None:
-            if self.drag:
+            if self.drag or shown:
                 return
             col = t.c["surface2" if hover else bg]
             for wdg in parts:
@@ -1025,8 +1028,8 @@ class App:
         def press(e) -> None:
             if e.widget is gutter and abs(e.x - cx) <= px(9):
                 self.toggle_layer(layer.id)
-            else:
-                self.select(base.key, add=False)
+            else:  # the baseline's page: every row bound to it, against it
+                self.open_profile(page)
 
         for wdg in (*parts, gutter, edge, sw):
             wdg.bind("<Button-1>", press)
@@ -1843,10 +1846,18 @@ class App:
     def _layer_menu(self, event, h: feed.Heading, layer: feed.Layer) -> None:
         m = self._menu()
         n = len(layer.setups)
-        m.add_command(label="Show the baseline", command=lambda: self.select(layer.base.key, False))
+        m.add_command(label="Open the baseline's page",
+                      command=lambda: self.open_profile(LAYER_PAGE + layer.id))  # fmt: skip
+        m.add_command(label="Show the baseline run", command=lambda: self.select(layer.base.key, False))
         m.add_command(label="Rename the baseline…",
                       command=lambda: self.rename_capture(layer.base.key))  # fmt: skip
         m.add_separator()
+        rest = self._unbound(h, layer)
+        m.add_command(
+            label=f"Measure the rest of {h.title} against it ({len(rest)})",
+            command=lambda: self.bind_rows(rest, layer),
+            state="normal" if rest else "disabled",
+        )
         m.add_command(
             label=f"Release the baseline ({n} row{'s' if n != 1 else ''} stay under {h.title})",
             command=lambda: self.release_layer(layer),
@@ -1855,6 +1866,12 @@ class App:
             m.tk_popup(event.x_root, event.y_root)
         finally:
             m.grab_release()
+
+    def _unbound(self, h: feed.Heading, layer: feed.Layer) -> list[feed.Setup]:
+        """The heading's rows of the baseline's game that no baseline holds: what a session
+        group's "measure the rest against it" binds."""
+        game = exe_of(layer.base)
+        return [s for s in h.setups if s.layer is None and exe_of(s) == game]
 
     def _benchmark_menu(self, parent: tk.Menu, folders: list[Path]) -> tk.Menu:
         """Tag runs with a benchmark: an existing tag, a new one, or none. A tick marks the
@@ -1947,7 +1964,11 @@ class App:
                 for c in s.children:  # a bundle's runs, each selectable on its own
                     self.setups[c.key] = c
         self.selected = [k for k in self.selected if k in self.setups]
-        if self.profile_key and not any(h.key == self.profile_key for h in self.feed):
+        if (
+            self.profile_key
+            and not self.layer_for(self.profile_key)
+            and not any(h.key == self.profile_key for h in self.feed)
+        ):
             self.profile_key = None
 
     def setup_for(self, key: Path) -> feed.Setup | None:
@@ -1955,6 +1976,13 @@ class App:
 
     def heading_for(self, key: str) -> feed.Heading | None:
         return next((h for h in self.feed if h.key == key), None)
+
+    def layer_for(self, key: str | None) -> tuple[feed.Heading, feed.Layer] | None:
+        """The heading and baseline layer a page key ("baseline:<id>") stands for."""
+        if not key or not key.startswith(LAYER_PAGE):
+            return None
+        lid = key[len(LAYER_PAGE):]
+        return next(((h, la) for h in self.feed for la in h.layers if la.id == lid), None)
 
     def view_for(self, key: Path) -> dict:
         """What a row stands for: a bundle's runs combined, or the one run."""
@@ -2222,6 +2250,9 @@ class App:
                 self.record_info.get("sub", ""),
                 [],
             )
+        elif self.layer_for(self.profile_key):
+            self.render_layer()
+            return
         elif self.profile_key and self.heading_for(self.profile_key):
             self.render_profile()
             return
@@ -2971,6 +3002,202 @@ class App:
             )
         frame(box, t, "surface1", height=px(6)).pack()
         return box
+
+    # --- a baseline's page: every row bound to it, against it ---------------------------------
+
+    def render_layer(self) -> None:
+        """A baseline's page in the main column: no tabs, one page, like a game's profile."""
+        h, layer = self.layer_for(self.profile_key)
+        goal, target = self.goal_and_target()
+        ls = feed.layer_summary(h, layer, goal, target)
+        base = layer.base
+        n = len(layer.setups)
+        times = sorted(
+            r["capture"].get("started") for s in layer.rows for _, r in s.runs
+            if r["capture"].get("started")
+        )  # fmt: skip
+        when = ""
+        if times:
+            a, b = summary.when(times[0]), summary.when(times[-1])
+            when = a if a == b else f"{a} – {b[-5:] if a[:-5] == b[:-5] else b}"
+        sub = " · ".join(
+            x
+            for x in (
+                "Baseline",
+                summary.benchmark(base.result),
+                f"{n} change{'s' if n != 1 else ''}",
+                f"{layer.runs} run{'s' if layer.runs != 1 else ''}",
+                when,
+                goal.label,
+            )
+            if x
+        )
+        self._header(summary.initials(summary.name(base.result)), base.name, sub, [])
+        self.tabs.pack_forget()
+        for page in (
+            self.page_summary, self.page_text, self.page_game, self.page_system,
+            self.page_compare,
+        ):  # fmt: skip
+            page.pack_forget()
+        self.fill_layer(ls)
+        self.page_profile.pack(fill="both", expand=True)
+        self.shown = "Baseline"
+        self.shown_text = feed.layer_text(ls)
+        self.copy_btn.set_text("Copy baseline")
+        self.copy_btn.set_enabled(True)
+        self.folder_btn.set_enabled(False)
+        self.compare_btn.set_enabled(False)
+
+    def fill_layer(self, ls: feed.LayerSummary) -> None:
+        """The verdict of the session with the baseline's own numbers, then every bound row
+        against the baseline, best first for the goal: its numbers, a diverging bar, the change
+        and a lamp, and what it changed from the baseline. A row opens on click."""
+        t = self.t
+        page = self.page_profile.inner
+        for child in page.winfo_children():
+            child.destroy()
+        base = ls.layer.base
+
+        # verdict, and the reference it's measured against
+        v = frame(page, t, "surface1", border="border")
+        v.pack(fill="x", pady=(0, px(16)))
+        head, sentence = feed.layer_verdict(ls)
+        top = frame(v, t, "surface1")
+        top.pack(fill="x", padx=px(16), pady=(px(14), px(4)))
+        self._rich(top, head, "heading", "readout", "text1", "text1").pack(anchor="w")
+        RichText(v, t, sentence, font="body_sm", mono="mono_sm").pack(
+            fill="x", padx=px(16), pady=(0, px(14))
+        )
+        ref = frame(v, t, "surface1")
+        ref.pack(fill="x", padx=px(16), pady=(0, px(16)))
+        swatch(ref, t, "ref").pack(side="left", padx=(0, px(8)))
+        silk(ref, t, "Baseline", bg="surface1").pack(side="left", padx=(0, px(16)))
+        for m, val in zip(ls.metrics, ls.base_values, strict=True):
+            num, unit = feed.metric_text(m, val)
+            silk(ref, t, feed.METRIC_SHORT.get(m, m), bg="surface1", fg="text4").pack(
+                side="left", padx=(0, px(6))
+            )
+            label(ref, t, num, font="mono_sm", bg="surface1").pack(side="left")
+            label(ref, t, (" " if unit != "%" else "") + unit, font="mono_xs", fg="text3",
+                  bg="surface1").pack(side="left", padx=(0, px(20)))  # fmt: skip
+        runs = len(base.used_runs)
+        label(ref, t, f"{runs} run{'s' if runs != 1 else ''}", font="mono_xs", fg="text3",
+              bg="surface1").pack(side="right")  # fmt: skip
+        if not ls.rows:
+            return
+
+        # the ranking: every bound row against the baseline
+        p = frame(page, t, "surface1", border="border")
+        p.pack(fill="x", pady=(0, px(16)))
+        ph = frame(p, t, "surface1")
+        ph.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
+        silk(ph, t, "Against the baseline", bg="surface1").pack(side="left")
+        if ls.decides:
+            label(ph, t, f"by {ls.decides.lower()} · best first", font="mono_xs", fg="text3",
+                  bg="surface1").pack(side="right")  # fmt: skip
+        widths = [px(44)] + [px(84)] * len(ls.metrics) + [px(132), px(72), px(92)]
+
+        def grid_row(parent, bg: str) -> tk.Frame:
+            r = frame(parent, t, bg)
+            r.columnconfigure(0, weight=1)
+            for i, w in enumerate(widths, start=1):
+                r.columnconfigure(i, minsize=w)
+            return r
+
+        heads = grid_row(p, "surface1")
+        heads.pack(fill="x", padx=px(16), pady=(0, px(6)))
+        names = ["Setup", "Runs", *(feed.METRIC_SHORT.get(m, m) for m in ls.metrics)]
+        for i, name in enumerate(names):
+            silk(heads, t, name, bg="surface1", fg="text4").grid(
+                row=0, column=i, sticky="w" if i == 0 else "e"
+            )
+        silk(heads, t, "Vs baseline", bg="surface1", fg="text4").grid(
+            row=0, column=len(names), columnspan=3, sticky="w", padx=(px(12), 0)
+        )
+        rule(p, t).pack(fill="x", padx=px(16))
+
+        def add(s: feed.Setup, values, row: feed.LayerRow | None) -> None:
+            body = grid_row(p, "surface1")
+            body.pack(fill="x", padx=px(16))
+            cells: list[tk.Widget] = [body]
+            name = frame(body, t, "surface1")
+            name.grid(row=0, column=0, sticky="ew", pady=px(6))
+            line = frame(name, t, "surface1")
+            line.pack(fill="x")
+            font = "body_sm" if s.kind in feed.TYPED else "mono_sm"
+            fg = "text2" if row is None else "text1" if s.kind in feed.NAMED else "text2"
+            cells += [name, line]
+            title = label(line, t, s.name, font=font, fg=fg, bg="surface1", anchor="w",
+                          justify="left")  # fmt: skip
+            title.pack(side="left")
+            cells.append(title)
+            wraps = [title]  # the name and its changes wrap to the column, never clip
+            if row is not None:  # what it changed from the baseline, when the name hides some
+                more = ""
+                if len(row.changes) > 1 or (row.changes and s.kind in feed.TYPED):
+                    more = " · ".join(row.changes)
+                elif not row.changes:
+                    more = "same settings as the baseline"
+                if more:
+                    cells.append(label(name, t, more, font="mono_xs", fg="text3", bg="surface1",
+                                       anchor="w", justify="left"))  # fmt: skip
+                    cells[-1].pack(fill="x", pady=(px(2), 0))
+                    wraps.append(cells[-1])
+            name.bind(
+                "<Configure>",
+                lambda e, ws=wraps: [w.configure(wraplength=max(px(80), e.width)) for w in ws],
+            )
+            cells.append(label(body, t, str(len(s.used_runs)), font="mono_sm", fg="text3",
+                               bg="surface1"))  # fmt: skip
+            cells[-1].grid(row=0, column=1, sticky="ne", pady=px(6))
+            for i, (m, val) in enumerate(zip(ls.metrics, values, strict=True), start=2):
+                num, _unit = feed.metric_text(m, val)
+                cells.append(label(body, t, num, font="mono_sm", bg="surface1",
+                                   fg="text2" if row is None else "text1"))  # fmt: skip
+                cells[-1].grid(row=0, column=i, sticky="ne", pady=px(6))
+            k = len(ls.metrics) + 2
+            status = frame(body, t, "surface1")
+            status.grid(row=0, column=k + 2, sticky="nw", pady=px(6), padx=(px(12), 0))
+            cells.append(status)
+            if row is None:
+                swatch(status, t, "ref").pack(side="left", padx=(0, px(6)))
+                cells.append(silk(status, t, "Base", bg="surface1", fg="text3"))
+                cells[-1].pack(side="left")
+            else:
+                level, word = {
+                    "better": ("ok", "Better"), "worse": ("warn", "Worse"),
+                    "same": ("idle", "Same"),
+                }.get(row.status, ("idle", "n/a"))  # fmt: skip
+                bar = DeltaBar(body, t, row.change, row.status, width=120,
+                               span=1.0 if row.absolute else 25.0)  # fmt: skip
+                bar.grid(row=0, column=k, sticky="n", padx=(px(12), 0), pady=px(9))
+                loud = row.status in ("better", "worse")
+                cells.append(label(body, t, row.change_text, font="mono_sm", bg="surface1",
+                                   fg="text1" if loud else "text3"))  # fmt: skip
+                cells[-1].grid(row=0, column=k + 1, sticky="ne", pady=px(6))
+                Lamp(status, t, level).pack(side="left", padx=(0, px(6)), pady=(px(1), 0))
+                cells.append(silk(status, t, word, bg="surface1",
+                                  fg="text1" if loud else "text3"))  # fmt: skip
+                cells[-1].pack(side="left")
+                cells.append(bar)
+
+            def paint(hover: bool, cells=cells) -> None:
+                col = t.c["surface2" if hover else "surface1"]
+                for w in cells:
+                    w.configure(bg=col)
+
+            for w in cells:
+                w.bind("<Enter>", lambda _e: paint(True), add="+")
+                w.bind("<Leave>", lambda _e: paint(False), add="+")
+                w.bind("<Button-1>", lambda _e, k=s.key: self.select(k, add=False))
+                w.configure(cursor="hand2")
+
+        add(base, ls.base_values, None)
+        rule(p, t).pack(fill="x", padx=px(16))
+        for row in ls.rows:
+            add(row.setup, row.values, row)
+        frame(p, t, "surface1", height=px(8)).pack()
+        self.page_profile.to_top()
 
     # --- the game profile and a stack's runs ---------------------------------------------------
 
@@ -3824,7 +4051,9 @@ class App:
         if not self.shown_text:
             return
         self._to_clipboard(self.shown_text)
-        what = {"Compare": "Comparison", "Profile": "Profile"}.get(self.shown, "Report")
+        what = {"Compare": "Comparison", "Profile": "Profile", "Baseline": "Baseline"}.get(
+            self.shown, "Report"
+        )
         if self.shown == "Compare" and len(getattr(self, "compare_folders", ())) == 2:
             self.note_comparison(*self.compare_folders, copied=True)
         self.show_note(

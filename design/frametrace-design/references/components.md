@@ -897,7 +897,7 @@ The reference for a tuning session: a run or bundle the user made the baseline (
 | Part | Value |
 |------|-------|
 | Well | A recessed `--surface1` area from under the heading's name (the heading's guide stays outside it, on `--background`) to the rail's right edge, holding the header and the layer's rows; 4px of well under the last row, 4px of housing above the header and below the well |
-| Header | 28px: chevron at the layer's step (folds it, `settings.json` `collapsed_baselines`; layers start open), 8px `--ref` swatch, silk `BASELINE` in `--text3`, the baseline's name in `--text2` (Plex Sans for the user's words, mono for a change), right: the number of bound rows in mono `--text4`. Hover `--surface2`. Click shows the baseline; right-click: Show the baseline, Rename the baseline…, Release the baseline (its rows stay under the heading) |
+| Header | 28px: chevron at the layer's step (folds it, `settings.json` `collapsed_baselines`; layers start open), 8px `--ref` swatch, silk `BASELINE` in `--text3`, the baseline's name in `--text2` (Plex Sans for the user's words, mono for a change), right: the number of bound rows in mono `--text4`. Hover `--surface2`. Click opens the baseline's page (section 50): while it's shown the header is `--surface2` with the 2px `--accent` edge, like a heading whose profile is shown. Right-click: Open the baseline's page, Show the baseline run, Rename the baseline… / Measure the rest of <heading> against it (N): every row of the heading of the baseline's game that no baseline holds, for a group that is one session / Release the baseline (its rows stay under the heading) |
 | Guide | 1px `--ref-line` from under the header's chevron, a tick to each row, ending at the last row's tick |
 | Rows | The bound rows newest first, then the baseline last with silk `BASE`, like a layers panel's base layer. A bundle opens inside the well as usual |
 | Order | The layer sits where its newest row is, so binding a new run brings the session to the top; a newer run not bound yet stays above it |
@@ -916,3 +916,15 @@ One reading column, top to bottom, every value next to what it explains. 16px be
 5. **Checks.** Full width: what to look at first (warning lamps, `--text1`), a 1px `--border` rule, then the rest (info and ok lamps, `--text2`), closer together. No rules between rows of one kind.
 
 There is no Details panel: GPU and CPU busy and the time blocked in Present sit with the split bar, hitches and frames not displayed under the scope.
+
+## 50. BASELINE PAGE (main column)
+
+What a baseline's header opens: the session at a glance, every row bound to the baseline measured against it. No tabs, one page, like a game's profile (section 46). Logic: `feed.layer_summary()`, `layer_verdict()`, `layer_text()`.
+
+| Part | Value |
+|------|-------|
+| Header | The game's avatar, the baseline's name, sub-line `Baseline · <benchmark> · N changes · M runs · 26 Nov 22:30 – 22:50 · <goal>` |
+| Verdict | Panel: headline counting the rows that beat the baseline for the goal (`2 of 7 changes beat the baseline.`, `No change beats the baseline yet.`, `Nothing is measured against it yet.`), one sentence naming the best (or closest) row and its change, then the rest by status (`5 worse, 1 inside run-to-run noise`). Under it the reference: REF swatch, silk `BASELINE`, each column's metric as silk `--text4` + mono value + unit, right: its runs |
+| Ranking | Panel, silk `AGAINST THE BASELINE`, right: `by average · best first` in mono `--text3`. Columns: SETUP (flexible), RUNS, AVERAGE, 1% LOW and the goal's own metric when it is another (`HITCHES`, `LATENCY`, `AT TARGET`), then `VS BASELINE`: a 120px diverging bar (section 33's delta bar, full width at 25%, or 1 pp for points), the change in mono (`--text1` for better or worse, `--text3` otherwise), lamp + silk word (BETTER, WORSE, SAME, N/A) |
+| Rows | The baseline first in `--text2` with a REF swatch and silk `BASE`, a 1px `--border` rule, then the bound rows by how much they help the goal, best first; rows on another benchmark, display or length last with `n/a`. Under a row's name, everything it changed from the baseline in mono `--text3` (when the name shows only the first change, or is the user's own words), or `same settings as the baseline`. Names and changes wrap, never clip. Hover `--surface2`; a click opens the row (its Summary, and Compare against the baseline) |
+| Copy | `Copy baseline`: the page as text for an AI, a table of every row with its numbers, change and what it changed from the baseline |

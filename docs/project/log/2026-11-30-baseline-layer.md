@@ -28,3 +28,11 @@
 - Open: the Windows list in the PR (dragging onto a baseline header with a real mouse, the well
   and guides at 100/125/150%, light mode); the account frametrace-design skill's quick reference
   after merge.
+- Follow-up (Melvin, after trying it on Windows): a click on a baseline's header now opens the
+  baseline's page instead of selecting the baseline run. `feed.layer_summary`, `layer_verdict`
+  and `layer_text` rank every bound row against the baseline for the goal (Average, 1% low and
+  the goal's own metric, the change with a diverging bar and a lamp, and what each changed from
+  the baseline); `gui.render_layer`/`fill_layer` show it, with Copy baseline. The header's menu
+  gained "Measure the rest of <heading> against it", for a group that is one session. Shot
+  `baseline-page`; components.md section 50, design-model `baseline_page`. `pytest` 159 pass,
+  11 skip (with `xvfb-run`: 169 pass, 1 skip).

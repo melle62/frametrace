@@ -457,6 +457,51 @@ def test_runs_bound_to_a_baseline_are_named_and_measured_from_it():
     assert {t.name: t.status for t in p.tested}["shadow_quality 2 → 1"] == "better"
 
 
+def test_a_baseline_page_ranks_its_rows_against_it_for_the_goal():
+    b1 = run(ft=2.0, label="Stock", bundle="s")
+    b2 = run(ft=2.0, seed=2, bundle="s")
+    msaa8 = run(ft=2.3, settings={"msaa_samples": "8"})
+    best = run(ft=1.6, settings={"msaa_samples": "2", "videocfg_shadow_quality": "1"})
+    ao = run(ft=2.0, seed=3, settings={"videocfg_ao_detail": "1"})
+    anubis = run(ft=1.5, bench="Anubis DM", settings={"msaa_samples": "2"})
+    for c in (b1, b2, msaa8, best, ao, anubis):
+        c[1]["user"] = {**c[1].get("user", {}), "baseline": _folder(b1)}
+    [h] = feed.build(newest_first(b1, b2, msaa8, best, ao, anubis), AVG)
+    [layer] = h.layers
+    ls = feed.layer_summary(h, layer, AVG)
+    order = [h.setup_of(c[0]) for c in (best, ao, msaa8, anubis)]
+    assert [r.setup for r in ls.rows] == order  # best first, the other scene last
+    assert [r.status for r in ls.rows] == ["better", "same", "worse", "na"]
+    assert ls.metrics == ["Average", "1% low"] and ls.decides == "Average"
+    assert ls.rows[0].changes == ["msaa_samples 4 → 2", "shadow_quality 2 → 1"]
+    assert ls.rows[0].change_text.startswith("+") and ls.rows[0].gain > ls.rows[1].gain
+    assert ls.rows[3].values[0] is not None and ls.rows[3].change_text == "n/a"
+    assert ls.base_values[0] == pytest.approx(500, rel=0.02)
+    head, sentence = feed.layer_verdict(ls)
+    assert head == "1 of 4 changes beats the baseline."
+    assert sentence.startswith("Best for a higher average FPS: `msaa_samples 4 → 2 +1 more`, `+")
+    assert sentence.endswith("1 worse, 1 inside run-to-run noise, 1 not comparable.")
+    text = feed.layer_text(ls)
+    assert 'Baseline: "Stock", 2 runs: Average 500' in text
+    assert "| Setup | Runs | Average (FPS) | 1% low (FPS) | vs baseline |" in text
+    assert "| msaa_samples 4 → 2; shadow_quality 2 → 1 |" in text
+    # a goal decided by another metric gets that metric as a column, and ranks by it
+    stutter = goals.get("stutter")
+    [h] = feed.build(newest_first(b1, b2, msaa8, best, ao, anubis), stutter)
+    ls = feed.layer_summary(h, h.layers[0], stutter)
+    assert ls.metrics == ["Average", "1% low", "Time in hitches"]
+    assert ls.decides == "Time in hitches"
+
+
+def test_a_baseline_page_with_nothing_bound_says_how_to_bind():
+    solo = run(ft=2.0)
+    solo[1]["user"] = {"baseline": _folder(solo)}
+    [h] = feed.build([solo], AVG)
+    ls = feed.layer_summary(h, h.layers[0], AVG)
+    assert ls.rows == [] and feed.layer_verdict(ls)[0] == "Nothing is measured against it yet."
+    assert "Each setup against the baseline" not in feed.layer_text(ls)
+
+
 def test_a_baseline_alone_still_says_base_and_a_lost_one_frees_its_rows():
     solo = run(ft=2.0)
     solo[1]["user"] = {"baseline": _folder(solo)}  # made a baseline, nothing bound yet
@@ -550,3 +595,34 @@ def test_window_keeps_a_baseline_when_its_named_run_joins_a_bound_bundle(
     assert [s.folders for s in layer.setups] == [[s1, msaa]]
     app.delete_captures([s2])  # the whole baseline goes: its rows are free again
     assert app.feed[0].layers == [] and all(s.layer is None for s in app.feed[0].setups)
+
+
+def test_window_opens_a_baselines_page_from_its_header(tk_root, tmp_path, monkeypatch):
+    from frametrace import gui
+
+    runs = [
+        run(ft=2.0, label="Stock"),
+        run(ft=1.8, settings={"msaa_samples": "2"}),
+        run(ft=2.2, settings={"videocfg_shadow_quality": "3"}),
+    ]
+    app, (stock, msaa, shadows) = _window(tk_root, tmp_path, monkeypatch, runs)
+    app.make_baseline(app.setups[stock])
+    h, layer = app.feed[0], app.feed[0].layers[0]
+    rest = app._unbound(h, layer)  # the header's "Measure the rest … against it"
+    assert [s.key for s in rest] == [shadows, msaa]
+    app.bind_rows(rest, layer)
+    page = gui.LAYER_PAGE + stock.name
+    app.open_profile(page)  # what a click on the header does
+    assert app.shown == "Baseline" and app.copy_btn.text.cget("text") == "Copy baseline"
+    assert app.shown_text.startswith("Frametrace baseline · Stock (Counter-Strike 2)")
+    assert "1 of 2 changes beats the baseline." in app.shown_text
+    assert "| msaa_samples 4 → 2 | 1 |" in app.shown_text
+    app.toggle_layer(stock.name)  # the list redraws; the page stays
+    app.toggle_layer(stock.name)
+    app.refresh_history()
+    assert app.profile_key == page and app.shown == "Baseline"
+    app.select(msaa, add=False)  # a row of the page (or the list) opens it
+    assert app.profile_key is None and app.shown == "Summary"
+    app.open_profile(page)
+    app.release_layer(app.feed[0].layers[0])  # its baseline gone: the page goes too
+    assert app.profile_key is None
