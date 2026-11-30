@@ -591,16 +591,10 @@ class Scope(tk.Canvas):
         self.ref: Trace | None = None
         self.channels = {"ch1": True, "ch2": True, "ch3": True}
         self.message = "NO CAPTURE SELECTED"
-        self.sweep: float | None = None  # 0..1 while recording
         self.bind("<Configure>", lambda _e: self.draw())
 
     def show(self, trace: Trace | None, message: str = "", ref: Trace | None = None) -> None:
-        self.trace, self.ref, self.message, self.sweep = trace, ref, message, None
-        self.draw()
-
-    def recording(self, progress: float, message: str) -> None:
-        self.trace, self.ref, self.sweep = None, None, progress % 1.0
-        self.message = message
+        self.trace, self.ref, self.message = trace, ref, message
         self.draw()
 
     def toggle(self, channel: str) -> bool:
@@ -666,12 +660,6 @@ class Scope(tk.Canvas):
                 self.create_line(xm - px(2), y, xm + px(3), y, fill=tick)
 
         if not tr:
-            if self.sweep is not None:
-                x = x0 + pw * self.sweep
-                self.create_line(
-                    x - px(3), y0, x - px(3), y1, fill=mix(c["ch1"], c["screen"], 0.25), width=px(4)
-                )
-                self.create_line(x, y0, x, y1, fill=c["ch1"], width=max(2, px(2)))
             if self.message:
                 tid = self.create_text(
                     (x0 + x1) / 2, (y0 + y1) / 2, text=self.message, fill=c["screen_text"],

@@ -211,7 +211,7 @@ One primary button per screen. In the desktop app it is **Start capture** (it be
 - Below: one sentence in `--text2` ("Start a game, press F10, play for 30 seconds.") and the primary button
 
 ### Loading
-- Recording: the scope sweeps left to right (linear), the status lamp is `--error` with `REC`, and a determinate bar shows elapsed / length in mono
+- Recording: the scope shows an empty graticule with a static message, the status lamp is `--error` with `REC`, and the top bar alone shows elapsed / length in mono with its 2px `--accent` line
 - Analysis: a determinate bar labelled `ANALYZING 312,400 FRAMES`; never a shimmer
 
 ### Error
