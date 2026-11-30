@@ -23,7 +23,7 @@ Lineage: bench oscilloscopes (graticule screens, CH1/CH2/CH3 channel colors, squ
 
 1. **One trace, one yellow.** `--accent` yellow appears on the trace (CH1), the single primary action, and the focus ring. Nowhere else on the screen.
 2. **Channels mean signals.** Cyan is always the GPU, magenta is always the CPU. A channel color never decorates, never marks status, never fills a button.
-3. **Every number is a readout.** Numbers are set in IBM Plex Mono with a small unit beside them in `--text3`. A number without a unit or label is a bug.
+3. **Every number is a readout.** Numbers are set in IBM Plex Mono. In a readout the unit sits beside the value, small, in `--text3`; in a sentence it follows its number in the number's own tone. A number without a unit or label is a bug.
 4. **Labels are silk-screen.** Field and panel labels are 11 px uppercase Plex Sans 500 at 0.08em, in `--text3`. Sentence case is for prose and verdicts only.
 5. **Depth comes from panels, not light.** Surfaces step up one neutral level at a time with a 1 px border. No shadows except overlays.
 6. **The screen stays dark.** The scope screen is `--screen` in both modes, like a real instrument face. Light mode changes the housing, never the screen.
@@ -39,32 +39,34 @@ Lineage: bench oscilloscopes (graticule screens, CH1/CH2/CH3 channel colors, squ
 |-------|-----------------|-----------|
 | **Housing** | Page background, title bar, rails | `--background`, no border |
 | **Panel** | Groups of controls, readout tiles, lists | `--surface1`, 1 px `--border`, radius 4 |
-| **Control** | Inputs, segmented controls, secondary buttons | `--surface2` or `--background` well, 1 px `--border-visible`, radius 2 |
+| **Control** | Inputs, segmented controls, secondary buttons | `--surface2` or `--background` well, 1 px `--border-visible` (form controls: `--border-control`, 3:1), radius 2 |
 | **Screen** | The scope: FPS over frame time, two panes on one graticule time axis | `--screen`, graticule `--graticule`, never light |
 | **Signal** | Trace, channel swatches, the one primary button | `--accent` / `--ch2` / `--ch3` only |
 
-Squint test: with the screen blurred, the only bright things left must be the trace and the primary button. If a third thing glows, remove its color.
+Squint test: with the screen blurred, the only bright things left must be the trace and the primary button. If a third thing glows, remove its color. In light mode the scope screen is the one dark mass; beyond it only the trace and the primary button may stand out.
 
 ### 2.2 Typography discipline
 
 - Two families per screen, always: Plex Sans for words, Plex Mono for every number, unit, identifier, path and hotkey.
-- Font budget: at most one display-size element per screen (the verdict or the hero number). Readouts use the 32 px mono readout size; everything else is 15 px or smaller.
-- Units sit on the baseline of the value at `--caption` size in `--text3`, separated by a thin space: `426.7 FPS`, `6.8 ms`.
+- Font budget: one heading-size element per screen, the verdict. Panel and dialog titles are subheading; instrument values use the 32 px mono readout size; display is for the landing page and empty marketing states only. Everything else is 15 px or smaller.
+- Units sit on the baseline of the value at caption size in Plex Mono, `--text3`, separated by a thin space: `426.7 FPS`, `6.8 ms`.
 - Never bold a number to emphasize it. Emphasis on a number comes from size (readout) or from its lamp.
 
 ### 2.3 Spacing semantics
 
-8 px grid. Inside panels: 16 px padding, 8 px between label and value. Between panels: 16 px. Between major regions (rail and main): 24 px. Readout tiles sit in a row with 8 px gaps, like modules in a rack.
+8 px grid, with one in-between step, 12 px (`sm-plus`), for the inner padding of controls, readout tiles, menu items and banners. Inside panels: 16 px padding, 8 px between label and value. Between panels: 16 px. Between major regions (rail and main): 24 px. Readout tiles sit in a row with 8 px gaps, like modules in a rack. In the desktop app every spacing value comes from `theme.SPACE` (`theme.sp()`), never a pixel literal.
 
 ### 2.4 Color strategy
 
 - Max three chromatic colors per screen, and they must be the three channels. Status colors (green, orange, red) appear only inside lamps, alerts and tag tints.
 - Warning is orange, never yellow. Yellow belongs to the trace; a yellow warning would read as "this is the measurement".
+- Status colors never color text on a panel. The lamp carries the status; the number stays `--text1` or `--text2`; a warning sentence is `--text1` after a warning lamp.
+- `--text4` is for disabled controls and decorative separators. Anything someone reads, placeholders and `---` included, is `--text3` or stronger, and `--text3` steps up to `--text2` on `--surface2` and `--surface3` (a hovered or selected row), where it falls under 4.5:1.
 - In light mode the accent text color is `--accent` (#7F6100, dark brass) because #F5C518 fails contrast on paper. The trace and the primary button fill stay #F5C518 in both modes.
 
 ### 2.5 Composition
 
-- Desktop windows use a left rail (about 300 px) for controls and history and a main column for the selected capture. The main column always reads top to bottom: header, verdict with its split bar, readouts (frame rate, then latency), screen with the hitches it marks, checks, actions. Every value sits next to what it explains: no grab-bag details panel.
+- Desktop windows use a left rail for controls and history (a fifth of the screen, 320 to 440 px, draggable from 280 to 640 px) and a main column for the selected capture. The main column always reads top to bottom: header, verdict with its split bar, readouts (frame rate, then latency), screen with the hitches it marks, checks, actions. Every value sits next to what it explains: no grab-bag details panel.
 - The captures rail is a tree of four layers: heading (game or group), baseline, run or bundle, a bundle's runs. Layers are told apart by tone, never by a channel color: a shelf rule above each heading, and a baseline layer as a recessed `--surface1` well with a `--ref` swatch and a `--ref-line` guide (the baseline is the session's stored reference, like REF A on the scope).
 - The verdict is a sentence, not a badge: "GPU-limited. 93% of frames wait on the GPU."
 - Data tables right-align numbers and use mono. Selected rows get `--surface2` plus a 2 px `--accent` left edge.

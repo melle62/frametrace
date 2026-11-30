@@ -14,10 +14,10 @@
     /* Primitives (design-model.yaml) */
     :root {
       --neutral-50: #F7F6F2; --neutral-100: #ECEAE4; --neutral-200: #DFDDD6; --neutral-300: #C8C5BC;
-      --neutral-400: #A8A59D; --neutral-500: #8C8A83; --neutral-600: #66645E; --neutral-700: #3A3A36;
+      --neutral-400: #A8A59D; --neutral-500: #8C8A83; --neutral-525: #88867F; --neutral-575: #6A6862; --neutral-600: #66645E; --neutral-700: #3A3A36;
       --neutral-800: #252522; --neutral-900: #1C1C1A; --neutral-950: #141413;
-      --brand-50: #FEF9E7; --brand-100: #FDF0C2; --brand-200: #FBE38A; --brand-300: #F8D553; --brand-400: #F6CB33;
-      --brand-500: #F5C518; --brand-600: #C9A10E; --brand-700: #7F6100; --brand-800: #5E4800; --brand-900: #3D2F02; --brand-950: #2B2203;
+      --brand-50: #FEF9E7; --brand-400: #F6CB33;
+      --brand-500: #F5C518; --brand-600: #C9A10E; --brand-700: #7F6100; --brand-800: #5E4800; --brand-950: #2B2203;
       --cyan-400: #35C4DC; --cyan-700: #0B7385; --magenta-400: #E0559F; --magenta-700: #B02F74;
       --red-50: #FDECEC; --red-500: #F2555A; --red-700: #B42328; --red-900: #3D1113;
       --green-50: #EAF7EC; --green-500: #3FB950; --green-700: #1F7A33; --green-900: #12381A;
@@ -28,9 +28,9 @@
       --font-mono: "IBM Plex Mono", Consolas, 'Cascadia Mono', ui-monospace, monospace;
       --text-display: 48px; --text-heading: 28px; --text-subheading: 18px; --text-body: 15px;
       --text-body-sm: 13px; --text-caption: 12px; --text-label: 11px; --text-readout: 32px;
-      --space-2xs: 2px; --space-xs: 4px; --space-sm: 8px; --space-md: 16px; --space-lg: 24px;
+      --space-2xs: 2px; --space-xs: 4px; --space-sm: 8px; --space-sm-plus: 12px; --space-md: 16px; --space-lg: 24px;
       --space-xl: 32px; --space-2xl: 48px; --space-3xl: 64px; --space-4xl: 96px;
-      --radius-element: 2px; --radius-control: 2px; --radius-component: 4px; --radius-container: 4px;
+      --radius-indicator: 1px; --radius-element: 2px; --radius-control: 2px; --radius-component: 4px; --radius-container: 4px;
       --ease-fast: ease-out; --ease-medium: ease-out; --ease-slow: cubic-bezier(0.2, 0, 0, 1);
       --duration-fast: 100ms; --duration-medium: 160ms; --duration-slow: 220ms;
 
@@ -38,14 +38,15 @@
       --trace: var(--brand-500); --on-accent: var(--neutral-950);
       --ch1: var(--brand-500); --ch2: var(--cyan-400); --ch3: var(--magenta-400);
       --screen: var(--neutral-950); --graticule: var(--neutral-800);
-      --accent-pressed: var(--brand-600);
+      --trace-hover: var(--brand-400); --trace-pressed: var(--brand-600);
+      --screen-text: var(--neutral-500); --hitch: var(--amber-500);
     }
 
     /* Semantic tokens: dark (primary, "bench at night") */
     [data-theme="dark"] {
       --background: var(--neutral-950); --bg: var(--background);
       --surface1: var(--neutral-900); --surface2: var(--neutral-800); --surface3: var(--neutral-700);
-      --border: var(--neutral-800); --border-visible: var(--neutral-700);
+      --border: var(--neutral-800); --border-visible: var(--neutral-700); --border-control: var(--neutral-575);
       --text1: var(--neutral-100); --text2: var(--neutral-400); --text3: var(--neutral-500); --text4: var(--neutral-600);
       --accent: var(--brand-500); --accent-hover: var(--brand-400); --accent-subtle: var(--brand-950);
       --success: var(--green-500); --warning: var(--amber-500); --error: var(--red-500);
@@ -60,7 +61,7 @@
     [data-theme="light"] {
       --background: var(--neutral-50); --bg: var(--background);
       --surface1: var(--neutral-100); --surface2: var(--neutral-200); --surface3: var(--neutral-300);
-      --border: var(--neutral-200); --border-visible: var(--neutral-300);
+      --border: var(--neutral-200); --border-visible: var(--neutral-300); --border-control: var(--neutral-525);
       --text1: var(--neutral-950); --text2: var(--neutral-700); --text3: var(--neutral-600); --text4: var(--neutral-400);
       --accent: var(--brand-700); --accent-hover: var(--brand-800); --accent-subtle: var(--brand-50);
       --success: var(--green-700); --warning: var(--amber-700); --error: var(--red-700);
@@ -109,16 +110,17 @@
 
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: var(--radius-control); font-family: var(--font-body); font-size: var(--text-body-sm); font-weight: 600; text-decoration: none; border: 1px solid transparent; cursor: pointer; white-space: nowrap; transition: background var(--duration-fast) var(--ease-fast); }
     .btn i { font-size: 16px; }
-    .btn-lg { height: 44px; padding: 0 20px; font-size: var(--text-body); }
-    .btn-primary { background: var(--trace); color: var(--on-accent); }
-    .btn-primary:hover { background: var(--brand-400); }
+        .btn-primary { background: var(--trace); color: var(--on-accent); }
+    .btn-primary:hover { background: var(--trace-hover); }
+    .btn-secondary { background: var(--surface2); color: var(--text1); border: 1px solid var(--border-visible); }
+    .btn-secondary:hover { background: var(--surface3); }
     .btn-ghost { color: var(--text2); background: transparent; }
     .btn-ghost:hover { color: var(--text1); background: var(--surface2); }
     .on-screen .btn-ghost { color: var(--neutral-400); }
     .on-screen .btn-ghost:hover { color: var(--neutral-100); background: var(--neutral-800); }
 
     /* Hero stage: graticule field + glow + scope-trace composition. Always a dark screen. */
-    .lp-hero { position: relative; overflow: hidden; background: var(--screen); color: var(--neutral-100); padding: 112px 0 0; }
+    .lp-hero { position: relative; overflow: hidden; background: var(--screen); color: var(--neutral-100); padding: 96px 0 0; }
     .bg-graticule { position: absolute; inset: 0; pointer-events: none; z-index: 1;
       background-image:
         linear-gradient(rgba(140, 138, 131, 0.22) 1px, transparent 1px),
@@ -130,54 +132,54 @@
       -webkit-mask-image: radial-gradient(ellipse 70% 75% at 50% 45%, black 35%, transparent 85%);
       mask-image: radial-gradient(ellipse 70% 75% at 50% 45%, black 35%, transparent 85%); }
     .vignette { position: absolute; inset: 0; z-index: 2; pointer-events: none; background: radial-gradient(ellipse at 50% 40%, transparent 55%, rgba(0,0,0,0.35) 100%); }
-    .relation-glow { position: absolute; left: 10%; right: 10%; bottom: 40px; height: 220px; z-index: 4; pointer-events: none;
+    .relation-glow { position: absolute; left: 10%; right: 10%; bottom: 48px; height: 220px; z-index: 4; pointer-events: none;
       background: radial-gradient(ellipse at 50% 60%, rgba(245, 197, 24, 0.16) 0%, rgba(245, 197, 24, 0.05) 40%, transparent 70%); filter: blur(40px); }
     .hero-content { position: relative; z-index: 10; text-align: center; }
-    .eyebrow { font-family: var(--font-mono); font-size: var(--text-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--neutral-500); }
-    .lp-hero h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(48px, 7.2vw, 88px); line-height: 1.0; letter-spacing: -0.03em; margin: 20px auto 24px; max-width: 900px; }
-    .hero-sub { font-size: 18px; line-height: 1.6; color: var(--neutral-400); max-width: 600px; margin: 0 auto 36px; }
+    .eyebrow { font-family: var(--font-mono); font-size: var(--text-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--screen-text); }
+    .lp-hero h1 { font-family: var(--font-display); font-weight: 600; font-size: clamp(48px, 7.2vw, 88px); line-height: 1.0; letter-spacing: -0.02em; margin: 24px auto; max-width: 900px; }
+    .hero-sub { font-size: var(--text-subheading); line-height: 1.6; color: var(--neutral-400); max-width: 600px; margin: 0 auto 32px; }
     .hero-ctas { display: flex; justify-content: center; align-items: center; gap: 12px; }
-    .hero-note { margin-top: 16px; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--neutral-500); }
+    .hero-note { margin-top: 16px; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--screen-text); }
     .hero-composition { position: relative; z-index: 5; margin-top: 64px; }
     .hero-scope { position: relative; height: 300px; }
     .hero-scope svg { display: block; width: 100%; height: 100%; }
-    .hero-legend { position: absolute; top: 0; left: 0; display: flex; gap: 20px; font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; color: var(--neutral-500); }
-    .hero-legend .sw { margin-right: 6px; }
-    .chip { position: absolute; background: var(--neutral-900); border: 1px solid var(--neutral-800); border-radius: var(--radius-component); padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; text-align: left; }
-    .chip-label { font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--neutral-500); display: flex; align-items: center; gap: 6px; }
-    .chip-value { font-family: var(--font-mono); font-weight: 500; font-size: 24px; line-height: 1; color: var(--neutral-100); }
-    .chip-unit { font-size: var(--text-caption); color: var(--neutral-500); margin-left: 4px; font-weight: 400; }
+    .hero-legend { position: absolute; top: 0; left: 0; display: flex; gap: 24px; font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; color: var(--screen-text); }
+    .hero-legend .sw { margin-right: 8px; }
+    .chip { position: absolute; background: var(--neutral-900); border: 1px solid var(--neutral-800); border-radius: var(--radius-component); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; text-align: left; }
+    .chip-label { font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--screen-text); display: flex; align-items: center; gap: 8px; }
+    .chip-value { font-family: var(--font-mono); font-weight: 500; font-size: var(--text-readout); line-height: 1; color: var(--neutral-100); }
+    .chip-unit { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--screen-text); margin-left: 4px; font-weight: 400; }
     .hero-apis { position: relative; z-index: 10; border-top: 1px solid var(--neutral-800); margin-top: 0; }
-    .hero-apis .container { display: flex; justify-content: space-between; height: 56px; align-items: center; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--neutral-500); }
-    .sw { display: inline-block; width: 8px; height: 8px; border-radius: 1px; }
+    .hero-apis .container { display: flex; justify-content: space-between; height: 56px; align-items: center; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--screen-text); }
+    .sw { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-indicator); }
 
     /* Features */
-    .lp-feature .container { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding-top: 112px; padding-bottom: 112px; }
+    .lp-feature .container { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; padding-top: 96px; padding-bottom: 96px; }
     .lp-feature + .lp-feature .container { border-top: 1px solid var(--border); }
     .lp-feature.reverse .lp-feature-text { order: 2; }
     .lp-feature-eyebrow { font-family: var(--font-mono); font-size: var(--text-label); letter-spacing: 0.08em; color: var(--text3); text-transform: uppercase; }
-    .lp-feature-heading { font-family: var(--font-display); font-size: 40px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; margin: 16px 0 16px; }
+    .lp-feature-heading { font-family: var(--font-display); font-size: var(--text-display); font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; margin: 16px 0 16px; }
     .lp-feature-body { font-size: var(--text-body); color: var(--text2); max-width: 460px; }
-    .points { list-style: none; margin-top: 24px; display: flex; flex-direction: column; gap: 10px; }
+    .points { list-style: none; margin-top: 24px; display: flex; flex-direction: column; gap: 8px; }
     .points li { display: flex; gap: 12px; align-items: baseline; font-size: var(--text-body-sm); color: var(--text1); }
     .points li::before { content: ""; width: 8px; height: 1px; background: var(--text3); flex-shrink: 0; transform: translateY(-4px); }
     .lp-feature-visual { min-width: 0; }
 
     .panel { background: var(--surface1); border: 1px solid var(--border); border-radius: var(--radius-component); padding: 16px; }
     .panel + .panel { margin-top: 8px; }
-    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
     .label { font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); display: inline-flex; align-items: center; gap: 8px; }
     .label-on { color: var(--text1); }
-    .lamp { display: inline-block; width: 8px; height: 8px; border-radius: 1px; }
+    .lamp { display: inline-block; width: 8px; height: 8px; border-radius: var(--radius-indicator); }
     .lamp-err { background: var(--error); }
     .lamp-ok { background: var(--success); }
     .kv { display: flex; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--border); font-size: var(--text-body-sm); color: var(--text2); }
     .kv b { font-family: var(--font-mono); font-weight: 400; color: var(--text1); }
-    .key { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--border-visible); border-bottom-width: 2px; border-radius: var(--radius-element); font-family: var(--font-mono); font-size: var(--text-label); color: var(--text1); background: var(--surface2); line-height: 1; }
+    .key { display: inline-flex; align-items: center; height: 20px; padding: 0 4px; border: 1px solid var(--border-visible); border-bottom-width: 2px; border-radius: var(--radius-element); font-family: var(--font-mono); font-size: var(--text-label); color: var(--text1); background: var(--surface2); line-height: 1; }
     .btn-primary .key { background: transparent; border-color: rgba(20,20,19,0.35); color: var(--on-accent); }
     .rec-time { font-family: var(--font-mono); font-size: var(--text-readout); font-weight: 500; line-height: 1; }
-    .rec-time small { font-size: var(--text-caption); color: var(--text3); font-weight: 400; margin-left: 6px; }
-    .bar { position: relative; height: 4px; background: var(--surface2); margin-top: 14px; }
+    .rec-time small { font-size: var(--text-caption); color: var(--text3); font-weight: 400; margin-left: 4px; }
+    .bar { position: relative; height: 4px; background: var(--surface2); margin-top: 16px; }
     .bar span { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
     .bar-meta { display: flex; justify-content: space-between; margin-top: 8px; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); }
     .mini-scope { height: 92px; background: var(--screen); border-radius: var(--radius-element); margin-top: 12px; overflow: hidden; }
@@ -192,51 +194,51 @@
     .seg-wait { background: var(--text4); }
     .split-legend { display: flex; gap: 16px; margin-top: 8px; font-size: var(--text-caption); color: var(--text3); }
     .split-legend b { font-family: var(--font-mono); font-weight: 400; color: var(--text1); margin-left: 4px; }
-    .split-legend .sw { margin-right: 6px; }
+    .split-legend .sw { margin-right: 8px; }
     .ro-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
-    .ro { background: var(--surface1); border: 1px solid var(--border); border-radius: var(--radius-component); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
-    .ro-value { font-family: var(--font-mono); font-weight: 500; font-size: 26px; line-height: 1; letter-spacing: -0.01em; }
-    .ro-unit { font-size: var(--text-caption); color: var(--text3); margin-left: 4px; font-weight: 400; letter-spacing: 0; }
+    .ro { background: var(--surface1); border: 1px solid var(--border); border-radius: var(--radius-component); padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+    .ro-value { font-family: var(--font-mono); font-weight: 500; font-size: var(--text-readout); line-height: 1; letter-spacing: -0.01em; }
+    .ro-unit { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); margin-left: 4px; font-weight: 400; letter-spacing: 0; }
 
-    .report { background: var(--background); border: 1px solid var(--border-visible); border-radius: var(--radius-component); font-family: var(--font-mono); font-size: var(--text-caption); line-height: 1.65; color: var(--text2); padding: 16px 18px; white-space: pre-wrap; }
+    .report { background: var(--background); border: 1px solid var(--border-visible); border-radius: var(--radius-component); font-family: var(--font-mono); font-size: var(--text-caption); line-height: 1.65; color: var(--text2); padding: 16px; white-space: pre-wrap; }
     .report b { color: var(--text1); font-weight: 500; }
     .report .w { color: var(--warning); }
     .report .o { color: var(--success); }
     .report-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
-    .report-bar .label { gap: 6px; }
+    .report-bar .label { gap: 8px; }
 
     /* Data callout (pull quote slot) */
     .lp-quote { background: var(--surface1); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
     .lp-quote .container { padding-top: 96px; padding-bottom: 96px; text-align: center; }
-    .lp-quote blockquote { font-family: var(--font-display); font-size: clamp(28px, 3.6vw, 40px); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; max-width: 860px; margin: 0 auto; }
+    .lp-quote blockquote { font-family: var(--font-display); font-size: var(--text-heading); font-weight: 600; line-height: 1.2; letter-spacing: -0.02em; max-width: 860px; margin: 0 auto; }
     .lp-quote blockquote span { font-family: var(--font-mono); font-weight: 500; }
     .lp-quote cite { display: block; margin-top: 24px; font-style: normal; font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); }
 
     /* Pricing */
-    .lp-pricing .container { padding-top: 112px; padding-bottom: 112px; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+    .lp-pricing .container { padding-top: 96px; padding-bottom: 96px; display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
     .price-card { background: var(--surface1); border: 1px solid var(--border); border-top: 2px solid var(--accent); border-radius: var(--radius-component); padding: 32px; }
-    .price { font-family: var(--font-mono); font-size: 56px; font-weight: 500; line-height: 1; margin: 12px 0 4px; }
+    .price { font-family: var(--font-mono); font-size: var(--text-display); font-weight: 500; line-height: 1; margin: 12px 0 4px; }
     .price small { font-size: var(--text-body-sm); color: var(--text3); font-weight: 400; margin-left: 8px; }
-    .price-card ul { list-style: none; margin: 24px 0 28px; display: flex; flex-direction: column; gap: 10px; }
-    .price-card li { display: flex; align-items: center; gap: 10px; font-size: var(--text-body-sm); color: var(--text1); }
-    .price-card li i { color: var(--success); font-size: 16px; }
+    .price-card ul { list-style: none; margin: 24px 0 32px; display: flex; flex-direction: column; gap: 8px; }
+    .price-card li { display: flex; align-items: center; gap: 8px; font-size: var(--text-body-sm); color: var(--text1); }
+    .price-card li i { color: var(--text2); font-size: 16px; }
     .price-actions { display: flex; gap: 8px; }
 
     /* Final CTA */
     .lp-cta-block { position: relative; overflow: hidden; background: var(--screen); color: var(--neutral-100); }
     .lp-cta-block .bg-graticule { opacity: 0.55; }
     .lp-cta-block .container { position: relative; z-index: 10; padding-top: 128px; padding-bottom: 128px; text-align: center; }
-    .lp-cta-block h2 { font-family: var(--font-display); font-size: clamp(36px, 5vw, 56px); font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; max-width: 760px; margin: 0 auto 20px; }
+    .lp-cta-block h2 { font-family: var(--font-display); font-size: var(--text-display); font-weight: 600; line-height: 1.05; letter-spacing: -0.02em; max-width: 760px; margin: 0 auto 24px; }
     .lp-cta-block p { color: var(--neutral-400); margin-bottom: 32px; }
 
     /* Footer */
     .lp-footer .container { padding-top: 64px; padding-bottom: 32px; }
     .foot-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 32px; }
     .foot-grid p { font-size: var(--text-body-sm); color: var(--text3); margin-top: 12px; max-width: 280px; }
-    .foot-col h4 { font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); margin-bottom: 14px; }
+    .foot-col h4 { font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); margin-bottom: 16px; }
     .foot-col a { display: block; font-size: var(--text-body-sm); color: var(--text2); text-decoration: none; padding: 4px 0; }
     .foot-col a:hover { color: var(--text1); }
-    .foot-legal { display: flex; justify-content: space-between; margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); }
+    .foot-legal { display: flex; justify-content: space-between; margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--border); font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); }
   </style>
 </head>
 <body>
@@ -245,7 +247,7 @@
     <div class="container">
       <a class="wordmark" href="#"><svg width="22" height="14" viewBox="0 0 22 14" aria-hidden="true"><path d="M0 11 H6 L8 2 L10 12 L12 7 H22" fill="none" stroke="var(--ch1)" stroke-width="1.75" stroke-linecap="butt"/></svg>Frametrace</a>
       <nav class="lp-nav"><a href="#">How it works</a><a href="#">Sample report</a><a href="#">AI skill</a><a href="#">GitHub</a></nav>
-      <a class="btn btn-primary" href="#"><i class="ti ti-download"></i>Download</a>
+      <a class="btn btn-secondary" href="#"><i class="ti ti-download"></i>Download</a>
     </div>
   </header>
 
@@ -259,8 +261,8 @@
         <h1>Answers, not graphs.</h1>
         <p class="hero-sub">Frametrace records every frame your game draws, works out whether the CPU or the GPU is holding you back, and writes one short report you can paste into any AI.</p>
         <div class="hero-ctas">
-          <a class="btn btn-primary btn-lg" href="#"><i class="ti ti-download"></i>Download for Windows</a>
-          <a class="btn btn-ghost btn-lg" href="#">Read a sample report<i class="ti ti-arrow-right"></i></a>
+          <a class="btn btn-primary" href="#"><i class="ti ti-download"></i>Download for Windows</a>
+          <a class="btn btn-ghost" href="#">Read a sample report<i class="ti ti-arrow-right"></i></a>
         </div>
         <div class="hero-note">v0.1 · Python 3.10+ · PresentMon 2.6.0 downloads on first run</div>
 
@@ -272,11 +274,11 @@
           </div>
           <div class="hero-scope">
             <svg viewBox="0 0 1024 300" preserveAspectRatio="none" aria-label="A 100 second CS2 capture">
-              <line x1="235.5" y1="0" x2="235.5" y2="300" stroke="var(--amber-500)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+              <line x1="235.5" y1="0" x2="235.5" y2="300" stroke="var(--hitch)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
           <line x1="235.5" y1="0.0" x2="235.5" y2="300" stroke="var(--ch1)" stroke-width="1.5" stroke-linecap="butt"/>
-          <line x1="628.7" y1="0" x2="628.7" y2="300" stroke="var(--amber-500)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+          <line x1="628.7" y1="0" x2="628.7" y2="300" stroke="var(--hitch)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
           <line x1="628.7" y1="0.0" x2="628.7" y2="300" stroke="var(--ch1)" stroke-width="1.5" stroke-linecap="butt"/>
-          <line x1="862.2" y1="0" x2="862.2" y2="300" stroke="var(--amber-500)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
+          <line x1="862.2" y1="0" x2="862.2" y2="300" stroke="var(--hitch)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7"/>
           <line x1="862.2" y1="0.0" x2="862.2" y2="300" stroke="var(--ch1)" stroke-width="1.5" stroke-linecap="butt"/>
               <polyline points="0,258.9 1,258.8 2,258.5 3,258.6 4,258.4 5,257.9 6,257.8 7,257.8 8,257.5 9,257.4 10,257.5 11,256.6 12,256.5 13,256.1 14,255.9 15,256.3 16,255.4 17,255.8 18,255.9 19,255.3 20,254.9 21,255.3 22,254.3 23,254.7 24,253.9 25,254.5 26,253.8 27,254.1 28,254.4 29,253.1 30,252.9 31,253.0 32,253.5 33,251.9 34,251.7 35,252.4 36,253.0 37,252.3 38,251.1 39,252.3 40,252.5 41,251.9 42,251.7 43,251.9 44,250.8 45,251.5 46,251.0 47,251.0 48,251.4 49,250.6 50,250.5 51,250.2 52,250.4 53,250.9 54,248.7 55,249.6 56,249.4 57,249.9 58,249.5 59,249.7 60,249.2 61,249.9 62,249.3 63,250.0 64,249.2 65,249.5 66,248.8 67,249.3 68,249.6 69,248.5 70,248.6 71,248.7 72,248.7 73,248.3 74,248.2 75,248.1 76,249.1 77,247.9 78,248.8 79,247.7 80,249.2 81,248.7 82,249.0 83,248.3 84,249.0 85,248.5 86,247.8 87,248.6 88,247.9 89,248.3 90,249.6 91,248.8 92,248.7 93,248.8 94,249.4 95,249.5 96,247.6 97,249.5 98,248.7 99,249.4 100,248.9 101,249.5 102,248.9 103,249.2 104,249.5 105,249.9 106,249.3 107,249.7 108,250.3 109,249.3 110,250.4 111,250.2 112,250.9 113,250.9 114,250.8 115,250.9 116,251.1 117,251.3 118,250.4 119,251.3 120,251.0 121,251.7 122,251.2 123,251.7 124,252.1 125,252.0 126,251.4 127,252.2 128,252.0 129,251.3 130,253.0 131,253.3 132,252.5 133,253.1 134,253.4 135,254.0 136,253.1 137,254.3 138,254.0 139,254.6 140,254.5 141,254.8 142,255.7 143,255.6 144,256.0 145,255.9 146,255.5 147,255.8 148,255.8 149,256.7 150,256.7 151,256.2 152,257.2 153,258.5 154,257.0 155,258.3 156,258.0 157,259.0 158,257.4 159,258.1 160,257.6 161,259.2 162,259.2 163,259.5 164,259.5 165,259.8 166,259.8 167,259.6 168,261.0 169,260.5 170,261.4 171,260.6 172,261.0 173,261.7 174,261.4 175,261.7 176,262.6 177,262.0 178,262.8 179,262.3 180,261.7 181,262.6 182,262.6 183,263.1 184,263.2 185,263.8 186,263.0 187,263.0 188,263.7 189,263.7 190,263.9 191,264.4 192,264.6 193,265.0 194,265.8 195,266.1 196,265.1 197,266.3 198,266.2 199,265.9 200,266.6 201,265.6 202,266.7 203,266.8 204,266.5 205,266.0 206,266.6 207,266.8 208,267.4 209,267.3 210,268.3 211,268.1 212,268.0 213,267.1 214,267.9 215,268.3 216,268.4 217,268.9 218,268.5 219,268.3 220,269.7 221,268.7 222,269.4 223,269.2 224,268.7 225,269.4 226,269.6 227,269.4 228,268.7 229,270.2 230,269.2 231,269.8 232,269.5 233,269.7 234,269.4 235,269.8 236,270.1 237,269.4 238,269.4 239,270.8 240,268.7 241,270.0 242,269.8 243,269.7 244,270.6 245,270.1 246,270.4 247,269.1 248,269.7 249,270.2 250,269.6 251,270.4 252,269.7 253,269.8 254,269.4 255,269.4 256,269.7 257,269.8 258,269.2 259,270.0 260,269.0 261,269.4 262,269.8 263,269.9 264,269.8 265,269.7 266,269.0 267,268.7 268,269.2 269,268.5 270,268.0 271,268.5 272,269.2 273,268.1 274,268.2 275,267.6 276,267.8 277,268.5 278,267.4 279,268.0 280,267.7 281,268.5 282,267.8 283,267.6 284,267.5 285,266.8 286,268.0 287,266.4 288,266.5 289,267.1 290,266.6 291,265.9 292,266.1 293,266.1 294,265.5 295,265.2 296,265.3 297,264.0 298,264.7 299,264.5 300,264.4 301,263.9 302,264.6 303,263.7 304,263.8 305,263.2 306,263.4 307,263.8 308,263.7 309,262.7 310,262.7 311,262.0 312,260.9 313,262.4 314,261.9 315,261.2 316,261.4 317,261.4 318,262.0 319,262.2 320,261.2 321,260.6 322,260.5 323,260.2 324,259.8 325,259.3 326,260.0 327,259.4 328,258.7 329,258.9 330,258.8 331,258.1 332,257.2 333,257.9 334,257.8 335,256.9 336,257.2 337,256.6 338,256.9 339,256.5 340,256.2 341,257.0 342,256.9 343,255.9 344,255.3 345,255.4 346,255.3 347,255.6 348,255.8 349,253.7 350,255.8 351,254.9 352,254.0 353,254.2 354,254.9 355,254.2 356,254.2 357,253.2 358,253.7 359,253.0 360,253.8 361,253.0 362,252.9 363,252.7 364,252.5 365,252.2 366,251.4 367,252.3 368,251.9 369,252.0 370,251.3 371,251.2 372,251.7 373,251.9 374,250.9 375,250.3 376,250.4 377,249.7 378,250.8 379,249.9 380,249.6 381,250.7 382,249.6 383,250.0 384,249.8 385,250.2 386,249.0 387,249.8 388,249.3 389,249.2 390,249.2 391,249.2 392,248.7 393,248.5 394,249.5 395,249.1 396,248.7 397,249.4 398,248.6 399,248.6 400,247.9 401,249.3 402,249.0 403,249.3 404,249.3 405,249.1 406,248.5 407,249.5 408,247.8 409,247.9 410,248.3 411,249.1 412,249.0 413,247.9 414,248.4 415,248.1 416,249.5 417,248.5 418,248.6 419,248.4 420,249.3 421,249.2 422,250.5 423,248.2 424,250.1 425,248.3 426,248.2 427,249.2 428,249.2 429,249.5 430,249.0 431,248.8 432,248.7 433,249.2 434,249.4 435,249.5 436,249.8 437,250.7 438,249.4 439,250.9 440,250.5 441,250.9 442,250.6 443,250.6 444,250.9 445,250.8 446,249.9 447,250.8 448,251.8 449,251.4 450,251.3 451,251.7 452,251.2 453,251.1 454,252.6 455,252.5 456,252.7 457,252.3 458,252.9 459,253.0 460,252.5 461,253.9 462,253.3 463,253.8 464,253.2 465,253.9 466,254.6 467,254.6 468,254.5 469,255.0 470,255.1 471,255.2 472,255.0 473,255.8 474,256.0 475,256.1 476,256.3 477,255.5 478,256.5 479,257.2 480,257.1 481,257.8 482,257.0 483,257.8 484,258.0 485,258.3 486,257.6 487,257.9 488,259.2 489,258.3 490,259.2 491,259.3 492,259.4 493,259.9 494,259.6 495,259.5 496,260.7 497,260.0 498,261.1 499,261.2 500,260.2 501,260.5 502,261.8 503,261.6 504,261.1 505,262.3 506,262.4 507,262.3 508,262.6 509,263.4 510,263.2 511,262.7 512,262.8 513,263.4 514,263.5 515,263.5 516,264.3 517,265.2 518,263.9 519,264.1 520,264.6 521,264.2 522,265.9 523,265.9 524,264.9 525,265.6 526,265.8 527,265.2 528,265.5 529,265.9 530,266.2 531,266.3 532,266.1 533,267.5 534,266.8 535,267.2 536,266.6 537,267.4 538,266.8 539,267.2 540,268.3 541,267.4 542,267.7 543,268.1 544,268.5 545,268.8 546,268.5 547,269.2 548,268.2 549,269.4 550,269.4 551,269.3 552,269.1 553,269.4 554,268.8 555,268.5 556,269.1 557,269.8 558,270.2 559,270.1 560,270.4 561,269.3 562,269.5 563,269.3 564,269.2 565,270.4 566,269.6 567,270.2 568,269.7 569,269.6 570,270.0 571,269.5 572,269.7 573,269.9 574,270.4 575,270.8 576,269.0 577,269.3 578,269.6 579,268.9 580,269.2 581,269.2 582,270.6 583,269.0 584,269.5 585,268.7 586,269.2 587,269.8 588,269.1 589,268.6 590,269.2 591,269.4 592,270.0 593,269.8 594,269.5 595,269.2 596,269.9 597,269.7 598,268.9 599,268.4 600,268.9 601,268.4 602,268.3 603,268.6 604,268.5 605,267.9 606,268.1 607,266.7 608,268.3 609,267.9 610,266.9 611,267.2 612,267.6 613,266.9 614,266.7 615,265.9 616,267.4 617,266.4 618,266.5 619,266.1 620,266.8 621,266.0 622,264.8 623,264.8 624,265.4 625,264.9 626,265.8 627,264.3 628,266.3 629,264.8 630,264.3 631,264.2 632,263.6 633,263.4 634,264.2 635,263.5 636,263.3 637,263.0 638,263.0 639,262.8 640,263.1 641,262.2 642,261.2 643,261.5 644,262.1 645,260.7 646,261.6 647,260.9 648,260.8 649,259.9 650,258.7 651,260.4 652,261.0 653,260.0 654,260.2 655,259.7 656,258.4 657,258.2 658,259.2 659,258.5 660,257.5 661,257.5 662,257.9 663,256.8 664,257.0 665,257.2 666,257.5 667,256.9 668,257.0 669,256.1 670,256.3 671,255.6 672,255.9 673,255.7 674,255.4 675,255.7 676,255.2 677,254.4 678,254.8 679,255.2 680,255.3 681,254.9 682,254.0 683,253.5 684,254.3 685,253.3 686,254.1 687,252.6 688,252.9 689,252.8 690,252.8 691,252.2 692,251.7 693,252.8 694,251.6 695,251.6 696,252.2 697,251.0 698,251.1 699,252.5 700,251.0 701,250.7 702,250.5 703,251.0 704,251.4 705,250.1 706,250.8 707,250.2 708,249.3 709,250.1 710,251.0 711,249.7 712,249.7 713,250.4 714,249.4 715,250.3 716,250.2 717,249.8 718,249.9 719,248.8 720,249.6 721,248.5 722,248.8 723,249.2 724,249.3 725,248.5 726,248.6 727,249.0 728,248.9 729,247.5 730,247.9 731,248.8 732,248.6 733,248.6 734,248.2 735,248.3 736,247.9 737,248.5 738,248.3 739,249.3 740,248.3 741,248.0 742,248.6 743,248.4 744,248.9 745,248.5 746,248.5 747,248.4 748,248.4 749,248.3 750,249.3 751,248.8 752,248.7 753,249.1 754,249.8 755,248.4 756,248.5 757,249.0 758,250.1 759,249.8 760,250.0 761,248.8 762,249.4 763,250.2 764,249.5 765,250.5 766,250.3 767,249.8 768,250.4 769,250.1 770,250.7 771,250.6 772,250.3 773,251.2 774,251.1 775,250.6 776,251.3 777,251.5 778,252.4 779,251.4 780,251.5 781,252.5 782,251.4 783,253.0 784,253.3 785,252.2 786,253.1 787,253.0 788,253.9 789,252.8 790,253.2 791,253.4 792,253.8 793,253.7 794,254.5 795,254.4 796,254.6 797,255.2 798,255.4 799,256.2 800,255.0 801,255.7 802,255.9 803,255.6 804,256.1 805,256.0 806,255.9 807,256.8 808,257.2 809,257.1 810,256.4 811,256.5 812,256.3 813,258.2 814,257.9 815,257.5 816,258.0 817,260.2 818,259.3 819,259.0 820,259.2 821,259.7 822,259.6 823,259.1 824,260.3 825,260.5 826,260.9 827,260.1 828,261.2 829,261.1 830,261.7 831,262.0 832,261.1 833,262.2 834,262.1 835,261.8 836,262.8 837,263.1 838,263.2 839,262.7 840,262.8 841,263.5 842,263.7 843,263.0 844,264.9 845,263.8 846,264.0 847,264.6 848,263.9 849,264.1 850,264.4 851,265.6 852,266.1 853,265.4 854,265.6 855,265.7 856,266.6 857,266.6 858,265.7 859,266.2 860,267.1 861,267.0 862,268.2 863,267.2 864,267.7 865,268.2 866,267.3 867,267.7 868,267.9 869,268.2 870,268.2 871,268.9 872,267.7 873,268.5 874,268.4 875,268.5 876,268.9 877,268.9 878,269.4 879,269.0 880,268.6 881,269.0 882,269.0 883,269.6 884,269.2 885,269.4 886,269.5 887,270.0 888,268.8 889,270.4 890,269.3 891,268.5 892,269.7 893,269.3 894,269.8 895,269.6 896,270.8 897,270.2 898,269.7 899,271.1 900,270.1 901,269.6 902,270.2 903,270.1 904,269.8 905,269.7 906,270.3 907,269.9 908,269.6 909,269.9 910,269.5 911,269.2 912,269.8 913,269.6 914,269.6 915,268.8 916,269.5 917,269.2 918,269.3 919,268.8 920,269.9 921,269.5 922,268.8 923,269.1 924,268.9 925,268.9 926,268.1 927,268.8 928,268.5 929,268.5 930,268.3 931,267.5 932,268.1 933,268.4 934,268.0 935,268.3 936,267.7 937,267.3 938,267.1 939,267.2 940,267.7 941,267.4 942,267.8 943,267.9 944,266.1 945,266.0 946,266.5 947,266.1 948,266.3 949,265.1 950,265.6 951,265.0 952,264.9 953,264.9 954,264.8 955,264.7 956,265.1 957,263.9 958,264.8 959,263.8 960,264.1 961,264.3 962,264.2 963,263.1 964,262.1 965,263.3 966,262.4 967,263.0 968,263.0 969,262.7 970,261.5 971,262.2 972,261.9 973,262.1 974,261.0 975,260.6 976,261.4 977,260.0 978,259.9 979,260.8 980,259.2 981,259.6 982,260.0 983,258.4 984,258.3 985,259.2 986,258.9 987,258.4 988,258.5 989,258.6 990,257.2 991,258.0 992,257.7 993,256.5 994,257.2 995,257.8 996,257.0 997,257.4 998,256.5 999,255.9 1000,256.1 1001,255.9 1002,255.4 1003,255.2 1004,255.4 1005,254.2 1006,255.2 1007,255.5 1008,254.5 1009,254.7 1010,253.7 1011,254.0 1012,253.8 1013,253.8 1014,254.0 1015,253.4 1016,253.2 1017,251.3 1018,252.3 1019,251.8 1020,251.8 1021,252.4 1022,252.0 1023,252.1" fill="none" stroke="var(--ch3)" stroke-width="1.5" stroke-linecap="butt"/>
               <polyline points="0,206.1 1,205.5 2,205.1 3,204.7 4,204.4 5,204.3 6,204.9 7,203.0 8,204.1 9,202.4 10,203.4 11,203.3 12,202.1 13,202.8 14,202.7 15,202.8 16,202.1 17,203.5 18,202.6 19,202.1 20,203.5 21,203.0 22,202.7 23,203.3 24,202.7 25,202.9 26,203.3 27,203.1 28,203.1 29,204.0 30,204.4 31,204.4 32,204.2 33,205.2 34,204.9 35,205.1 36,206.6 37,205.2 38,205.7 39,205.2 40,206.8 41,206.3 42,206.5 43,207.2 44,207.5 45,207.8 46,208.0 47,208.3 48,207.7 49,208.4 50,208.9 51,209.8 52,210.2 53,209.2 54,210.4 55,210.1 56,210.2 57,209.6 58,210.1 59,210.5 60,211.0 61,211.2 62,210.4 63,211.0 64,211.3 65,211.9 66,209.9 67,210.9 68,210.6 69,209.7 70,211.1 71,211.0 72,209.4 73,210.6 74,210.2 75,210.0 76,209.2 77,209.8 78,208.9 79,209.3 80,208.4 81,208.7 82,208.3 83,207.8 84,208.5 85,207.0 86,207.0 87,206.5 88,205.7 89,206.1 90,205.4 91,204.5 92,203.9 93,204.3 94,204.3 95,203.1 96,203.0 97,202.8 98,202.4 99,201.8 100,201.5 101,201.0 102,200.2 103,199.0 104,198.5 105,198.6 106,198.5 107,197.4 108,197.9 109,196.0 110,195.8 111,196.0 112,195.8 113,195.1 114,194.8 115,194.9 116,194.2 117,193.9 118,192.9 119,193.2 120,192.0 121,191.5 122,190.0 123,191.5 124,191.5 125,189.9 126,190.7 127,190.1 128,189.8 129,189.4 130,191.0 131,187.8 132,189.9 133,189.4 134,189.0 135,188.8 136,189.4 137,188.4 138,189.4 139,187.7 140,189.3 141,189.3 142,188.5 143,188.0 144,189.5 145,190.1 146,189.3 147,189.9 148,190.2 149,190.4 150,189.3 151,191.8 152,190.9 153,191.8 154,192.4 155,193.9 156,192.5 157,193.3 158,193.7 159,194.0 160,194.8 161,196.1 162,195.5 163,194.9 164,197.6 165,198.3 166,197.3 167,198.3 168,198.8 169,200.9 170,199.9 171,200.8 172,201.1 173,203.3 174,203.2 175,203.3 176,202.8 177,204.7 178,204.4 179,205.7 180,206.1 181,207.2 182,208.1 183,208.9 184,208.0 185,208.0 186,210.7 187,210.8 188,211.3 189,211.1 190,212.2 191,213.0 192,212.5 193,213.0 194,214.3 195,212.6 196,214.1 197,214.5 198,216.4 199,216.6 200,215.8 201,216.7 202,216.8 203,218.2 204,217.7 205,217.8 206,217.9 207,219.5 208,219.3 209,219.0 210,219.5 211,219.6 212,219.3 213,221.4 214,220.0 215,219.3 216,219.3 217,219.7 218,220.3 219,220.4 220,219.9 221,220.1 222,220.4 223,220.3 224,220.5 225,218.9 226,220.0 227,220.0 228,218.6 229,218.8 230,219.0 231,219.4 232,218.0 233,219.0 234,218.6 235,217.7 236,218.5 237,218.1 238,217.6 239,217.4 240,216.9 241,216.9 242,217.4 243,215.7 244,215.8 245,216.5 246,214.8 247,215.1 248,216.3 249,215.7 250,215.1 251,214.5 252,215.3 253,215.9 254,214.0 255,213.8 256,213.5 257,214.3 258,213.7 259,211.9 260,214.1 261,214.4 262,213.2 263,213.0 264,213.9 265,213.7 266,213.4 267,213.1 268,213.9 269,212.9 270,213.5 271,212.7 272,212.8 273,213.3 274,213.6 275,214.7 276,215.5 277,214.6 278,214.7 279,214.1 280,214.9 281,214.4 282,215.4 283,215.7 284,216.9 285,215.9 286,216.9 287,216.8 288,218.2 289,218.1 290,218.6 291,218.9 292,219.7 293,218.8 294,220.2 295,219.9 296,220.6 297,220.6 298,221.3 299,222.4 300,223.2 301,223.9 302,223.6 303,225.3 304,224.6 305,225.8 306,225.3 307,225.9 308,225.8 309,226.6 310,226.7 311,227.4 312,228.3 313,228.8 314,229.2 315,230.3 316,229.3 317,230.3 318,230.5 319,230.7 320,232.0 321,231.5 322,233.0 323,232.9 324,232.3 325,232.2 326,233.0 327,232.8 328,234.0 329,234.6 330,233.8 331,234.7 332,234.2 333,235.2 334,234.0 335,234.6 336,233.9 337,236.2 338,234.3 339,234.8 340,233.9 341,234.7 342,234.5 343,234.9 344,234.8 345,234.7 346,233.7 347,232.6 348,233.2 349,232.8 350,232.4 351,232.5 352,231.6 353,231.9 354,230.7 355,231.5 356,230.3 357,230.5 358,229.2 359,229.5 360,227.8 361,227.6 362,226.6 363,226.4 364,227.3 365,225.0 366,225.2 367,224.3 368,223.9 369,223.2 370,222.1 371,222.2 372,221.9 373,220.6 374,220.6 375,218.7 376,219.5 377,218.4 378,217.9 379,216.9 380,216.6 381,215.3 382,217.4 383,214.7 384,213.9 385,213.8 386,213.9 387,212.9 388,212.2 389,210.4 390,211.9 391,210.3 392,210.1 393,210.6 394,208.7 395,209.2 396,208.4 397,208.4 398,208.4 399,208.3 400,207.0 401,208.1 402,206.9 403,206.2 404,206.2 405,206.7 406,205.3 407,205.2 408,206.4 409,205.3 410,206.1 411,206.4 412,206.3 413,205.8 414,205.1 415,205.7 416,206.2 417,205.7 418,206.1 419,206.5 420,207.1 421,206.3 422,206.3 423,206.9 424,206.9 425,208.7 426,206.9 427,208.8 428,209.1 429,208.8 430,209.3 431,209.5 432,209.1 433,211.2 434,210.4 435,211.2 436,211.2 437,211.7 438,212.5 439,212.7 440,212.5 441,213.6 442,214.1 443,213.7 444,215.2 445,214.4 446,215.2 447,215.5 448,215.9 449,216.4 450,216.0 451,218.0 452,217.4 453,218.2 454,219.1 455,218.7 456,219.0 457,219.3 458,219.4 459,219.8 460,219.9 461,221.1 462,220.4 463,220.4 464,221.5 465,221.9 466,220.6 467,220.7 468,221.3 469,222.2 470,221.6 471,222.4 472,221.3 473,221.0 474,220.3 475,222.3 476,222.3 477,221.0 478,221.6 479,220.2 480,220.6 481,219.8 482,220.1 483,220.6 484,219.5 485,218.7 486,219.1 487,220.0 488,218.9 489,218.2 490,218.0 491,217.2 492,216.2 493,216.5 494,216.3 495,215.7 496,215.5 497,214.1 498,212.9 499,214.1 500,212.5 501,212.4 502,210.5 503,211.4 504,211.1 505,210.8 506,209.2 507,208.5 508,207.6 509,207.2 510,207.0 511,206.2 512,206.4 513,204.6 514,204.1 515,204.5 516,203.1 517,201.9 518,201.3 519,201.5 520,199.8 521,199.8 522,200.1 523,199.1 524,198.1 525,197.2 526,197.2 527,196.7 528,195.7 529,196.5 530,195.0 531,194.7 532,193.4 533,194.8 534,193.4 535,192.2 536,192.4 537,192.4 538,192.5 539,192.8 540,191.4 541,191.3 542,191.0 543,191.0 544,190.8 545,191.2 546,191.9 547,190.7 548,191.7 549,190.3 550,188.8 551,190.6 552,190.1 553,190.7 554,190.3 555,190.5 556,190.4 557,191.5 558,191.1 559,191.6 560,189.9 561,191.8 562,191.9 563,192.2 564,192.3 565,191.6 566,192.7 567,192.1 568,193.8 569,192.2 570,194.5 571,193.9 572,196.1 573,195.4 574,196.2 575,196.7 576,197.1 577,196.0 578,197.4 579,197.1 580,198.2 581,198.0 582,199.5 583,199.8 584,198.5 585,199.7 586,200.1 587,201.4 588,200.9 589,200.5 590,201.3 591,202.2 592,202.5 593,203.0 594,203.2 595,204.7 596,204.2 597,204.1 598,205.8 599,205.1 600,205.4 601,205.2 602,205.8 603,206.9 604,206.2 605,207.9 606,207.4 607,207.0 608,206.9 609,207.9 610,208.4 611,208.6 612,207.8 613,207.8 614,207.5 615,208.0 616,208.9 617,209.0 618,208.1 619,209.1 620,209.3 621,207.6 622,207.3 623,208.1 624,208.9 625,207.8 626,208.3 627,208.5 628,208.6 629,207.5 630,207.2 631,207.8 632,206.5 633,207.1 634,207.1 635,206.2 636,205.4 637,206.5 638,206.6 639,204.2 640,205.5 641,205.2 642,205.1 643,204.5 644,203.5 645,202.7 646,203.3 647,202.8 648,202.3 649,202.1 650,202.4 651,201.6 652,201.4 653,201.3 654,201.8 655,201.1 656,201.6 657,199.8 658,199.8 659,200.2 660,199.7 661,199.4 662,198.6 663,198.9 664,199.2 665,199.2 666,199.2 667,199.1 668,199.8 669,198.0 670,199.2 671,199.5 672,198.1 673,199.0 674,198.7 675,199.1 676,198.6 677,199.4 678,200.1 679,200.5 680,199.6 681,199.8 682,200.6 683,200.6 684,200.9 685,201.0 686,202.4 687,202.1 688,201.2 689,202.2 690,203.3 691,202.7 692,204.5 693,204.3 694,204.4 695,205.6 696,204.9 697,205.6 698,206.0 699,207.9 700,207.0 701,209.7 702,210.0 703,208.6 704,209.5 705,211.3 706,211.4 707,212.7 708,212.9 709,214.6 710,214.8 711,214.7 712,215.3 713,216.1 714,216.8 715,218.6 716,218.7 717,219.3 718,219.0 719,220.5 720,221.2 721,222.8 722,222.1 723,222.7 724,224.4 725,225.3 726,225.9 727,225.8 728,226.4 729,226.4 730,227.7 731,227.7 732,228.4 733,228.7 734,229.3 735,229.7 736,230.9 737,229.6 738,230.9 739,231.2 740,232.1 741,231.9 742,232.9 743,232.4 744,234.1 745,233.3 746,233.2 747,234.6 748,233.5 749,235.1 750,235.2 751,234.6 752,234.8 753,235.6 754,234.9 755,235.3 756,235.8 757,234.4 758,235.3 759,234.7 760,234.6 761,234.7 762,235.9 763,235.0 764,235.7 765,234.3 766,234.3 767,233.8 768,234.5 769,233.3 770,234.1 771,234.0 772,233.6 773,232.7 774,231.8 775,232.4 776,232.7 777,231.7 778,232.1 779,231.2 780,232.3 781,229.8 782,229.5 783,229.9 784,229.2 785,229.5 786,229.1 787,227.9 788,228.3 789,228.6 790,226.8 791,227.6 792,227.6 793,226.4 794,225.8 795,225.9 796,226.1 797,226.2 798,226.0 799,224.9 800,224.8 801,224.8 802,224.1 803,224.1 804,222.7 805,223.9 806,223.5 807,222.8 808,223.7 809,223.0 810,223.0 811,222.5 812,222.5 813,222.2 814,222.0 815,223.8 816,222.9 817,223.5 818,222.6 819,223.6 820,223.2 821,222.7 822,223.1 823,222.8 824,223.5 825,223.8 826,223.6 827,222.9 828,224.2 829,224.0 830,225.1 831,224.9 832,224.7 833,225.8 834,226.6 835,226.0 836,225.6 837,227.2 838,226.5 839,228.1 840,227.5 841,227.7 842,228.3 843,228.2 844,229.5 845,228.7 846,229.8 847,231.0 848,230.3 849,232.2 850,232.1 851,231.8 852,232.1 853,232.4 854,232.5 855,233.6 856,233.0 857,233.4 858,234.7 859,235.2 860,234.8 861,235.4 862,235.6 863,235.0 864,236.2 865,235.2 866,236.5 867,236.2 868,236.4 869,236.7 870,237.0 871,237.1 872,237.9 873,236.7 874,238.2 875,237.3 876,238.3 877,236.5 878,238.8 879,238.4 880,238.3 881,237.7 882,238.0 883,238.8 884,238.3 885,238.4 886,238.5 887,238.5 888,237.9 889,237.8 890,238.4 891,237.9 892,237.9 893,238.3 894,237.2 895,238.4 896,238.7 897,237.1 898,238.4 899,238.0 900,237.3 901,236.9 902,237.4 903,236.6 904,237.6 905,237.5 906,237.5 907,236.9 908,236.9 909,237.2 910,237.0 911,236.8 912,236.4 913,237.0 914,236.3 915,235.8 916,235.6 917,236.0 918,235.3 919,234.9 920,235.9 921,235.8 922,234.7 923,232.8 924,234.4 925,233.5 926,233.1 927,233.1 928,232.1 929,231.3 930,230.6 931,230.9 932,230.5 933,229.5 934,228.9 935,228.6 936,227.0 937,226.5 938,226.2 939,224.9 940,224.9 941,224.1 942,222.9 943,221.8 944,220.5 945,220.8 946,219.0 947,219.5 948,217.3 949,217.2 950,216.7 951,215.4 952,215.0 953,213.7 954,213.4 955,212.4 956,212.3 957,211.9 958,211.2 959,210.0 960,210.3 961,209.4 962,208.1 963,206.4 964,209.0 965,206.5 966,207.6 967,206.0 968,207.1 969,205.5 970,205.8 971,205.5 972,205.4 973,205.1 974,205.2 975,206.1 976,206.2 977,206.0 978,204.5 979,205.8 980,205.8 981,204.9 982,205.2 983,206.4 984,205.5 985,204.8 986,206.7 987,206.4 988,206.6 989,205.6 990,207.1 991,206.7 992,207.6 993,207.8 994,206.3 995,207.4 996,208.1 997,209.2 998,207.5 999,208.2 1000,208.3 1001,208.3 1002,209.1 1003,208.5 1004,208.9 1005,208.8 1006,210.7 1007,210.1 1008,209.8 1009,208.7 1010,210.5 1011,209.9 1012,209.7 1013,209.4 1014,210.8 1015,210.0 1016,209.2 1017,209.6 1018,210.1 1019,209.0 1020,209.9 1021,207.8 1022,209.0 1023,209.7" fill="none" stroke="var(--ch2)" stroke-width="1.5" stroke-linecap="butt"/>
@@ -422,7 +424,7 @@ Median GPU busy 2.08 ms (GPU alone could do ~480 FPS)
       <div class="container">
         <h2>Find out what is holding your frames back.</h2>
         <p>Windows 10 or 11 · any game PresentMon can see · one hotkey</p>
-        <a class="btn btn-primary btn-lg" href="#"><i class="ti ti-download"></i>Download for Windows</a>
+        <a class="btn btn-primary" href="#"><i class="ti ti-download"></i>Download for Windows</a>
       </div>
     </section>
   </main>
