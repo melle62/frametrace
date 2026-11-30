@@ -275,7 +275,7 @@ def test_window_bundles_by_drag_and_shows_the_profile(tk_root, tmp_path, monkeyp
     assert "Runs: 2 repeats of one setup, combined." in app.shown_text
     app.select(a1, add=False)  # one run of the bundle on its own
     assert app.current_result().get("stack") is None
-    sub = app.header.winfo_children()[-1].winfo_children()[1].cget("text")
+    sub = app.header_sub.cget("text")
     assert sub.startswith("Run 1 of 2 · ")
     app.select(key, add=False)
     app.select(b, add=True)

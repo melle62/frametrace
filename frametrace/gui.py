@@ -2505,6 +2505,7 @@ class App:
         tl.pack(fill="x")
         sl = label(mid, t, sub, font="mono_xs", fg="text3", anchor="w")
         sl.pack(fill="x", pady=(sp("2xs"), 0))
+        self.header_title, self.header_sub = tl, sl
         # the tags' width from the font: new labels have no size until the next layout pass
         xs = t.fonts["mono_xs"]
         tags_w = sum(xs.measure(tag) + 2 * sp("sm") + sp("sm") for tag in tags)
