@@ -1,4 +1,4 @@
-# Design audit, stages 1 to 5: findings, then the fixes
+# Design audit, stages 1 to 5: findings, then the fixes (PR #33)
 
 - Why: Melvin asked for a five-stage design audit against hue (github.com/dominikmartn/hue)
   and the Frametrace design rules; stage 1 audits `design/frametrace-design/` itself.
