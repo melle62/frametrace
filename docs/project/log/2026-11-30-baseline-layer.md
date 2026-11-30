@@ -1,4 +1,4 @@
-# Baselines in the captures tree; a Summary page that reads top to bottom
+# Baselines in the captures tree; a Summary page that reads top to bottom (#28)
 
 - Why: Melvin's request. Bind a session's runs and bundles to a baseline, so each one is named
   after the settings it changed from that baseline and compared against it; a new layer in the
