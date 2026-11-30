@@ -29,7 +29,7 @@ goal. Change them, run again, and the comparison tells you whether it helped and
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/window-light.png">
-  <img src="docs/images/window-dark.png" width="100%" alt="The Frametrace window: verdict, frame-time scope, readouts and checks for a CS2 capture">
+  <img src="docs/images/window-dark.png" width="100%" alt="The Frametrace window for a CS2 capture: verdict, readouts, the scope with FPS over frame time, and checks">
 </picture>
 
 <sub>The window with synthetic demo data shaped like a CS2 benchmark run. It follows your GitHub
@@ -101,6 +101,12 @@ against a pinned SHA-256). Recording needs administrator rights or membership in
    any AI and ask away: it already says what you want and what to answer.
 5. Change the 1–3 settings it suggests, capture the same scene again, select both captures and
    copy the comparison back into the same chat.
+
+**The scope** under the numbers draws the run over time: FPS on top, frame time under it, each
+on its own scale so both read. The frame-time graph shows the median with its 5th–95th
+percentile band, GPU busy (cyan) and CPU busy (magenta) per frame, and every hitch is marked down
+both graphs. Click `FPS`, `CH1`, `CH2` or `CH3` to hide one; the graphs rescale to what's left.
+In Compare, A sits under B in grey in both graphs.
 
 Captures are saved in `Documents\Frametrace\captures` and listed on the left under their game,
 one row per run. Each row is named after what changed from the row before (`shadow_quality 2 →
