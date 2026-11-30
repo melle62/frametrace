@@ -26,8 +26,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #27 (merged 2026-11-30). `pytest` on Linux: 159 pass, 12 skip (Tk and
-  Windows-only); with a display (`xvfb-run`) 170 pass, 1 skip.
+- `main` has PR #27 (merged 2026-11-30). `pytest` on Linux: 161 pass, 11 skip (Tk and
+  Windows-only); with a display (`xvfb-run`) 171 pass, 1 skip.
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -63,6 +63,17 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   stuck selection highlight, hitch markers hatching a hitchy run's trace, Compare's bars and
   chips at narrow widths, the report's line length, the tab hint and split legend clipping, and
   the baseline page's table below 720 px. Light mode by eye and 125%/150% are still open.
+- The scope is a split screen since 2026-11-30 (Melvin's ask): FPS on top, frame time under
+  it, one time axis, each pane on its own round scale (`instruments.nice_fps_div`:
+  `200 FPS/div · 1 ms/div · …`). The FPS line is each trace bucket's frames over the time
+  they took (`trace.json` format 2 adds `fps`; a format-1 trace is rebuilt from its CSV, or
+  without one its FPS comes from 1000 / median). An `FPS` chip hides the pane; Compare draws
+  REF A under B in both panes. Each pane fits only the channels that are on (CH1 hidden: GPU
+  and CPU busy fill the frame-time pane). Checked on the dev PC (2026-11-30, Claude through
+  the desktop app, 100%, 1440p, real Plex): both panes and their labels, the chips, Compare
+  with real CS2 captures, dark and light. README images taken on the dev PC (1200 × 960,
+  `tools/window_shots.py docs/images --readme`; this Linux Tk can't load Plex). The
+  visible-channel fit checked by Melvin. Not checked on Windows yet: 125% and 150%.
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).
@@ -189,8 +200,12 @@ Read `design/frametrace-design/SKILL.md` and `references/components.md` first. T
 warm graphite panels, **one yellow element per screen** (#F5C518: the trace, the primary button,
 focus), cyan is always the GPU, magenta always the CPU, warnings orange (never yellow). IBM Plex
 Sans for words, **Plex Mono for every number**. No gradients, no radius above 4 px, no shadows
-on panels, no toasts, no hype words. Document a new component in `components.md`. Then run
-`tools/window_shots.py shots` and look at every view in dark and light.
+on panels, no toasts, no hype words. `text4` is for disabled text, placeholders and empty
+markers only; a label someone reads is `text3` or stronger (WCAG AA). Change the design system
+model first (`design-model.yaml`, then the references and previews), and pass hue's validator
+(`node <hue>/scripts/validate.mjs design/frametrace-design`, github.com/dominikmartn/hue).
+Document a new component in `components.md`. Then run `tools/window_shots.py shots` and look
+at every view in dark and light.
 
 ## 7. Skills and data
 

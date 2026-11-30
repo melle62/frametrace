@@ -46,6 +46,8 @@ from frametrace import (
 )
 
 W, H = 1200, 820
+README_H = 960  # the README's window: verdict, readouts and the whole scope (FPS over frame time)
+RAIL = 320  # the rail's default width on a 1600 px screen: shots don't depend on the screen
 
 
 # --- demo data --------------------------------------------------------------------------------
@@ -309,7 +311,9 @@ def _offline(method, url, body, ctype):
     return 200, b'{"ok": true, "changed": true, "csv_upload": null}'
 
 
-def open_window(theme_name: str, captures: Path, setup_missing=False, sharing="off"):
+def open_window(
+    theme_name: str, captures: Path, setup_missing=False, sharing="off", height: int = H
+):
     """sharing: "off" (said no), "ask" (not asked yet: the consent banner) or "on"."""
     tmp = Path(tempfile.mkdtemp())
     gui.SETTINGS_PATH = tmp / "settings.json"
@@ -332,9 +336,11 @@ def open_window(theme_name: str, captures: Path, setup_missing=False, sharing="o
         presentmon.find_presentmon = lambda: Path("PresentMon-2.6.0-x64.exe")
         presentmon.identify = lambda exe: "2.6.0"
         presentmon.can_trace = lambda: (True, "")
+    # the rail's default is a fifth of the screen: the same shots on any monitor
+    gui.App.default_rail_width = lambda self: RAIL
     root = tk.Tk()
     app = gui.App(root, captures_root=captures)
-    root.geometry(f"{theme.px(W)}x{theme.px(H)}+0+0")
+    root.geometry(f"{theme.px(W)}x{theme.px(height)}+0+0")
     app.handle("system", {"info": demo_system()})
     for folder, _ in app.captures:  # traces load on threads in the app; here, at once
         app.handle("trace", {"folder": folder, "trace": trace.load(folder)})
@@ -356,7 +362,7 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
     empty = Path(tempfile.mkdtemp()) / "captures"
     empty.mkdir()
     for name in themes:
-        root, app = open_window(name, data)
+        root, app = open_window(name, data, height=README_H if readme else H)
         if readme:
             grab(root, out / f"window-{name}.png")
             app.on_close()

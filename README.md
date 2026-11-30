@@ -29,7 +29,7 @@ goal. Change them, run again, and the comparison tells you whether it helped and
 
 <picture>
   <source media="(prefers-color-scheme: light)" srcset="docs/images/window-light.png">
-  <img src="docs/images/window-dark.png" width="100%" alt="The Frametrace window: verdict, frame-time scope, readouts and checks for a CS2 capture">
+  <img src="docs/images/window-dark.png" width="100%" alt="The Frametrace window for a CS2 capture: verdict, readouts, the scope with FPS over frame time, and checks">
 </picture>
 
 <sub>The window with synthetic demo data shaped like a CS2 benchmark run. It follows your GitHub
@@ -74,9 +74,9 @@ crowds, physics) when the CPU does. Automatic checks flag what to fix before tou
 (EXPO/XMP off), single-channel RAM, a display below its maximum refresh rate, frames through the
 desktop compositor, VSync, FPS caps, power plan, Game Mode, HAGS and memory integrity. Compare
 mode lays two captures over each other, before and after a settings change: whether B is better
-for your goal (outside run-to-run noise), which in-game settings changed, both frame-time traces
-on one screen, every metric from A to B, and what changed in the system. Its text is a follow-up
-prompt: keep the change or not, and what to try next.
+for your goal (outside run-to-run noise), which in-game settings changed, both runs' FPS and
+frame-time traces on one screen, every metric from A to B, and what changed in the system. Its
+text is a follow-up prompt: keep the change or not, and what to try next.
 
 ## Use it (Windows 10/11)
 
@@ -101,6 +101,12 @@ against a pinned SHA-256). Recording needs administrator rights or membership in
    any AI and ask away: it already says what you want and what to answer.
 5. Change the 1–3 settings it suggests, capture the same scene again, select both captures and
    copy the comparison back into the same chat.
+
+**The scope** under the numbers draws the run over time: FPS on top, frame time under it, each
+on its own scale so both read. The frame-time graph shows the median with its 5th–95th
+percentile band, GPU busy (cyan) and CPU busy (magenta) per frame, and every hitch is marked down
+both graphs. Click `FPS`, `CH1`, `CH2` or `CH3` to hide one; the graphs rescale to what's left.
+In Compare, A sits under B in grey in both graphs.
 
 Captures are saved in `Documents\Frametrace\captures` and listed on the left under their game,
 one row per run. Each row is named after what changed from the row before (`shadow_quality 2 →
@@ -159,7 +165,7 @@ frametrace/          core package, game-agnostic (no game-specific code, ever)
   goals.py           tuning goals: what each one measures and asks the AI for
   game.py            which game: Steam manifest, exe version info, engine
   gamesettings.py    current in-game settings from engine configs, personal data filtered
-  trace.py           compact frame-time trace for the scope (trace.json)
+  trace.py           compact FPS and frame-time trace for the scope (trace.json)
   capture.py         recording controller: PresentMon start/stop, game pick, saving
   hotkey.py          global hotkey (RegisterHotKey)
   analyze.py         frame stats + CPU/GPU bottleneck

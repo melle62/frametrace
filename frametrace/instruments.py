@@ -569,6 +569,18 @@ def nice_div(peak_ms: float) -> float:
     return 250.0
 
 
+def nice_fps_div(peak_fps: float) -> float:
+    """FPS per division so that 4 divisions show the frame rate with the same headroom as the
+    frame-time screen. Only steps whose labels read at a glance (200, 400, 600), not 175 or
+    350: a 144 FPS cap gets a 200 FPS screen, a 540 FPS peak an 800 FPS one."""
+    steps = (5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250, 300, 400, 500,
+             750, 1000, 1500, 2000, 2500)  # fmt: skip
+    for step in steps:
+        if step * 4 >= peak_fps * 1.15:
+            return step
+    return 2500.0
+
+
 def nice_time_step(duration_s: float) -> float:
     """Seconds between time labels: at most six labels across."""
     for step in (1, 2, 5, 10, 15, 20, 30, 60, 120, 300, 600):
@@ -581,14 +593,30 @@ def _fmt_num(v: float) -> str:
     return f"{v:g}"
 
 
-class Scope(tk.Canvas):
-    """The frame-time screen. Dark in both modes.
+def _robust_max(values: list[float | None]) -> float:
+    """A series' top without its top 1% of buckets, like the band's (one spike can't squash
+    the rest)."""
+    vs = sorted(v for v in values if v is not None)
+    return vs[min(len(vs) - 1, int(len(vs) * 0.99))] if vs else 0.0
 
+
+class Scope(tk.Canvas):
+    """The frame screen. Dark in both modes.
+
+    Two panes over one time axis (a split screen), each on its own scale so both stay
+    readable: FPS on top (frames per second in each moment, 1000 / CH1 in effect) and frame
+    time below. Hiding FPS gives frame time the whole screen again.
+    FPS: the frame-rate line, in CH1's color because it is CH1's signal; no band, no bloom.
     CH1 frame time: 5th to 95th percentile band plus the median line.
-    CH2 GPU busy and CH3 CPU busy: medians. Hitches: a dashed marker and a tick.
-    Compare view: a second capture drawn underneath as the stored reference (REF, neutral).
-    Vertical divisions sit at half the labelled time step, so labels land on lines.
+    CH2 GPU busy and CH3 CPU busy: medians. Hitches: a dashed marker down both panes and a
+    tick in the frame-time pane.
+    Compare view: a second capture drawn underneath in both panes as the stored reference
+    (REF, neutral). Vertical divisions sit at half the labelled time step, so labels land on
+    lines.
     """
+
+    GAP = 16  # between the panes, on the 8 px grid: the FPS pane's 0 and "4 ms" never touch
+    SPLIT_EXTRA = 128  # what the FPS pane adds: 184 + 128 = two 128 px panes of 4 × 32 px
 
     def __init__(self, parent, t: Theme, height=200):
         super().__init__(parent, height=px(height), bg=t.c["screen"], highlightthickness=0, bd=0)
@@ -596,7 +624,9 @@ class Scope(tk.Canvas):
         self.L, self.R, self.T, self.B = px(46), px(12), px(14), px(26)  # plot margins
         self.trace: Trace | None = None
         self.ref: Trace | None = None
-        self.channels = {"ch1": True, "ch2": True, "ch3": True}
+        self.channels = {"fps": True, "ch1": True, "ch2": True, "ch3": True}
+        self.heights = (px(height), px(height + self.SPLIT_EXTRA))  # frame time alone, split
+        self.configure(height=self.heights[1])
         self.message = "NO CAPTURE SELECTED"
         self.bind("<Configure>", lambda _e: self.draw())
 
@@ -606,6 +636,8 @@ class Scope(tk.Canvas):
 
     def toggle(self, channel: str) -> bool:
         self.channels[channel] = not self.channels[channel]
+        if channel == "fps":  # the FPS pane brings its own height: frame time keeps its size
+            self.configure(height=self.heights[1 if self.channels["fps"] else 0])
         self.draw()
         return self.channels[channel]
 
@@ -614,21 +646,85 @@ class Scope(tk.Canvas):
         tr = self.trace
         if tr is None:
             return True
-        values = {"ch1": tr.p50, "ch2": tr.gpu, "ch3": tr.cpu}[channel]
+        values = {"fps": tr.p50, "ch1": tr.p50, "ch2": tr.gpu, "ch3": tr.cpu}[channel]
         return any(v is not None for v in values)
+
+    @property
+    def split(self) -> bool:
+        return self.channels["fps"]
+
+    def peak_ms(self) -> float:
+        """What the frame-time pane has to show: only the channels that are on. With CH1
+        hidden, GPU and CPU busy get the whole pane instead of the bottom fifth of a screen
+        sized for a band that isn't drawn. REF is a median line, so its median sets its part."""
+        tr, ref = self.trace, self.ref
+        peaks = []
+        if tr is not None:
+            if self.channels["ch1"]:
+                peaks.append(tr.peak_ms())
+            for key, values in (("ch2", tr.gpu), ("ch3", tr.cpu)):
+                if self.channels[key]:
+                    peaks.append(_robust_max(values))
+            if not any(peaks):  # every ms channel off: keep the screen CH1 would have
+                peaks.append(tr.peak_ms())
+        if ref is not None:
+            peaks.append(max((v for v in ref.p50 if v is not None), default=0.0))
+        return max(peaks, default=0.0) or 4.0
 
     def scale(self) -> tuple[float, float, float]:
         """(ms per division, seconds per division, seconds across) for the caption."""
         tr, ref = self.trace, self.ref
-        peak = max((x.peak_ms() for x in (tr, ref) if x), default=4.0)
         dur = max((x.duration_s for x in (tr, ref) if x), default=100.0)
-        return nice_div(peak), nice_time_step(dur) / 2, dur
+        return nice_div(self.peak_ms()), nice_time_step(dur) / 2, dur
+
+    def fps_div(self) -> float:
+        """FPS per division: A and B share one FPS scale, like they share one ms scale."""
+        peak = max((x.peak_fps() for x in (self.trace, self.ref) if x), default=0.0)
+        return nice_fps_div(peak or 100.0)
 
     def scale_text(self) -> str:
         if self.trace is None:
             return ""
         div, tdiv, dur = self.scale()
-        return f"{_fmt_num(div)} ms/div · {_fmt_num(tdiv)} s/div · {dur:.1f} s"
+        fps = f"{_fmt_num(self.fps_div())} FPS/div · " if self.split else ""
+        return f"{fps}{_fmt_num(div)} ms/div · {_fmt_num(tdiv)} s/div · {dur:.1f} s"
+
+    def panes(self, y0: float, y1: float) -> tuple[tuple[float, float] | None, tuple[float, float]]:
+        """(FPS pane, frame-time pane) as (top, bottom) rows; no FPS pane when it's hidden."""
+        if not self.split:
+            return None, (y0, y1)
+        half = (y1 - y0 - px(self.GAP)) / 2
+        return (y0, y0 + half), (y1 - half, y1)
+
+    def _axis_labels(self) -> tuple[list[str], list[str]]:
+        """Left-axis labels, top to bottom: the FPS pane's (empty when hidden) and frame time's.
+        The top one carries the unit."""
+        div = self.scale()[0]
+        ms = [_fmt_num(div * (4 - j)) + (" ms" if j == 0 else "") for j in range(5)]
+        if not self.split:
+            return [], ms
+        fdiv = self.fps_div()
+        return [_fmt_num(fdiv * (4 - j)) + (" FPS" if j == 0 else "") for j in range(5)], ms
+
+    def _graticule(self, xs: list[float], x0: float, x1: float, top: float, bottom: float,
+                   tick: str, empty: bool) -> None:  # fmt: skip
+        """One pane: 4 divisions down, the given lines across, minor ticks on the centre."""
+        c = self.t.c
+        ph = bottom - top
+        for x in xs:
+            self.create_line(x, top, x, bottom, fill=c["graticule"])
+        for j in range(5):
+            y = top + ph * j / 4
+            self.create_line(x0, y, x1, y, fill=c["graticule"])
+        ym = top + ph / 2  # minor ticks on the centre lines, five per division
+        for k in range(1, 50):
+            x = x0 + (x1 - x0) * k / 50
+            self.create_line(x, ym - px(2), x, ym + px(3), fill=tick)
+        if empty:  # the empty screen has a vertical centre line too
+            xm = (x0 + x1) / 2
+            for k in range(1, 20):
+                y = top + ph * k / 20
+                self.create_line(xm - px(2), y, xm + px(3), y, fill=tick)
 
     def draw(self) -> None:
         self.delete("all")
@@ -636,35 +732,26 @@ class Scope(tk.Canvas):
         w, h = self.winfo_width(), self.winfo_height()
         if w < 60 or h < 40:
             return
-        x0, x1, y0, y1 = self.L, w - self.R, self.T, h - self.B
-        pw, ph = x1 - x0, y1 - y0
         tr, ref = self.trace, self.ref
+        fps_labels, ms_labels = self._axis_labels() if tr else ([], [])
+        widest = max((f["mono_xs"].measure(s) for s in fps_labels + ms_labels), default=0)
+        left = max(self.L, widest + px(12))  # "1000 FPS" is wider than "250 ms"
+        x0, x1, y0, y1 = left, w - self.R, self.T, h - self.B
+        pw = x1 - x0
+        fpane, (ft0, ft1) = self.panes(y0, y1)
         div, tdiv, dur = self.scale()
         full = div * 4
         tick = mix(c["screen_text"], c["screen"], 0.45)
 
-        # graticule: 4 divisions down; across, one line per half time step
+        # graticule: 4 divisions down each pane; across, one line per half time step
         if tr:  # no sliver of a division at the right edge
             n = math.ceil(dur / tdiv)
             xs = [x0 + pw * k * tdiv / dur for k in range(n) if k * tdiv < dur - 0.3 * tdiv]
             xs.append(x1)
         else:
             xs = [x0 + pw * i / 10 for i in range(11)]
-        for x in xs:
-            self.create_line(x, y0, x, y1, fill=c["graticule"])
-        for j in range(5):
-            y = y0 + ph * j / 4
-            self.create_line(x0, y, x1, y, fill=c["graticule"])
-        # minor ticks on the centre lines, five per division
-        ym = y0 + ph / 2
-        for k in range(1, 50):
-            x = x0 + pw * k / 50
-            self.create_line(x, ym - px(2), x, ym + px(3), fill=tick)
-        if not tr:  # the empty screen has a vertical centre line too
-            xm = (x0 + x1) / 2
-            for k in range(1, 20):
-                y = y0 + ph * k / 20
-                self.create_line(xm - px(2), y, xm + px(3), y, fill=tick)
+        for top, bottom in [p for p in (fpane, (ft0, ft1)) if p]:
+            self._graticule(xs, x0, x1, top, bottom, tick, empty=not tr)
 
         if not tr:
             if self.message:
@@ -681,13 +768,16 @@ class Scope(tk.Canvas):
                     self.tag_lower(bg, tid)
             return
 
-        # axis labels
-        for j in range(5):
-            v = full * (4 - j) / 4
-            self.create_text(
-                x0 - px(6), y0 + ph * j / 4, text=_fmt_num(v) + (" ms" if j == 0 else ""),
-                anchor="e", fill=c["screen_text"], font=f["mono_xs"],
-            )  # fmt: skip
+        # axis labels: each pane its own, the time axis once under both
+        for labels, pane in ((fps_labels, fpane), (ms_labels, (ft0, ft1))):
+            if pane is None:
+                continue
+            top, bottom = pane
+            for j, text in enumerate(labels):
+                self.create_text(
+                    x0 - px(6), top + (bottom - top) * j / 4, text=text, anchor="e",
+                    fill=c["screen_text"], font=f["mono_xs"],
+                )  # fmt: skip
         step = tdiv * 2
         k = 0
         while k * step <= dur + 1e-9:
@@ -704,9 +794,9 @@ class Scope(tk.Canvas):
             return x0 + pw * ((i + 0.5) / of.buckets * of.duration_s) / dur
 
         def Y(v: float) -> float:
-            return y1 - ph * min(v, full) / full
+            return ft1 - (ft1 - ft0) * min(v, full) / full
 
-        def polyline(values, color, width, of: Trace = tr):
+        def polyline(values, color, width, of: Trace = tr, y=Y):
             seg: list[float] = []
             for i, v in enumerate(values):
                 if v is None:
@@ -716,12 +806,13 @@ class Scope(tk.Canvas):
                         )
                     seg = []
                     continue
-                seg += [X(i, of), Y(v)]
+                seg += [X(i, of), y(v)]
             if len(seg) >= 4:
                 self.create_line(*seg, fill=color, width=width, capstyle="butt", joinstyle="miter")
 
         line = max(2, px(2))
-        # layers, bottom to top: hitch markers, CH1 band, CH3, CH2, REF, CH1 median
+        # layers, bottom to top: hitch markers (down both panes), FPS pane (REF, then the
+        # line), CH1 band, CH3, CH2, REF, CH1 median, hitch ticks
         if self.channels["ch1"]:
             # every hitch gets an orange marker: a dashed line down the screen while there are
             # few; a short tick on the top edge (a rug) when there are many, so a hitchy run
@@ -734,6 +825,17 @@ class Scope(tk.Canvas):
                     self.create_line(x, y0, x, y0 + px(6), fill=c["hitch"], width=1)
                 else:
                     self.create_line(x, y0, x, y1, fill=dash, dash=(3, 3))
+        if fpane is not None:
+            top, bottom = fpane
+            ffull = self.fps_div() * 4
+
+            def FY(v: float) -> float:
+                return bottom - (bottom - top) * min(v, ffull) / ffull
+
+            if ref is not None:
+                polyline(ref.fps_line(), c["ref"], line, of=ref, y=FY)
+            polyline(tr.fps_line(), c["ch1"], line, y=FY)
+        if self.channels["ch1"]:
             up = [(X(i), Y(v)) for i, v in enumerate(tr.p95) if v is not None]
             dn = [(X(i), Y(v)) for i, v in reversed(list(enumerate(tr.p5))) if v is not None]
             if len(up) > 1:
@@ -753,7 +855,7 @@ class Scope(tk.Canvas):
             polyline(tr.p50, c["ch1"], line)
             # a hitch rises from the median at its moment to its value: the worst ones get a
             # tick (dimmed CH1, the worst of all at full CH1 by its label), every one keeps its
-            # dashed marker. Off the top of the screen, a tick ends in a caret
+            # dashed marker. Off the top of the pane, a tick ends in a caret
             worst = sorted(tr.hitches, key=lambda hh: hh[1], reverse=True)[:HITCH_TICKS]
             for n, (t_s, ms) in enumerate(reversed(worst)):
                 x = x0 + pw * min(t_s, dur) / dur
@@ -764,13 +866,14 @@ class Scope(tk.Canvas):
                 self.create_line(x, Y(foot), x, top, fill=color, width=px(1), capstyle="butt")
                 if ms > full:
                     a = px(3)
-                    self.create_polygon(x - a, y0 + a, x + a, y0 + a, x, y0, fill=color, width=0)
+                    self.create_polygon(x - a, ft0 + a, x + a, ft0 + a, x, ft0, fill=color,
+                                        width=0)  # fmt: skip
             if tr.hitches:
                 t_s, ms = max(tr.hitches, key=lambda hh: hh[1])
                 x = x0 + pw * min(t_s, dur) / dur
                 right = x < x1 - px(140)
                 tid = self.create_text(
-                    x + px(6) if right else x - px(6), y0 + px(2),
+                    x + px(6) if right else x - px(6), ft0 + px(2),
                     text=f"{ms:.1f} ms @ {t_s:.1f} s", anchor="nw" if right else "ne",
                     fill=c["hitch"], font=f["mono_xs"],
                 )  # fmt: skip

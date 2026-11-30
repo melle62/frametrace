@@ -192,7 +192,8 @@ The primary button keeps its `#F5C518` fill (`--trace`, brand.500) in light mode
 - A baseline in the captures rail is the session's stored reference, so it takes the same neutral: an 8px `--ref` swatch on its header, a `--ref-line` guide down its layer, and a recessed `--surface1` well. Layers of the rail are told apart by tone, never by a channel color.
 - Channel colors appear only inside the scope, beside a channel label as an 8 px swatch, and in the bottleneck split bar (GPU cyan, CPU magenta, waiting `--text4`).
 - Status colors appear only in lamps, alerts and tag tints. Never color a paragraph of text.
-- Measured contrast: dark text1 on background 15.3:1, text2 7.5:1, text3 5.3:1, CH2 8.9:1, CH3 5.2:1; light text1 17.0:1, text2 10.6:1, text3 4.9:1, accent 5.4:1, success 5.0:1, warning 4.9:1, error 6.1:1.
+- `--text4` is for disabled text, placeholders and empty markers (`---`, `n/a`, `unknown`), inert controls and decorative separators only. A label someone reads (column heads, counts, group legends, hints, a "no data" note) is `--text3` or stronger: `--text4` measures 2.9:1 on `--surface1`, under WCAG AA's 4.5:1 for small text.
+- Measured contrast: dark text1 on background 15.3:1, text2 7.5:1, text3 5.3:1 (4.9:1 on surface1), text4 3.1:1 (2.9:1 on surface1, disabled only), CH2 8.9:1, CH3 5.2:1; light text1 17.0:1, text2 10.6:1, text3 4.9:1, accent 5.4:1, success 5.0:1, warning 4.9:1, error 6.1:1.
 
 ---
 

@@ -60,7 +60,7 @@ tokens:
       text1:          "{neutral.100}"
       text2:          "{neutral.400}"
       text3:          "{neutral.500}"
-      text4:          "{neutral.600}"
+      text4:          "{neutral.600}"   # disabled, placeholders, empty markers only: 2.9:1 on panels
       accent:         "{brand.500}"
       accent_hover:   "{brand.400}"
       accent_subtle:  "{brand.950}"
@@ -83,7 +83,7 @@ tokens:
       text1:          "{neutral.950}"
       text2:          "{neutral.700}"
       text3:          "{neutral.600}"
-      text4:          "{neutral.400}"
+      text4:          "{neutral.400}"   # disabled, placeholders, empty markers only
       accent:         "{brand.700}"
       accent_hover:   "{brand.800}"
       accent_subtle:  "{brand.50}"
@@ -275,19 +275,22 @@ components:
     source: "derived"
     background: "{screen}"
     graticule: "{graticule}, 64px major / 16px minor"
-    divisions: "4 down. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line"
-    scale: "mono caption beside the panel legend: 1 ms/div · 10 s/div · 99.0 s"
-    layers: "hitch markers, CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (1px)"
-    hitches: "every hitch marked (a dashed {warning} line while 20 or fewer, a 6px {warning} rug on the top edge above that); only the worst 20 get a tick to their value, dimmed CH1 with the worst at full CH1, a caret when off the screen"
+    split: "two panes over one time axis (a scope's split screen), each on its own scale so both read: FPS on top, frame time under it; 4 divisions of 32px each, 16px of screen between them; the FPS pane adds 128px (184 to 312). The FPS chip hides it and frame time gets the screen back"
+    fps_pane: "frames per second in each moment (a bucket's frames over the time they took): one CH1 line, no band, no bloom, because it is CH1's signal as a rate. From 0, round steps only (50, 100, 200, 400 FPS a division), sized to the run without its top 1% of moments; top label carries the unit: 800 FPS"
+    divisions: "4 down each pane. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line"
+    fit: "each pane fits only what is on: with CH1 hidden, GPU and CPU busy get the frame-time pane; REF counts by its median"
+    scale: "mono caption beside the panel legend: 200 FPS/div · 1 ms/div · 10 s/div · 99.0 s (no FPS part with the pane hidden)"
+    layers: "hitch markers (down both panes), FPS pane (REF, FPS line), CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (1px)"
+    hitches: "every hitch marked down both panes (a dashed {warning} line while 20 or fewer, a 6px {warning} rug on the top edge above that); only the worst 20 get a tick to their value in the frame-time pane, dimmed CH1 with the worst at full CH1, a caret when off the pane"
     trace_width: 1.5
-    legend: "CH1 FRAME TIME (yellow), CH2 GPU BUSY (cyan), CH3 CPU BUSY of the presenting thread (magenta)"
+    legend: "chips FPS (CH1's swatch), CH1 FRAME TIME (yellow), CH2 GPU BUSY (cyan), CH3 CPU BUSY of the presenting thread (magenta); title FPS AND FRAME TIME, or FRAME TIME with the FPS pane hidden"
     line_caps: "butt"
     justified_by: "The scope screen is the brand's hero and stays dark in both modes, like a real instrument."
   ref_trace:
     source: "derived"
     color: "{ref}"
     width: 1.5
-    use: "Compare view: capture A drawn as the scope's stored reference (REF A) under capture B's live CH1 trace. Median only, no band."
+    use: "Compare view: capture A drawn as the scope's stored reference (REF A) under capture B's live CH1 trace, in both panes (A's FPS under B's, A's median under B's). Median only, no band. A and B share each pane's scale."
     justified_by: "Bench scopes show a stored waveform in white beside the live channel. Yellow stays the one live signal."
   prose_numbers:
     source: "derived"
@@ -307,12 +310,12 @@ components:
     justified_by: "The bar shows size and direction at a glance; the lamp carries the status color, the number stays exact."
   summary_view:
     source: "derived"
-    order: "verdict (headline, one sentence, then the split bar as its evidence: each share with the median time behind it), readouts under silk group legends (FRAME RATE for FPS, LATENCY for ms, the compare view's groups), a bundle's runs, the scope with what it marks under it (hitches, worst, not displayed), checks (warnings first in {text1}, a rule, then the rest in {text2})"
+    order: "verdict (headline, one sentence, then the split bar as its evidence: each share with the median time behind it), readouts under silk group legends (FRAME RATE for FPS, LATENCY for ms, the compare view's groups), a bundle's runs, the scope (FPS over frame time) with what it marks under it (hitches, worst, not displayed), checks (warnings first in {text1}, a rule, then the rest in {text2})"
     spacing: "16px between sections, 8px between tiles, 16px between readout groups"
     justified_by: "A bench note reads top to bottom: the claim, its evidence, the numbers, the trace, what to look at. Every value sits next to what it explains, so there is no grab-bag details panel."
   compare_view:
     source: "derived"
-    order: "capture chips A and B, verdict led by the goal (headline, deciding metrics, side effects, notes), in-game settings changed, scope with REF A and CH1 B, delta rows grouped by Frame rate / Frame times / Load per frame / Latency, two split bars, system changes"
+    order: "capture chips A and B, verdict led by the goal (headline, deciding metrics, side effects, notes), in-game settings changed, scope with REF A and CH1 B in both panes, delta rows grouped by Frame rate / Frame times / Load per frame / Latency, two split bars, system changes"
     against_baseline: "one selected row bound to a baseline compares on its own: A is the baseline (chip 'A · BASELINE'), B the row"
     noise: "Changes inside run-to-run noise read SAME: average and median 1%, lows and P99 3%, 0.1% low and worst second 5%, max frame time 15%, seconds at a target 3 pp."
   goal_select:
@@ -322,14 +325,14 @@ components:
   capture_list:
     source: "derived"
     tree: "four layers, one 16px step each: heading (game or group) / baseline / run or bundle / a bundle's runs"
-    group_heading: "10px chevron ({text3}, 1.5px, square caps), name in Plex Sans Medium {text1}, mono count {text4}, silk GROUP in {text4} for a user group; a 1px {border} shelf rule above every heading but the first; click folds"
+    group_heading: "10px chevron ({text3}, 1.5px, square caps), name in Plex Sans Medium {text1}, mono count {text3}, silk GROUP in {text3} for a user group; a 1px {border} shelf rule above every heading but the first; click folds"
     row_title: "the user's label, else what changed from the row before, or from its baseline"
     keys: "F2 rename, Delete asks first, arrows follow the visible order"
     justified_by: "A bench log: runs filed by game or by test session, each one named for what changed."
   baseline_layer:
     source: "derived"
     container: "a recessed {surface1} well from under the heading's name to the rail's edge, holding a header and the rows bound to the baseline"
-    header: "chevron, 8px {ref} swatch, silk BASELINE {text3}, the baseline's name {text2}, mono count of bound rows {text4}; click opens the baseline page, rows dropped on it are bound to it"
+    header: "chevron, 8px {ref} swatch, silk BASELINE {text3}, the baseline's name {text2}, mono count of bound rows {text3}; click opens the baseline page, rows dropped on it are bound to it"
     guide: "1px {ref_line} under the header's chevron, a tick to each row, ending at the baseline (the last row, like a layers panel's base layer)"
     rows: "bound rows newest first, named after what changed from the baseline and measured against it; the baseline last with silk BASE"
     justified_by: "The baseline is the session's stored reference, so it takes the REF trace's neutral: the layer is coded by tone and a REF line, never by a channel color."
