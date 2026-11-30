@@ -369,19 +369,19 @@ costs (`aggregate.py`: 9 usable pairs, Dust Benchmark, 1 person, export `dc72777
 - **Higher average FPS** (GPU-limited, as on the reference PC): MSAA one step down while
   above 2X (8X → 4X, then 4X → 2X). MSAA 2X → 4X costs −4.9% avg and +7.9% GPU busy
   (community, 1 person) — the largest GPU cost of MSAA, Ambient Occlusion and Particle Detail.
-  At 2X already, Ambient Occlusion Disabled and Particle Detail Low come before
-  CMAA2 or None; say CMAA2 or None costs visibility behind grates (guide A).
-  Ambient Occlusion Off → High (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and +3.0%
-  GPU busy. Particle Detail Low → High costs −2.5% avg and only +1.1% GPU busy but −10.2%
-  CPU-side 1% low. Cut together on the reference PC, the three measured −12% GPU time.
-  Then High Dynamic Range Quality → Performance (+3.0% avg, −3.9% GPU busy).
-  Then Model / Texture Detail, Shader Detail. Then Global Shadow Quality one step, never below
-  Medium: Medium → High −3.4% avg / +3.8% GPU busy, High → Medium +3.5% / −3.3%. Medium → Low
-  gave +3.2% avg and −3.4% PC latency, not worth the visibility cost at Low (see Visual cost). Then
-  resolution or FSR. Guide percentages (and these settings at 1280 × 960) are in Guide
-  costs. The MSAA rows there are from None, not one step (one step is smaller: guide A
-  about +1.8% and +6.8%, guide B about +2.5% and +7.0%). Don't touch Boost Player
-  Contrast or Dynamic Shadows; keep both on. Anisotropic 16X is near free — don't cut it.
+  At 2X already, Ambient Occlusion Disabled and Particle Detail Low come before CMAA2 or None;
+  say CMAA2 or None costs visibility behind grates (guide A). Ambient Occlusion Off → High
+  (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and +3.0% GPU busy. Particle Detail Low → High
+  costs −2.5% avg and only +1.1% GPU busy but −10.2% CPU-side 1% low. Cut together on the
+  reference PC, the three measured −12% GPU time. Then High Dynamic Range Quality →
+  Performance (+3.0% avg, −3.9% GPU busy). Then Model / Texture Detail, Shader Detail.
+  Then Global Shadow Quality one step, never below Medium: Medium → High −3.4% avg / +3.8%
+  GPU busy, High → Medium +3.5% / −3.3%. Medium → Low gave +3.2% avg and −3.4% PC latency,
+  not worth the visibility cost at Low (see Visual cost). Then resolution or FSR.
+  Guide percentages (and these settings at 1280 × 960) are in Guide costs. The MSAA
+  rows there are from None, not one step (one step is smaller: guide A about +1.8%
+  and +6.8%, guide B about +2.5% and +7.0%). Don't touch Boost Player Contrast
+  or Dynamic Shadows; keep both on. Anisotropic 16X is near free — don't cut it.
   When CPU-limited, video settings barely move it; say so rather than cutting visuals.
 - **Higher 1% lows:** first check the run is clean. Two runs with the same settings came out
   hitchy (3–4% of the time in hitches, worst frames 15–20 ms) or clean (~0%); a hitchy "before"
