@@ -175,7 +175,7 @@ tokens:
     duration_fast: "100ms"
     duration_normal: "160ms"
     duration_slow: "220ms"
-    notes: "Click, not swoosh. No overshoot, no spring. The only continuous motion is the trace sweep while recording (linear)."
+    notes: "Click, not swoosh. No overshoot, no spring. The only continuous motion is the top bar's 2px line while recording (linear)."
 
   # Hero stage: the scope screen
   hero_stage:

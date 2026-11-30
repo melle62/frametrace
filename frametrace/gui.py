@@ -42,7 +42,6 @@ from frametrace.instruments import (
     FlatButton,
     KeyCap,
     Lamp,
-    Progress,
     Readout,
     RichText,
     Scope,
@@ -726,7 +725,6 @@ class App:
         self.split.pack(fill="x")
         self.split_legend = frame(self.split_box, t, "surface1")
         self.split_legend.pack(fill="x", pady=(px(8), 0))
-        self.rec_progress = Progress(side, t)
         self.split_box.pack(fill="x")
 
         # scope
@@ -1921,9 +1919,7 @@ class App:
     def _show_split(self, recording: bool) -> None:
         if recording:
             self.split_box.pack_forget()
-            self.rec_progress.pack(fill="x")
         else:
-            self.rec_progress.pack_forget()
             self.split_box.pack(fill="x")
 
     def fill_summary(self, result: dict | None, busy: str | None) -> None:
@@ -2016,25 +2012,17 @@ class App:
         self.load_trace()
 
     def update_recording(self) -> None:
-        """Progress bar, top line and scope sweep while a capture runs."""
+        """The scope's message while a capture runs; time left shows only in the top bar."""
         rec = self.recorder
         if not rec or rec.state not in ("recording", "stopping", "analyzing"):
             return
-        key = self.hotkey_var.get() or "the hotkey"
-        if rec.state != "recording":
-            self.rec_progress.set(1.0, "ANALYZING", "reading frames")
-            self.scope.recording(1.0, "ANALYZING · READING THE FRAMES")
-            return
-        elapsed, length = rec.elapsed(), rec.length_s
-        if length:
-            left = max(0.0, length - elapsed)
-            self.rec_progress.set(
-                elapsed / length, f"{_clock(elapsed)} / {_clock(length)}", f"{_clock(left)} left"
-            )
-            self.scope.recording(elapsed / length, "RECORDING · THE TRACE APPEARS WHEN IT ENDS")
-        else:
-            self.rec_progress.set(None, f"{_clock(elapsed)} elapsed", f"manual · {key} stops")
-            self.scope.recording(elapsed / 10, "RECORDING · THE TRACE APPEARS WHEN IT ENDS")
+        message = (
+            "RECORDING · THE TRACE APPEARS WHEN IT ENDS"
+            if rec.state == "recording"
+            else "ANALYZING · READING THE FRAMES"
+        )
+        if self.scope.trace is not None or self.scope.message != message:  # redraw on change only
+            self.scope.show(None, message)
 
     def _fill_checks(self, checks: list[dict], empty: str) -> None:
         t = self.t

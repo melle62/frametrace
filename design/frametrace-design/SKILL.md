@@ -86,8 +86,8 @@ Cover the labels: can you still tell which number is FPS and which is latency fr
 - No gamer styling: no RGB gradients, no neon glows, no angular "esports" shapes, no italic speed type.
 - No hype copy. No "blazing", "ultimate", "insane". Write the claim, then the number.
 - No toast popups for capture results. A finished capture opens its report in the main column; the status lamp and a short beep confirm it.
-- No skeleton shimmer. Loading shows a determinate progress bar with the elapsed and remaining seconds.
-- No spring or overshoot motion. Transitions are 100 to 220 ms ease-out, and the only continuous motion is the trace sweep while recording.
+- No skeleton shimmer. A capture shows elapsed / length in the top bar, with a determinate 2px line when it has a fixed length.
+- No spring or overshoot motion. Transitions are 100 to 220 ms ease-out, and the only continuous motion is the top bar's line while recording.
 
 ---
 
