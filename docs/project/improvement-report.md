@@ -1,18 +1,20 @@
 # The daily improvement report
 
-A routine on **Grok Bot, Frametrace Research**: `Frametrace improvement report`,
-`CRON_TZ=Europe/Stockholm 5 8 * * *` (08:05 Stockholm), set up by Ari on 2026-11-29. It reads
+A routine on **Grok Bot, Frametrace Research**: `Frametrace improvement report`, set up by Ari
+on 2026-11-29 at `CRON_TZ=Europe/Stockholm 5 8 * * *` (08:05 Stockholm). Since 2026-11-30 it
+is step d of Ari's daily chain, after the Skills PRs, instead of a clock time
+(`docs/project/ai-team.md`); the prompt below is unchanged. It reads
 everything and writes one report: the test Melvin should run today, plus proposals for the
 skills, the Bots' instructions, research and the app. It proposes only.
 
-Then (since 2026-11-29): the Skills Bot opens it as a PR at 08:40 (`docs/reports/`, branch
-`feature/report-<YYYYMMDD>`), and Claude's task works it on the branch (`bots/claude.md`,
+Then (since 2026-11-29): the Skills Bot opens it as a PR, the chain's last step
+(`docs/reports/`, branch `feature/report-<YYYYMMDD>`), and Claude's task works it on the branch (`bots/claude.md`,
 section 2). Melvin runs the tests, and comments on or merges the PR.
 
-Why 08:05: the 06:40 research run may start 15 min late and on 2026-11-29 finished at 07:05.
-The Skills Bot reads the study logs and, since PR #26, the Outcome of merged reports (its
-"Skills Bot" lines marked "Ready"), not the report itself, so running after its 07:40 routine
-costs nothing and lets the report see that morning's skill PRs.
+Why after the Skills PRs (as at 08:05 before the chain): the Skills Bot reads the study logs
+and, since PR #26, the Outcome of merged reports (its "Skills Bot" lines marked "Ready"), not
+the report itself, so running after it costs nothing and lets the report see that morning's
+skill PRs. The prompt's "06:10 digest and 06:40 run" mean the chain's steps a and b.
 
 ## The prompt (as saved, v2)
 

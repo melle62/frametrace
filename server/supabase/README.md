@@ -11,8 +11,15 @@ The inbox behind "Share captures" in the Frametrace window (see `docs/data.md` a
 - `functions/forget`: deletes everything one install shared and lists it for removal from
   the public dataset.
 - `functions/export`: the daily export workflow of
-  [melle62/frametrace-data](https://github.com/melle62/frametrace-data) pulls new rows and
-  acknowledges them. It authenticates with a GitHub Actions OIDC token (no shared secret).
+  [melle62/frametrace-data](https://github.com/melle62/frametrace-data) pulls new rows,
+  acknowledges them and reports the finished release (`done`). It authenticates with a GitHub
+  Actions OIDC token (no shared secret).
+- `migrations/20261130000001_frametrace_release.sql`: the daily release. pg_cron starts the
+  export at 02:23 UTC (retry 03:23) through GitHub's API; `done` records the run in `releases`,
+  wakes Ari's "Frametrace data ready" routine on Grok Bot once a day and starts frametrace's
+  aggregate workflow. Its three secrets live only in Vault: `github_actions_token`
+  (fine-grained, Actions read and write on frametrace-data and frametrace), `ari_webhook_url`,
+  `ari_webhook_key`. Details and how to force a release: `docs/data.md`, "The daily release".
 
 Deploy with the Supabase CLI (`supabase functions deploy <name> --no-verify-jwt`) or the
 dashboard. All three run with JWT verification off: `share` and `forget` are public by

@@ -9,11 +9,15 @@ data in view. What's sent and how to delete it, in plain words: [PRIVACY.md](../
 Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   asks once, then every          submissions, deletions, private CSV bucket
   capture and comparison                │
-                                        │ daily export (GitHub Actions, OIDC)
+                                        │ daily export (GitHub Actions, OIDC), started
+                                        │ by the inbox at 02:23 UTC (pg_cron)
                                         ▼
                          melle62/frametrace-data
                            data branch: one JSON per submission (no history)
                            releases csv-YYYY-MM: the CSVs
+                                        │
+                                        │ "done" → inbox: wakes Ari (Grok Bot), whose daily
+                                        │ chain runs the Research and Skills Bots
                                         │
                                         │ daily: tools/aggregate.py (frametrace/quality.py)
                                         ▼
@@ -66,7 +70,7 @@ touch them. The `csv` bucket is private, 50 MB per file, `application/gzip` only
 |---|---|---|
 | `POST /functions/v1/share` | the app | `{install, kind, id, schema, app, data, csv?}`: validates (UUID v4, id pattern, schema 1, JSON ≤ 512 KB, CSV ≤ 50 MB), refuses deleted installs (410), allows 2,000 submissions per contributor per day (429), upserts by (contributor, kind, id), and for a new CSV returns a signed upload URL (2 h) that the app PUTs the gzip to, unless 40 of the contributor's or 250 CSVs in all from the last day are still waiting for the export (`csv_deferred`) |
 | `POST /functions/v1/forget` | the app | `{install}`: deletes the install's rows and CSVs, puts its key on the deletions list |
-| `POST /functions/v1/export` | the export workflow | `pull` (rows not exported yet, paged with an `after` cursor, signed CSV download URLs) and `ack` (marks rows exported if they didn't change since; archived CSVs are removed from the bucket). Accepts only a GitHub Actions OIDC token for `melle62/frametrace-data` on `refs/heads/main` |
+| `POST /functions/v1/export` | the export workflow | `pull` (rows not exported yet, paged with an `after` cursor, signed CSV download URLs) and `ack` (marks rows exported if they didn't change since; archived CSVs are removed from the bucket). `done` (the run has published the data branch: records it in `releases`, wakes Ari once a day, starts `aggregate.yml`; "The daily release" below). Accepts only a GitHub Actions OIDC token for `melle62/frametrace-data` on `refs/heads/main` |
 
 **Contributor key**: HMAC-SHA256 of the install ID with a salt generated inside the database
 (`config.contributor_salt`, never shown). The install ID itself isn't stored. The public
@@ -86,7 +90,37 @@ each CSV as an asset of the month's `csv-YYYY-MM` release (900 assets per releas
 `csv-YYYY-MM-2`), removes deleted contributors' files and assets, writes `stats.json`,
 commits the tree as a single new root commit and force-pushes `data`, then acknowledges. The
 branch therefore has no history. The run fails (and GitHub sends a notice) if most
-acknowledgements are refused. See that repository's README for the record format.
+acknowledgements are refused. Then it reports the release to the inbox (`done`, below). See
+that repository's README for the record format.
+
+### The daily release (since 2026-11-30)
+
+GitHub started the scheduled exports 8-11 hours late every day, so the Bots' morning work read
+the previous afternoon's data. The inbox now starts the run itself
+(`server/supabase/migrations/20261130000001_frametrace_release.sql`):
+
+- **02:23 UTC** pg_cron calls `frametrace_daily_release()`, which dispatches `export.yml`
+  through GitHub's API with a fine-grained token kept in Supabase Vault
+  (`github_actions_token`: Actions read and write on frametrace-data and frametrace, nothing
+  else). **03:23 UTC** the same again, a no-op once the day's release has finished. GitHub's
+  own schedule (04:17 UTC) stays as a fallback.
+- **When the run has published**, `export.py` sends `done` with the workflow's `notify` mode.
+  `frametrace_release_done()` records the run in `releases`, and for `daily` (once per UTC
+  day), `always` (every time) or `test` it POSTs to Ari's "Frametrace data ready" routine on
+  Grok Bot (`ari_webhook_url` and `ari_webhook_key` in Vault): a message with the run URL, new
+  rows and counts per game and benchmark, plus `test` and `force` flags. Ari runs the Bots'
+  daily chain (`docs/project/ai-team.md`). After the day's first `daily` release it also
+  dispatches `aggregate.yml`.
+- **Modes:** `daily` (the scheduled run and "Run workflow" by default), `always` (Melvin forces
+  a release and a fresh chain), `test` (Ari only confirms the wake), `none` (pushes to the
+  export's code).
+- **Force a release** from SQL, since Claude sessions can't dispatch through GitHub's API:
+  `select public.frametrace_dispatch('melle62/frametrace-data', 'export.yml',
+  '{"notify": "always"}');`. What happened: `select * from public.releases order by id desc`,
+  and the HTTP replies (kept about 6 hours) in `net._http_response` by `ari_request` and
+  `aggregate_request`.
+- A missing secret makes that step a no-op. Ari has its own 07:30 Stockholm fallback: if the
+  chain hasn't started, it starts it and tells the Research Bot "EXPORT LATE".
 
 ## 4. Quality (`frametrace/quality.py`)
 
@@ -146,7 +180,7 @@ python tools/aggregate.py --data <checkout> --check                       # exit
 python tools/aggregate.py --data <checkout> --report                      # levels, pairs per benchmark
 ```
 
-`.github/workflows/aggregate.yml` runs it every day at 04:53 UTC, after the export, and opens a PR when a table changed.
+`.github/workflows/aggregate.yml` runs it after the day's first release (the inbox dispatches it; its own 04:53 UTC schedule is a fallback) and opens a PR when a table changed.
 It needs **Settings → Actions → General → Allow GitHub Actions to create and approve pull
 requests** turned on in this repository.
 

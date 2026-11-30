@@ -7,8 +7,8 @@ Grok Bots' workspace copies are only caches of these files.
 
 | File | Who reads it | When |
 |---|---|---|
-| `research.md` | Grok Bot, Frametrace Research | every routine (digest 06:10, game research 06:40, improvement report 08:05 Stockholm) |
-| `skills.md` | Grok Bot, Frametrace Skills | every routine (skill PRs 07:40, report PR 08:40, applying reviews) |
+| `research.md` | Grok Bot, Frametrace Research | every run (digest, game research, improvement report: steps of Ari's daily chain) |
+| `skills.md` | Grok Bot, Frametrace Skills | every run (skill PRs and report PR in Ari's daily chain, applying reviews) |
 | `claude.md` | Claude's scheduled task "Frametrace PRs" | every run (on PR events, and hourly 08:53-22:53 Stockholm) |
 
 `research.md` and `skills.md` were copied in from the Bots' workspace by the Skills Bot (one

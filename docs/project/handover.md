@@ -102,8 +102,10 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
   plan, Game Mode, HAGS, memory integrity.
 - **Sharing:** opt-in, scrubbed `result.json` + the game's CSV rows; bundles and benchmark tags
   included; `share-preview` CLI. Inbox: Supabase project `frametrace` (ref
-  `hompvqrkzyoeljcrastw`, eu-north-1). Export daily 02:23 + 04:17 UTC to the `data` branch;
-  aggregate daily 04:53 UTC opens a PR with the community tables. Details: `docs/data.md`.
+  `hompvqrkzyoeljcrastw`, eu-north-1). Export daily 02:23 UTC to the `data` branch, started
+  by the inbox's pg_cron (GitHub's 04:17 schedule is a fallback); when it has published, the
+  inbox wakes Ari's chain and starts the aggregate, which opens a PR with the community tables.
+  Details: `docs/data.md`.
 - **Skills:** `skills/frametrace` (general, game studies, shared rules, answer templates) and
   `skills/frametrace-cs2` (tested on one PC, build 26879581). Every report ends with a `Skill:`
   link to the live SKILL.md. Account copies in Melvin's Claude account don't follow the repo:
@@ -161,8 +163,9 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 - Typing or pasting settings for games without a reader?
 - An app check for other apps drawing frames and steady-interval hitches (AGENTS.md
   section 11)?
-- How to make the export reliably precede the 06:10 digest? (The digest flags it. The
-  2026-11-30 report proposes a third cron in frametrace-data's `export.yml`, 19:23 UTC.)
+- ~~How to make the export reliably precede the 06:10 digest?~~ Since 2026-11-30 the inbox
+  starts the export at 02:23 UTC and the export wakes Ari's chain (`docs/data.md`, "The daily
+  release"); the report's 19:23 UTC cron isn't needed.
 
 ## Next steps
 
