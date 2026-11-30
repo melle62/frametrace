@@ -788,6 +788,70 @@ def test_window_shares_a_compared_bundle_as_its_runs(tk_root, tmp_path, monkeypa
     app.on_close()
 
 
+def test_compare_warns_about_two_scenes_and_doesnt_share_them(tk_root, tmp_path, monkeypatch):
+    """Runs of two benchmarks: Compare's note is a warning lamp and says it isn't shared."""
+    from frametrace import capture, gui, hotkey, instruments, presentmon, share, sysinfo
+
+    class Listener:
+        def __init__(self, key, cb):
+            self.hotkey = key
+
+        def start_and_wait(self):
+            return None
+
+        def is_alive(self):
+            return True
+
+        def stop(self):
+            pass
+
+    def not_found():
+        raise presentmon.PresentMonNotFound("not here")
+
+    monkeypatch.setattr(gui, "SETTINGS_PATH", tmp_path / "settings.json")
+    (tmp_path / "settings.json").write_text(
+        json.dumps({"share": True, "share_version": share.CONSENT_VERSION})
+    )
+    monkeypatch.setattr(hotkey, "HotkeyListener", Listener)
+    monkeypatch.setattr(sysinfo, "collect", fake_system)
+    monkeypatch.setattr(presentmon, "find_presentmon", not_found)
+    root = tmp_path / "captures"
+    f0, f1 = _saved_captures(root, 2, apps=("cs2.exe",) * 2)
+    capture.save_user(f0, benchmark="Mirage Benchmark")
+    capture.save_user(f1, benchmark="Dust Benchmark")
+
+    app = gui.App(tk_root, captures_root=root)
+    app.sharer = share.Sharer(tmp_path / "shared.json", "https://inbox/fn", lambda *a: (500, b""))
+    monkeypatch.setattr(app, "kick_share", lambda: None)
+    tk_root.update()
+    app.select(f0, add=False)
+    app.select(f1, add=True)
+    tk_root.update()
+    assert app.tabs.current == "Compare"
+
+    def walk(w):
+        yield w
+        for c in w.winfo_children():
+            yield from walk(c)
+
+    t = app.t
+    notes = [
+        w for w in walk(app.root) if isinstance(w, instruments.RichText)
+        and w.get("1.0", "end").startswith("Different benchmarks")
+    ]  # fmt: skip
+    assert len(notes) == 1
+    text = notes[0].get("1.0", "end").strip()
+    assert text.endswith("Compare runs of the same scene. Not shared as a comparison.")
+    lamp = next(w for w in notes[0].master.winfo_children() if isinstance(w, instruments.Lamp))
+    assert lamp.cget("bg").upper() == t.c["warning"].upper()
+    assert len(app.sharer.state["pairs"]) == 1  # noted when Compare opened
+    ok = b'{"ok": true, "changed": true, "csv_upload": null}'
+    app.sharer.transport = lambda *a: (200, ok)
+    out = app.sharer.sync([(f, app.result_for(f)) for f in (f0, f1)])
+    assert (out.sent, out.skipped, out.error) == (2, 1, None)  # the captures, not the pair
+    app.on_close()
+
+
 def test_focus_rings_show_on_tabs_and_the_primary_button(tk_root):
     """Seen on Windows: Tk draws no ring on a label, and an accent ring on the yellow primary
     button is the button's own colour. Tabs ring a frame; the primary rings in text1."""

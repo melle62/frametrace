@@ -48,7 +48,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 - Benchmark tags (`user.benchmark` in `result.json`): the rail's Benchmark field tags the next
   captures with the scene ("Mirage Benchmark"); its list holds every tag captures already have,
   and right-click › Benchmark retags runs. Each tag gets its own base, and a row is named after
-  the change from the run of the same benchmark before it. Not checked on Windows yet.
+  the change from the run of the same benchmark before it. Since PR #38, Compare warns when A
+  and B are two games or two benchmarks, and such a pair isn't shared as a comparison
+  (`summary.same_scene()`). Not checked on Windows yet.
 - Multiple selection: Ctrl+click selects any number of rows; Delete, Ctrl+G (group),
   right-click (bundle, benchmark, move, delete) and dragging act on all of them; Esc clears.
   Not checked on Windows yet.
