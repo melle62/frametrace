@@ -61,4 +61,4 @@
   every column lines up; SETUP and the bar share the spare width, the bar a third of it at
   64-320 px. The wide layout starts at 720 px of page plus 84 px for each metric column past
   two (`App._layer_wide`). The window test now checks that each number column lines up at
-  1600 and 1000 px with a long label in the table (it fails on the old layout).
+  both layouts with a long label in the table (it fails on the old layout).

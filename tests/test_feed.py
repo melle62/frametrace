@@ -633,17 +633,16 @@ def test_window_opens_a_baselines_page_from_its_header(tk_root, tmp_path, monkey
                 edges.add(w.winfo_rootx() + w.winfo_width())
         return edges
 
-    for size in ("1600x900", "1000x900"):
-        tk_root.geometry(size)
-        for _ in range(4):
-            tk_root.update()
+    tk_root.geometry("1600x900")  # a CI screen may be smaller: each layout is forced below
+    for wide in (True, False):
+        app._layer_wide = lambda _ls, _w, wide=wide: wide
         app.open_profile(page)
         for _ in range(4):
             tk_root.update()
-        wide = app._layer_view[1]
-        assert wide == (size == "1600x900")
+        assert app._layer_view[1] is wide
         cols = (1, 2, 3) if wide else (1,)  # runs, average, 1% low; narrow: the change
-        assert all(len(right_edges(c)) == 1 for c in cols), size
+        assert all(len(right_edges(c)) == 1 for c in cols), wide
+    del app._layer_wide
     app.toggle_layer(stock.name)  # the list redraws; the page stays
     app.toggle_layer(stock.name)
     app.refresh_history()
