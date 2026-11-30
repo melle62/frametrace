@@ -30,8 +30,9 @@ group, benchmark or "Changes suggested by". For each:
 - About the capture: its start time in UTC, its length, the PresentMon version, and how the
   game was picked.
 - What you typed or arranged: the capture's label (a bundle you make without one is labelled
-  with the one setting it changed), group, benchmark, bundle and baseline (the folder name of
-  the run you measured it against), and who suggested the changes.
+  with the one setting or system change it is named after), group, benchmark, bundle and
+  baseline (the folder name of the run you measured it against), and who suggested the
+  changes.
 - The PresentMon CSV, cut to the game's own rows (one row per frame), compressed.
 
 **A comparison:** which two captures (for a bundle, which of its runs), the goal, the verdict,
