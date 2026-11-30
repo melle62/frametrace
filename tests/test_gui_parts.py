@@ -279,6 +279,9 @@ def test_window_smoke(tk_root, tmp_path, monkeypatch):
     for _ in range(2):  # the header's scale follows every channel, not only FPS
         app.channel_chips["ch1"][0].event_generate("<Button-1>")
         assert app.scope_scale.cget("text") == app.scope.scale_text()
+    # labels someone reads are text3 or stronger; text4 (2.9:1 on panels) is for disabled text
+    for w in (app.count_label, app.col_value, app.col_delta_name, app.tab_hint):
+        assert str(w.cget("fg")).lower() == app.t.c["text3"].lower()
     app.tabs.select("Report")
     assert app.shown_text == report.render(app.current_result())
     app.select(app.captures[1][0], add=True)

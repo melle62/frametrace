@@ -200,8 +200,12 @@ Read `design/frametrace-design/SKILL.md` and `references/components.md` first. T
 warm graphite panels, **one yellow element per screen** (#F5C518: the trace, the primary button,
 focus), cyan is always the GPU, magenta always the CPU, warnings orange (never yellow). IBM Plex
 Sans for words, **Plex Mono for every number**. No gradients, no radius above 4 px, no shadows
-on panels, no toasts, no hype words. Document a new component in `components.md`. Then run
-`tools/window_shots.py shots` and look at every view in dark and light.
+on panels, no toasts, no hype words. `text4` is for disabled text, placeholders and empty
+markers only; a label someone reads is `text3` or stronger (WCAG AA). Change the design system
+model first (`design-model.yaml`, then the references and previews), and pass hue's validator
+(`node <hue>/scripts/validate.mjs design/frametrace-design`, github.com/dominikmartn/hue).
+Document a new component in `components.md`. Then run `tools/window_shots.py shots` and look
+at every view in dark and light.
 
 ## 7. Skills and data
 

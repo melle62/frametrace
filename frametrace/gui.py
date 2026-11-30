@@ -486,10 +486,10 @@ class App:
         head = frame(rail, t)
         head.pack(fill="x", padx=(px(16), px(16)), pady=(px(16), px(4)))
         silk(head, t, "Captures").pack(side="left")
-        self.count_label = label(head, t, "", font="mono_xs", fg="text4")
+        self.count_label = label(head, t, "", font="mono_xs", fg="text3")
         self.count_label.pack(side="left", padx=(px(6), 0))
         _, delta_w = self._rail_widths()
-        self.col_delta_name = silk(head, t, "vs base", fg="text4")
+        self.col_delta_name = silk(head, t, "vs base", fg="text3")
         # as wide as the rows' change column, or the head if that's wider; the value head
         # then still ends where the rows' value column ends
         wide = max(delta_w, self.col_delta_name.winfo_reqwidth())
@@ -499,9 +499,9 @@ class App:
         self.col_delta = frame(head, t, width=wide, height=tall)
         self.col_delta.pack(side="right", padx=self.col_pad)
         self.col_delta.pack_propagate(False)
-        self.col_delta_name = silk(self.col_delta, t, "vs base", fg="text4")
+        self.col_delta_name = silk(self.col_delta, t, "vs base", fg="text3")
         self.col_delta_name.pack(side="right")
-        self.col_value = silk(head, t, "", fg="text4")
+        self.col_value = silk(head, t, "", fg="text3")
         self.col_value.pack(side="right")
         self.drag_hint = label(head, t, "", font="mono_xs", fg="text1", anchor="e")
         self.list = ScrollFrame(rail, t)
@@ -654,7 +654,7 @@ class App:
         self.header.pack(fill="x", padx=gutter, pady=(px(18), px(10)))
         self.tabs = Tabs(main, t, TABS, self.show_tab)
         self.tabs.pack(fill="x", padx=gutter)
-        self.tab_hint = silk(self.tabs.extra, t, "", fg="text4")
+        self.tab_hint = silk(self.tabs.extra, t, "", fg="text3")
         self.tab_hint.pack(side="right")
         self.tabs.bind("<Configure>", lambda _e: self._fit_hint(), add="+")
 
@@ -987,13 +987,13 @@ class App:
         name.pack(side="left", pady=px(5))
         own = h.metric and h.metric != getattr(self, "rail_metric", h.metric)
         if own:  # this heading's runs can't show the list's metric (no Reflex markers, say)
-            right = silk(head, t, feed.metric_column(h.metric), bg=bg, fg="text4")
+            right = silk(head, t, feed.metric_column(h.metric), bg=bg, fg="text3")
         else:
-            right = label(head, t, str(len(h.setups)), font="mono_xs", fg="text4", bg=bg)
+            right = label(head, t, str(len(h.setups)), font="mono_xs", fg="text3", bg=bg)
         right.pack(side="right", padx=(0, px(11)))
         parts = [head, edge, name, right]
         if h.custom:  # the user's own group, not a game: says so, quietly
-            kind = silk(head, t, "Group", bg=bg, fg="text4")
+            kind = silk(head, t, "Group", bg=bg, fg="text3")
             kind.pack(side="right", padx=(0, px(8)))
             parts.append(kind)
         chev.bind("<Button-1>", lambda _e, k=h.title: self.toggle_group(k))
@@ -1063,7 +1063,7 @@ class App:
         sw.pack(side="left", padx=(0, px(8)))
         tag = silk(row, t, "Baseline", bg=bg, fg="text3")
         tag.pack(side="left")
-        count = label(row, t, str(len(layer.setups)), font="mono_xs", fg="text4", bg=bg)
+        count = label(row, t, str(len(layer.setups)), font="mono_xs", fg="text3", bg=bg)
         count.pack(side="right", padx=(0, px(11)))
         base = layer.base
         font = "body_sm" if base.kind in feed.TYPED else "mono_sm"
@@ -2471,7 +2471,7 @@ class App:
             self._flow(self.split_legend, items, px(24))
         else:
             self.split.set(0, 0, 0)
-            silk(self.split_legend, t, "No GPU busy data", bg="surface1", fg="text4").pack(
+            silk(self.split_legend, t, "No GPU busy data", bg="surface1", fg="text3").pack(
                 side="left"
             )
             cpu = b.get("median_cpu_busy_ms")
@@ -2799,7 +2799,7 @@ class App:
         row = 0
         for col, text in enumerate(heads, start=1):
             if text:
-                silk(grid, t, text, bg="surface1", fg="text4", anchor="e").grid(
+                silk(grid, t, text, bg="surface1", fg="text3", anchor="e").grid(
                     row=row,
                     column=col,
                     sticky="e" if col != 5 else "w",
@@ -2807,7 +2807,7 @@ class App:
                 )
         row += 1
         for group, deltas in summary.compare_deltas(a, b):
-            silk(grid, t, group, bg="surface1", fg="text4").grid(
+            silk(grid, t, group, bg="surface1", fg="text3").grid(
                 row=row, column=0, columnspan=6, sticky="w", pady=(px(12), px(4))
             )
             row += 1
@@ -3211,7 +3211,7 @@ class App:
         silk(ref, t, "Baseline", bg="surface1").pack(side="left", padx=(0, px(16)))
         for m, val in zip(ls.metrics, ls.base_values, strict=True):
             num, unit = feed.metric_text(m, val)
-            silk(ref, t, feed.METRIC_SHORT.get(m, m), bg="surface1", fg="text4").pack(
+            silk(ref, t, feed.METRIC_SHORT.get(m, m), bg="surface1", fg="text3").pack(
                 side="left", padx=(0, px(6))
             )
             label(ref, t, num, font="mono_sm", bg="surface1").pack(side="left")
@@ -3282,10 +3282,10 @@ class App:
             table.columnconfigure(k, minsize=bar_w + gap)
             heads = ["Setup", "Runs", *(feed.METRIC_SHORT.get(m, m) for m in ls.metrics)]
             for i, name in enumerate(heads):
-                silk(table, t, name, bg="surface1", fg="text4").grid(
+                silk(table, t, name, bg="surface1", fg="text3").grid(
                     row=0, column=i, sticky="w" if i == 0 else "e", pady=(0, px(6))
                 )
-            silk(table, t, "Vs baseline", bg="surface1", fg="text4").grid(
+            silk(table, t, "Vs baseline", bg="surface1", fg="text3").grid(
                 row=0, column=k, columnspan=3, sticky="w", padx=(gap, 0), pady=(0, px(6))
             )
         at = [1 if wide else 0]  # the next grid row
@@ -3343,7 +3343,7 @@ class App:
                 pairs = [("Runs", runs), *((feed.METRIC_SHORT.get(m, m), n)
                                            for m, n in zip(ls.metrics, nums, strict=True))]  # fmt: skip
                 for i, (key, num) in enumerate(pairs):
-                    cells.append(silk(line, t, key, bg="surface1", fg="text4"))
+                    cells.append(silk(line, t, key, bg="surface1", fg="text3"))
                     cells[-1].pack(side="left", padx=(0 if i == 0 else px(16), px(6)))
                     cells.append(label(line, t, num, font="mono_sm", fg=tone, bg="surface1"))
                     cells[-1].pack(side="left")
@@ -3609,7 +3609,7 @@ class App:
         for c, name in enumerate(cols):
             grid.columnconfigure(c, weight=2 if c == 0 else 1 if c < 5 else 0)
             if name:
-                silk(grid, t, name, bg="surface1", fg="text4").grid(
+                silk(grid, t, name, bg="surface1", fg="text3").grid(
                     row=0, column=c, sticky="w" if c == 0 else "e", pady=(0, px(6)),
                     padx=(0, px(20) if c == 4 else 0),
                 )  # fmt: skip
