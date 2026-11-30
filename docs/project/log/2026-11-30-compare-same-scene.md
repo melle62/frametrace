@@ -9,7 +9,7 @@
   sharing on they end "Not shared as a comparison." `Sharer._sync_pair` doesn't send a pair of
   two scenes (`Outcome.skipped`); it checks at send time, so retagging the runs to one
   benchmark sends the pair. Docs: PRIVACY.md (what a comparison is), `docs/data.md`
-  (Comparisons), `components.md` (Compare notes).
+  (Comparisons), `components.md` (Compare notes), AGENTS.md section 2 (Benchmark tags).
 - Checked: `pytest` 167 pass, 14 skip; with `xvfb-run` on Python 3.12 (Tk) 180 pass, 1 skip;
   `ruff check .` clean. New tests: a cross-scene pair is never sent and goes out once retagged;
   `scene_notes`; the window's warning lamp and line. On Windows: no.
