@@ -26,8 +26,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #27 (merged 2026-11-30). `pytest` on Linux: 161 pass, 11 skip (Tk and
-  Windows-only); with a display (`xvfb-run`) 171 pass, 1 skip.
+- `main` has PR #31 (merged 2026-11-30). `pytest` on Linux: 162 pass, 11 skip (Tk and
+  Windows-only); with a display (`xvfb-run`) 172 pass, 1 skip (counts with the design-audit
+  PR).
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -63,6 +64,16 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   stuck selection highlight, hitch markers hatching a hitchy run's trace, Compare's bars and
   chips at narrow widths, the report's line length, the tab hint and split legend clipping, and
   the baseline page's table below 720 px. Light mode by eye and 125%/150% are still open.
+- The five-stage design audit (`docs/project/audits/design-audit.md`, 2026-11-30): stages 1-4
+  recorded 108 findings; stage 5 fixed the P1s and P2s and the P3s that are docs lines, model
+  first. 17 decisions wait for Melvin (its "For Melvin" table). New rules from it: `text4` is
+  for disabled controls and separators only; `text3` reads `text2` on `surface2`; form controls
+  draw `border_control`; the primary button's hover and press are `trace_hover` and
+  `trace_pressed` (yellow in both modes); padding and gaps read `theme.sp()` steps, and the
+  control sizes Melvin is deciding sit in `theme.CONTROL`. Narrow layouts give way in order
+  (`PanelHead`, Compare's delta grid, the capture header). Not checked on Windows yet: the
+  stage's list (work area at 150%, the dialog's position, keyboard focus, light mode and both
+  scales with real Plex, the README images retaken).
 - The scope is a split screen since 2026-11-30 (Melvin's ask): FPS on top, frame time under
   it, one time axis, each pane on its own round scale (`instruments.nice_fps_div`:
   `200 FPS/div · 1 ms/div · …`). The FPS line is each trace bucket's frames over the time
@@ -72,7 +83,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   and CPU busy fill the frame-time pane). Checked on the dev PC (2026-11-30, Claude through
   the desktop app, 100%, 1440p, real Plex): both panes and their labels, the chips, Compare
   with real CS2 captures, dark and light. README images taken on the dev PC (1200 × 960,
-  `tools/window_shots.py docs/images --readme`; this Linux Tk can't load Plex). The
+  `tools/window_shots.py docs/images --readme`), but in Segoe UI and Consolas: the tool didn't
+  register Plex (design audit S4-01). It does now, and stops on a fallback; retake them. The
   visible-channel fit checked by Melvin. Not checked on Windows yet: 125% and 150%.
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
@@ -154,6 +166,8 @@ python tools/sync_skills.py         # after editing the shared rules or a skill'
 python tools/sync_skills.py --check
 pip install pillow
 python tools/window_shots.py shots  # every view, dark and light, from synthetic captures
+# it registers IBM Plex and stops if a type role falls back; Linux Tk can't load Plex Medium
+# and SemiBold, so there add --allow-fallback (a layout check, not images to publish)
 ```
 
 Recording needs admin rights or membership of "Performance Log Users" (set up on the dev PC).
@@ -200,8 +214,11 @@ Read `design/frametrace-design/SKILL.md` and `references/components.md` first. T
 warm graphite panels, **one yellow element per screen** (#F5C518: the trace, the primary button,
 focus), cyan is always the GPU, magenta always the CPU, warnings orange (never yellow). IBM Plex
 Sans for words, **Plex Mono for every number**. No gradients, no radius above 4 px, no shadows
-on panels, no toasts, no hype words. `text4` is for disabled text, placeholders and empty
-markers only; a label someone reads is `text3` or stronger (WCAG AA). Change the design system
+on panels, no toasts, no hype words. `text4` is for disabled controls and decorative
+separators only; anything someone reads, placeholders and `---` included, is `text3` or
+stronger, and `text3` reads `text2` on `surface2` (a hovered or selected row) (WCAG AA). Form
+controls draw their edge in `border_control` (3:1). Padding and gaps read `theme.sp()` steps,
+never a pixel literal. Change the design system
 model first (`design-model.yaml`, then the references and previews), and pass hue's validator
 (`node <hue>/scripts/validate.mjs design/frametrace-design`, github.com/dominikmartn/hue).
 Document a new component in `components.md`. Then run `tools/window_shots.py shots` and look

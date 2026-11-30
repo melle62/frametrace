@@ -1196,3 +1196,183 @@ the main column narrower than the layouts assume (a dragged rail, 125% and 150%)
 `window_shots.py` doesn't reach at its default width. S4-10 changes a design rule, so it needs
 Melvin's call. The shots are on the dev PC in `~\frametrace\shots\` (untracked, safe to
 delete); the committed evidence is in `docs/project/audits/shots/`.
+
+## Stage 5: fix and hand over (2026-11-30)
+
+Branch `fix/design-audit` at `b3b829f` (stage 4). Scope from Melvin: fix every P1 and P2, and
+every P3 whose fix is a docs line; model first (`design-model.yaml`, then the references and the
+four HTML proofs, then `theme.py`, then the app). Where the model and the app disagree and
+either could be right, nothing was picked: those are under "For Melvin" with both options.
+
+### Method
+
+- Rules: hue `SKILL.md` "Remix" (edit the model first, then regenerate only the affected
+  files; Phase 14 isn't optional) and Phase 14 (validator, screenshot review of every changed
+  artifact in both modes, manual cross-checks of accent, spacing and components).
+- Before starting: `git fetch` and the open PRs. Only #32 was open (community data, touches
+  `skills/frametrace-cs2/SKILL.md` only), so nothing overlapped `gui.py`, `theme.py` or
+  `instruments.py`.
+- Model and references edited by exact-match replacements, checked by hue's validator and a
+  contrast script that resolves the model (the matrix in `tokens.md` comes from it).
+- Proofs: every CSS value scanned against the model's scales (a script listing off-scale
+  spacing, radii and type), then screenshots with headless Chrome and Playwright, both modes,
+  every library category, with the bundled Plex installed so the fonts render.
+- App spacing (S2-01): an AST pass rewrote every `px(N)` inside `padx`, `pady`, `ipadx` and
+  `ipady` to `sp("step")` (316 values read as steps, 103 of them moved onto the scale); the
+  nudges were replaced by offsets from font metrics (`instruments.mid`, `baseline_gap`) before
+  the pass ran. Spacing outside those arguments (spacers, the tree's gutter, the header's column
+  pads) was edited by hand.
+- Gates: `node <hue>/scripts/validate.mjs design/frametrace-design` exits 0; `pytest` 172 pass,
+  1 skip under `xvfb-run` (162 pass, 11 skip without a display); `ruff check .` clean;
+  `tools/window_shots.py shots --allow-fallback` (all 35 views, dark and light, 70 shots, looked
+  at), plus targeted shots: the narrow Summary and Compare, a 553 px rail, the hotkey error,
+  the analysing state. Linux Tk can't load Plex Medium and SemiBold, so those roles fall back
+  in these shots (the tool now says so, S4-01); light mode was judged on them by eye.
+
+### Outcome
+
+Of 108 findings: 78 fixed; 2 fixed in part with the rest for Melvin (S2-07, S3-04); 22 for
+Melvin, in 17 decisions; 6 won't fix here (P3 code changes, outside this stage's brief).
+
+| ID | Sev | Outcome | What changed |
+|---|---|---|---|
+| S1-01 | P1 | fixed | `trace_hover` {brand.400} and `trace_pressed` {brand.600}, mode-fixed, in the model, docs, proofs and `theme.py`; `FlatButton` uses them, so Start capture and Save stay yellow on hover in light mode. `accent_hover` is brass text only |
+| S1-02 | P1 | fixed | Rule in the model, `tokens.md` and `SKILL.md` 2.4: `text3` on `surface2`/`surface3` reads `text2`. Rail rows, headings, baseline headers and the baseline page's rows lift their `text3` parts while hovered, selected or shown |
+| S1-03 | P1 | fixed | `text4` is for disabled controls and decorative separators only; placeholders, hints and empty markers (`---`, `n/a`, `unknown`, `Hz`) are `text3` in the model, docs, proofs and the app. This changes the rule in `AGENTS.md` section 6, updated in this PR |
+| S1-04 | P1 | fixed | No status colour on text: delta cells, the bundle warnings and the profile's changes are a lamp plus a `text1`/`text2` number or sentence (spec, library helper text, `gui.py`) |
+| S1-05 | P1 | fixed | `border_control` (neutral.575 #6A6862 dark, 3.06:1; neutral.525 #88867F light, 3.03:1) for inputs, selects, checkboxes and radios; their hover border is `text3` (the old `text4` hover was fainter than the new edge) |
+| S1-06 | P2 | for Melvin | Decision A. Only the indeterminate checkbox's yellow, which contradicted the neutral checked fill, was corrected |
+| S1-07 | P2 | fixed | The landing header's Download is secondary |
+| S1-08 | P2 | fixed | `goal_select` rewritten from section 37; the goal left the app screen's rail in `content_seed` |
+| S1-09 | P2 | fixed | Lamp `info` = `text3` in the model; Info alert `surface1` + `text3` lamp; Info badge neutral; `--info` removed from section 8 |
+| S1-10 | P2 | fixed | `screen_text` and `hitch` in the model, emitted on every platform; the scope spec and the proofs use them |
+| S1-11 | P2 | fixed | `typography.roles`: every role tied to a step and a family; tables in `tokens.md` and `platform-mapping.md` |
+| S1-12 | P2 | fixed | `platforms.tk` block: point sizes, why heading, readout and display drop, tracking, corners, motion, menus, lists. Readout corrected to 22 pt; the `Primary.TButton` sample (not shipped) replaced. Button padding stays with decision B |
+| S1-13 | P2 | fixed | Radii primitive 1 and `indicator: 1` for lamps, swatches, thumbs, the radio dot and segmented items |
+| S1-14 | P2 | fixed | Semantic `sm_plus: 12` ("inner padding of controls, tiles, menu items and banners") |
+| S1-15 | P2 | fixed | Onto the scale: tag and badge padding 8, toggle inset 2, rail grip 8, shelf inset 8, row gutter 8, dialog 16/24/16, prompt 8/16. The 10 px chevron is an icon size (`iconography.sizes.chevron`) |
+| S1-16 | P2 | fixed | Component dimensions in the model: modal, checkbox, tag, toggle thumb, tooltip, toast, spinner, slider, menu, rows |
+| S1-17 | P2 | fixed | `iconography.sizes` and `focus` (1 px, 2 px offset) in the model; the proofs' 14, 20 and 24 px icons dropped |
+| S1-18 | P2 | fixed | `preview.html`: spacing on the scale, display at 48 px, indicator radii, hitch and screen tokens, 4 px bloom, wordmark tracking removed |
+| S1-19 | P2 | fixed | `component-library.html`: spacing on the scale, type floors, indicator radii, the 44 px button and the 1400 ms bar removed |
+| S1-20 | P2 | fixed | `landing-page.html`: section headings, quote, price and CTA on the type scale, readouts 32 px, spacing on the scale; the hero clamp kept |
+| S1-21 | P2 | fixed | `app-screen.html` on the scale and the model's tokens; the top bar, field and tab heights left as the window ships them (decision B) |
+| S1-22 | P2 | for Melvin | Decision B |
+| S1-23 | P2 | for Melvin | Decision B |
+| S1-24 | P2 | fixed | Tag: 20 px, `0 8px`, Plex Mono 500 11 px uppercase 0.04em in the model and all three proofs; the window's tags 20 px with 8 px sides (Tk note: `mono_xs` 400, no tracking) |
+| S1-25 | P2 | fixed | Modal 440 px in the model and the library; the text dialog's prompt wraps at 392 px between 24 px sides |
+| S1-26 | P2 | fixed | Library menu items 12 px |
+| S1-27 | P2 | fixed | Bloom `{blur: 4px, opacity: 0.35}` in the model; the proofs blur 4 px |
+| S1-28 | P2 | fixed | One delta-bar rule in the model and sections 32 and 50 (stretches; gives way to 48 px; a third at 64-320 px on the baseline page) |
+| S1-29 | P2 | fixed | Panels 16 px and readouts 12 × 16 px in the proofs |
+| S1-30 | P2 | fixed | Section 4 points capture rows at section 38 |
+| S1-31 | P2 | fixed | Key cap ring 35% in the model and the spec |
+| S1-32 | P2 | fixed | The large button dropped from the library and the landing page; "no larger size" in the model |
+| S1-33 | P2 | for Melvin | Decision D. Section 49's scope title now says `FPS AND FRAME TIME` |
+| S1-34 | P2 | fixed | `SKILL.md` quotes the rail rule |
+| S1-35 | P2 | for Melvin | Decision E |
+| S1-36 | P2 | fixed | Type budget rewritten in `SKILL.md`, the model and `tokens.md` |
+| S1-37 | P2 | for Melvin | Decision F |
+| S1-38 | P2 | fixed | Channel edges removed from tags |
+| S1-39 | P2 | fixed | Pricing checks in `text2` |
+| S1-40 | P2 | fixed | Indeterminate bar, button spinner and the 24 and 32 px spinners removed |
+| S1-41 | P2 | fixed | Shadows in the `[data-theme="light"]` block |
+| S1-42 | P2 | fixed | Media block scoped to `:root:not([data-theme="dark"])` |
+| S1-43 | P3 | fixed (docs) | brand.100, 200, 300 and 900 dropped; brand.600 is `trace_pressed` |
+| S1-44 | P3 | fixed (docs) | Elevation references primitives |
+| S1-45 | P3 | fixed (docs) | Full contrast matrix in `tokens.md`, both modes, four grounds |
+| S1-46 | P3 | fixed (docs) | `--ch1-text`..`--ch3-text` and Tk keys; `accent-hover` in Tailwind |
+| S1-47 | P3 | fixed (docs) | 100 and 220 ms noted as deliberate; tooltip, toast and spinner durations in the model |
+| S1-48 | P3 | fixed (docs) | Hitch-time and PC-latency noise bands in the model |
+| S1-49 | P3 | fixed (docs) | Principle 3: readouts vs prose |
+| S1-50 | P3 | fixed (docs) | One sentence on SwiftUI |
+| S2-01 | P2 | fixed | `theme.SPACE` (with `sm_plus`, `3xl`, `4xl`) and `theme.sp()`; every padding and gap reads a step; nudges from font metrics; rows 28 px (S3-10). The control sizes Melvin is deciding sit in one place, `theme.CONTROL` |
+| S2-02 | P2 | fixed | `px()` on the accent edges and their offsets, the tab underline, the hitch dash, the field padding and the list's arrows |
+| S2-03 | P2 | for Melvin | Decision B |
+| S2-04 | P2 | for Melvin | Decision C |
+| S2-05 | P2 | fixed | `summary.number_runs` knows F-keys and chords; the top bar's hints, the hotkey note, the tab hint (`SilkHint`), the copy note and the text dialog's prompt set numbers and keys in Plex Mono; counts left the dialog titles. Menus are a written Tk exception (S2-08) |
+| S2-06 | P2 | fixed | The selection menu's title is a normal `text2` entry; the current baseline keeps its tick, enabled, doing nothing |
+| S2-07 | P2 | fixed, glyph for Melvin | Text selection on `surface2`; `instruments.Progress` deleted; the wordmark glyph goes with decision A |
+| S2-08 | P3 | fixed (docs) | Native menus written down as the desktop's popover |
+| S2-09 | P3 | fixed (docs) | The arrow is a separator under S1-03's rule, named so in section 33 |
+| S2-10 | P3 | for Melvin | Decision G |
+| S2-11 | P3 | for Melvin | Decision H |
+| S2-12 | P3 | won't fix | A test comparing the model with `theme.py` is a code change; P3 code is outside this stage's brief |
+| S2-13 | P3 | fixed (docs) | `platform-mapping.md` shows the shipped `SPACE` and `sp()`, and says there is no radius constant |
+| S2-14 | P3 | fixed (docs) | Tk block: which roles lose tracking; display reserved |
+| S3-01 | P1 | fixed | `show_note(level=)`: a failed save is an error lamp, a partial delete a warning lamp |
+| S3-02 | P2 | fixed | While stopping and analysing, Start capture keeps its label and is disabled (no yellow) |
+| S3-03 | P2 | fixed | The hotkey field shows an error border (ttk `invalid` state) and the note is an error lamp plus a `text1` sentence |
+| S3-04 | P2 | fixed, ring for Melvin | Tabs, the segmented controls and the scope's chips take focus; arrows and Space work. How the ring looks is decision I |
+| S3-05 | P2 | fixed | Dropdown lists in Plex Sans; the hotkey and length lists in Plex Mono (`theme.list_font`) |
+| S3-06 | P3 | fixed (docs) | The Tk listbox written down as the list's desktop form |
+| S3-07 | P3 | won't fix | The list's ttk scrollbar is a code change (P3) |
+| S3-08 | P3 | fixed (docs) | Section 7 describes the native menu |
+| S3-09 | P3 | for Melvin | Decision C |
+| S3-10 | P3 | fixed | Rows 28 px for one line, as the code's own comment said (with S2-01) |
+| S3-11 | P3 | won't fix | A heading hover is a code change (P3); writing it into the spec alone would make the spec wrong |
+| S3-12 | P3 | for Melvin | Decision B |
+| S3-13 | P3 | for Melvin | Decision B |
+| S3-14 | P3 | fixed (docs) | Desktop state changes are instant (Tk block, `tokens.md`) |
+| S3-15 | P3 | for Melvin | Decision J |
+| S3-16 | P3 | fixed (docs) | Section 27: caption size in Plex Mono. The profile's unit is still `mono_xs` (P3 code) |
+| S3-17 | P3 | for Melvin | Decision K |
+| S3-18 | P3 | for Melvin | Decision L |
+| S3-19 | P3 | for Melvin | Decision M |
+| S3-20 | P3 | fixed (docs) | Section 8 and 21: two fix buttons when both are real; PresentMon missing is a warning. The banner's buttons sit 16 px from its edge |
+| S3-21 | P3 | fixed (docs) | Section 8 describes the empty state the window draws |
+| S3-22 | P3 | for Melvin | Decision N |
+| S3-23 | P3 | fixed (docs) | The band, minor ticks, dashed hitch line, label plate and message plate in the model and section 28 (plates on the scale: 4 px) |
+| S3-24 | P3 | for Melvin | Decision G |
+| S3-25 | P3 | for Melvin | Decision O |
+| S3-26 | P3 | fixed (docs) | The 10 px canvas, track and centre line in section 32 and the model |
+| S3-27 | P3 | for Melvin | Decision P |
+| S3-28 | P3 | fixed (docs) | The four stale lines in `components.md` |
+| S4-01 | P1 | fixed | `window_shots.py` registers Plex, prints each role's face, and stops on a fallback unless `--allow-fallback`. The README images still need retaking on the dev PC |
+| S4-02 | P1 | fixed | The rail's value column measures `0,000.0` |
+| S4-03 | P1 | fixed | The delta bar gives way to 48 px, then the A column goes; the verdict word stays whole |
+| S4-04 | P2 | fixed | The header title wraps to two lines, the subtitle ends in an ellipsis, the tags move under the title |
+| S4-05 | P2 | fixed | `PanelHead` on Compare's scope: the scale steps aside before a chip |
+| S4-06 | P2 | fixed | `PanelHead`: scale, then the title's suffix, then the chips take their own line |
+| S4-07 | P2 | fixed | A readout's note joins number and unit with a no-break space |
+| S4-08 | P2 | fixed | The text dialog is placed after layout (withdrawn, placed, shown, placed again after idle) |
+| S4-09 | P2 | fixed | The window is capped and placed inside the work area (`SPI_GETWORKAREA`) |
+| S4-10 | P2 | for Melvin | Decision Q |
+| S4-11 | P2 | fixed | Each heading's line shows the list's unit where the values end (`FPS`, `%`) |
+| S4-12 | P3 | fixed (docs) | Light-mode line in the squint test |
+| S4-13 | P3 | won't fix | A target readout is a code change (P3) |
+| S4-14 | P3 | won't fix | `59:59` lengths are a code change (P3) |
+| S4-15 | P3 | won't fix | Compare's card format is a code change (P3) |
+| S4-16 | P3 | fixed | Dialogs are closed by destroying their toplevel: the hang reproduced here and blocked this stage's own screenshot check |
+
+### For Melvin
+
+Each is a place where the model and the window disagree and both are defensible. Nothing was
+changed in either direction.
+
+| Decision | Findings | Option 1 | Option 2 |
+|---|---|---|---|
+| A. The yellow budget | S1-06, S2-07 glyph | Trace (and the swatches that name it), primary button, focus ring, one selection marker; move the tab underline, toggle, slider fill, radio dot, checked menu square, `NEW` badge, spinner, featured edge, recording line and wordmark glyph to `text1` or a neutral | Keep today's yellows and widen principle 1, `tokens.md` and `AGENTS.md` ("one yellow element per screen") to list them |
+| B. Desktop control sizes | S1-22, S1-23, S2-03, S3-12, S3-13 (S1-12's button padding) | Size the window to the model: 36 px buttons and fields with 16 and 12 px sides, 32 px ghost, 36 px tabs, a 48 px top bar | Write the shipped sizes into `platforms.tk`: buttons 34 (ghost too), fields 32, tabs 33, top bar 52. Either way it's one edit to `theme.CONTROL` |
+| C. Tk stroke widths | S2-04, S3-09 | Write Tk's widths into the model: CH1, FPS and REF 2 px, CH2 and CH3 1 px, bloom a 4 px line at 35%, chevrons 2 px | Draw every channel and chevron at one width (Tk can't draw 1.5 px) |
+| D. Scope legend labels | S1-33 | The window's `CH1 FRAME`, `CH2 GPU`, `CH3 CPU` into the model | The model's `CH1 FRAME TIME`, `CH2 GPU BUSY`, `CH3 CPU BUSY` into the window (longer: they move to their own line sooner) |
+| E. Toasts | S1-35 | Confirm on Copy's own label ("Copied · 2,184 chars" for 2 s) and drop section 22 | Narrow `AGENTS.md` section 6 to `SKILL.md`'s wording (no toasts for capture results) and keep the action-row note |
+| F. The rail's key column | S1-37 | Silk keys (principle 4) | Sentence-case `text2` keys, named as an exception in principle 4 |
+| G. Scope label size | S2-10, S3-24 | `mono_sm` (12 px, the spec's caption) | `mono_xs` (10.7 px) written into section 28 |
+| H. Compare's A value | S2-11 | `text2` (the model) | `text3` (the window: "the older run") into the model |
+| I. Focus ring | S3-04 | A 1 px accent ring 2 px outside the control (a frame around it) | Tk's ring in place of the border, written into `platforms.tk` |
+| J. Headline numbers | S3-15 | Numbers at a heading-size mono | The `readout` pairing written into section 34 (with the body pairs: one step smaller, as Plex Mono runs wider) |
+| K. Report line pitch | S3-17 | 1.5 (18 px) | 20-21 px written into section 3 |
+| L. Header tile | S3-18 | 40 px (section 18's lg) | 36 px added to section 18 |
+| M. Split bar gaps and no data | S3-19 | Gaps in `--background` (a notch), the last segment to the edge, the silk no-data form in Compare | Gaps in the panel's ground (a cut), written into section 30 |
+| N. Scope heights | S3-22 | A 168 px screen alone (frame time 128 px either way) | `SPLIT_EXTRA` 144 (frame time 144 px either way) |
+| O. Compare's legend chips | S3-25 | A plain legend (swatch and mono label, no chip ring) | Toggles like the Summary's |
+| P. Data rows | S3-27 | Left-aligned values written into section 4 (they stay next to long keys) | Right-aligned values |
+| Q. The split bar in the squint test | S4-10 | Keep its colour and name it as the squint test's one exception | Neutral segments; colour only in the 8 px swatches |
+
+### Not checked on Windows
+
+The work area at 150% (S4-09), the dialog's position (S4-08), keyboard focus on the tabs, the
+theme and length switches and the chips (S3-04), the hotkey error border on Windows' ttk
+(S3-03), light mode and 125%/150% by eye with real Plex, and the README images retaken with
+`python tools/window_shots.py docs/images --readme` (S4-01).

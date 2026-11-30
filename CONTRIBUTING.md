@@ -81,6 +81,10 @@ python tools/window_shots.py shots            # every view, dark and light
 python tools/window_shots.py docs\images --readme
 ```
 
+The tool registers the bundled IBM Plex first and stops if a type role falls back to another
+font, so published images always show the design. On Linux, Tk can't load Plex Medium and
+SemiBold: add `--allow-fallback` for a layout check there, and take README images on Windows.
+
 ## Reporting bugs
 
 Attach the report, or the probe summary, and say which game, API and Windows build you used.

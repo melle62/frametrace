@@ -1,4 +1,4 @@
-# Design audit, stages 1 to 4: the design system, the code, the components, the window
+# Design audit, stages 1 to 5: findings, then the fixes
 
 - Why: Melvin asked for a five-stage design audit against hue (github.com/dominikmartn/hue)
   and the Frametrace design rules; stage 1 audits `design/frametrace-design/` itself.
@@ -61,3 +61,25 @@
   so it needs Melvin's call. When S4-01 is fixed, `AGENTS.md` section 2's README line and its
   "Light mode by eye and 125%/150% are still open" change with it. The shots and the two
   helper scripts are on the dev PC in `~\frametrace\shots\` (untracked, safe to delete).
+
+## Stage 5: fix and hand over
+
+- Why: Melvin's stage 5: fix every P1 and P2 and every P3 that is a docs line, model first,
+  and leave each disagreement where either side could be right to him.
+- Changed: `design-model.yaml` first (new tokens `trace_hover`, `trace_pressed`,
+  `border_control`, `screen_text`, `hitch`; an `indicator` radius; `sm_plus` spacing; type
+  roles; a `platforms.tk` block; component dimensions), then `SKILL.md`, `tokens.md` (with the
+  full contrast matrix), `components.md`, `platform-mapping.md` and the four HTML proofs, then
+  `theme.py` (`sp()`, `CONTROL`, `list_font`, `font_families`), then the window: contrast
+  (S1-01 to S1-05), every padding on the scale (S2-01), hotkeys in Plex Mono, the copy note's
+  lamp, the disabled Start capture while analysing, the hotkey error, keyboard focus, narrow
+  layouts (header, scope heads, Compare's grid), the rail's value column and units, the work
+  area, the dialog's position; `tools/window_shots.py` registers Plex and closes its dialogs.
+  `docs/project/audits/design-audit.md` stage 5 marks all 108 findings: 78 fixed, 2 in part,
+  22 for Melvin (17 decisions), 6 won't fix (P3 code). `AGENTS.md` sections 2, 4 and 6.
+- Checked: hue's `validate.mjs` exits 0; `pytest` 172 pass, 1 skip with `xvfb-run` (162 and 11
+  without a display); `ruff check .`; `tools/window_shots.py shots --allow-fallback`, all 70
+  shots looked at, plus narrow and 553 px-rail shots; the proofs screenshotted in both modes.
+  On Windows: no.
+- Open: the 17 decisions; the Windows list in the audit's stage 5; retaking the README images
+  on the dev PC.
