@@ -38,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from frametrace import feed, quality, skill_index, summary
+from frametrace import feed, quality, share, skill_index, summary
 
 SKILLS = ROOT / "skills"
 DATASET_URL = "https://github.com/melle62/frametrace-data"
@@ -177,7 +177,7 @@ def baseline_pairs(ds: Dataset, who: str, rows: list[Side]) -> list[tuple[Side, 
         name = next((i for i in ids if i), None)
         if not name:
             continue
-        cid = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_")[:80]  # as share.capture_id
+        cid = share.capture_id(Path(name))  # the ID the run was shared under
         base = next((r for r in rows if cid in r), None)
         if base is not None and base != row:
             out.append((base, row))

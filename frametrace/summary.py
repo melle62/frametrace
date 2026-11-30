@@ -212,27 +212,6 @@ def readouts(result: dict) -> list[ReadoutValue]:
     return out
 
 
-def details(result: dict) -> list[tuple[str, str]]:
-    an = result["analysis"]
-    s, b, d = an["stats"], an["bottleneck"], an["display"]
-
-    def ms(v):
-        return f"{v:.2f} ms" if v is not None else "n/a"
-
-    worst = f" · worst {s['worst_spikes'][0][0]:.1f} ms" if s.get("worst_spikes") else ""
-    rows = [
-        ("GPU busy, median", ms(b.get("median_gpu_busy_ms"))),
-        ("CPU busy, median", ms(b.get("median_cpu_busy_ms"))),
-        ("Blocked in Present", ms(b.get("median_cpu_wait_ms"))),
-        ("Hitches", f"{s['spikes']}{worst}"),
-        (
-            "Not displayed",
-            f"{d['dropped_pct']:.1f}%" if d.get("dropped_pct") is not None else "n/a",
-        ),
-    ]
-    return rows
-
-
 def split_legend(result: dict) -> list[tuple[str, str, float, str | None]]:
     """(channel, name, share %, time per frame) under the split bar: where the frames went,
     and the median time that explains each part."""

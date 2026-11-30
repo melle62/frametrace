@@ -79,7 +79,7 @@ def test_verdict_for_cap_and_missing_gpu_data():
     assert summary.verdict(result_for(rows))[0] == "No bottleneck data."
 
 
-def test_readouts_details_and_rail_row():
+def test_readouts_split_legend_and_rail_row():
     r = result_for(make_rows(n=8000, gpu_frac=(0.95, 0.99)))
     ro = summary.readouts(r)
     assert [x.title for x in ro] == [
@@ -100,8 +100,19 @@ def test_readouts_details_and_rail_row():
     ro = summary.readouts(r)
     assert ro[3].value == "6.8" and ro[4].title == "P95 latency" and ro[4].value == "10.5"
     assert "REFLEX" in summary.tags(r)
-    labels = [k for k, _ in summary.details(r)]
-    assert labels[0] == "GPU busy, median" and "Hitches" in labels
+    legend = summary.split_legend(r)  # the Details panel's numbers, next to what they explain
+    assert [(k, n) for k, n, _, _ in legend] == [
+        ("ch2", "GPU"),
+        ("ch3", "CPU"),
+        ("text4", "Waiting"),
+    ]
+    assert legend[0][3].startswith("busy ") and legend[0][3].endswith(" ms")
+    assert legend[2][3] is None or legend[2][3].startswith("in Present ")
+    notes = summary.trace_notes(r)
+    assert [n[0] for n in notes] == ["Hitches", "Not displayed"] and notes[0][1].isdigit()
+    groups = summary.readout_groups(ro)
+    assert [g for g, _ in groups] == ["Frame rate", "Latency"]
+    assert all(v.unit == "FPS" for v in groups[0][1]) and ro[3] in groups[1][1]
     level, name, meta, fps, sub = summary.rail_row(r)
     assert name == "game.exe" and level == "ok" and "s" in meta and float(fps) > 0
     assert sub.startswith(("GPU", "CPU"))
