@@ -322,3 +322,737 @@ window (see "Stage 1 findings in the code"). The biggest new item is S2-01: spac
 through `theme.py`, and 176 literals sit off the grid. S2-05 and S2-06 are the user-visible
 rule breaks: hotkeys and counts in Plex Sans, and two menu entries people read drawn in
 `text4`.
+
+## Stage 3: component tear-down (2026-11-30)
+
+Branch `fix/design-audit` at `273443d` (stage 2). Nothing was changed; this section only
+records findings. Question: for every component the window ships, does `gui.py` and
+`instruments.py` draw what `components.md` specifies?
+
+### Method
+
+- Rules: hue `SKILL.md` Phase 2 (Component Inventory: a Tear-Down Sheet for every component
+  the product has, with its observed values and states; a Derived Design for every component
+  the spec lacks, justified by named principles); `components.md` as the spec; the design
+  system's principles (`SKILL.md` section 1, numbered 1 to 7), craft rules and anti-patterns
+  for the derivations.
+- Inventory: every widget class in `instruments.py` and every function in `gui.py` that builds,
+  renders, fills or pops up something (`_build_*`, `render_*`, `fill_*`, `_*_menu`,
+  `show_note`, `TextDialog`), matched to a `components.md` section. A component counts as
+  documented when a section names it.
+- Values read from the code: colour keys, font roles (`theme.TYPE`, points to pixels at
+  96 DPI), padding, borders (`highlightthickness`), and every state the code paints (hover,
+  pressed, selected, focus, disabled, empty, no data). Radius rows are left out of the
+  sheets: every corner the window draws is square (0 px), already recorded once as S2-13.
+- Sizes: measured with Tk 8.6 under Xvfb at 96 DPI with the bundled Plex fonts registered.
+  Plex Medium and SemiBold don't load under Linux Tk, so their roles were measured with Plex
+  Regular of the same family: every Plex face has the same 1.30 em line, so heights hold and
+  widths run slightly narrow. Windows rounds line heights from the font's metrics and can
+  differ by 1 px (`mono_sm`: 17 px measured, 16 px by the fonts).
+- Sheets: one per component. Match is `yes`; `no` with the finding that records it (an S3 row
+  below, or the stage 1 or 2 ID it repeats, not counted again); or `—` where `components.md`
+  says nothing (the code's value is recorded). A `yes` can still name an earlier finding
+  that touches the same property, such as a contrast failure.
+- Paths as in stage 2. In a sheet's `components.md` column, a bare `:n` is a line of
+  `components.md`; in the Code column, a bare `:n` is a line in the file named last in the
+  same cell.
+
+### Inventory
+
+| `components.md` section | Drawn by | Sheet |
+|---|---|---|
+| 1 Buttons | `FlatButton` (`instruments.py:88-203`) | T01 |
+| 3 Inputs | `ttk.Entry`, `placeholder()` (`theme.py:201-216`, `instruments.py:1076-1114`) | T02 |
+| 13, 36 Select and chevron; 7 Dropdown | `ttk.Combobox` and its list (`theme.py:218-311`) | T03 |
+| 10 Checkbox | `Check` (`instruments.py:269-323`) | T04 |
+| 5, 16 Tabs | `Tabs` (`instruments.py:888-947`), tab hint (`gui.py:657-659`) | T05 |
+| 5 Navigation bar, 8 Loading | top bar and recording line (`gui.py:343-364`, `:4056-4125`) | T06 |
+| 37, 38 Rail order, 47 | rail controls and the goal row (`gui.py:372-476`, `:661-701`) | T07 |
+| 38 List header | `gui.py:484-506` | T08 |
+| 38 Heading and shelf | `_group_head` (`gui.py:970-1004`) | T09 |
+| 4, 38 Row, bundle, a bundle's runs | `_rail_row` (`gui.py:1235-1395`) | T10 |
+| 48 Baseline layer | `_layer_head`, `_tree_gap`, `_well_foot` (`gui.py:1007-1094`) | T11 |
+| 27 Readout | `Readout`, `_group_readouts` (`instruments.py:326-387`, `gui.py:818-843`) | T12 |
+| 28 Scope, 31 Reference trace | `Scope` (`instruments.py:603-885`), scope panel (`gui.py:789-811`, `:861-903`) | T13 |
+| 29 Lamp, 19 Status dot | `Lamp` (`instruments.py:59-71`) | T14 |
+| 30 Split bar | `SplitBar` (`instruments.py:446-472`), legend (`gui.py:2453-2480`) | T15 |
+| 6 Tags | header tags (`gui.py:2374-2378`) | T16 |
+| 7 Dropdown / Popover (context menus) | `Menu`, `_menu` (`gui.py:91-114`, `:1972-1979`) | T17 |
+| 39 Text dialog, 7 Modal | `TextDialog` (`gui.py:4341-4397`) | T18 |
+| 8 Error, 21, 40, 42 Banners | `render_setup` (`gui.py:2257-2291`) | T19 |
+| 22 Toast | `show_note` in the action row (`gui.py:4276-4305`) | T20 |
+| 32 Delta row | `_delta_row`, `DeltaBar` (`gui.py:2987-3030`, `instruments.py:510-557`) | T21 |
+| 3 Multiline, 14 Textarea | the report viewer (`gui.py:710-738`, `:3052-3072`) | T22 |
+| 35 Scrollbar | `ThinScrollbar`, `ScrollFrame` (`instruments.py:950-1073`) | T23 |
+| 34 Numbers in prose | `RichText`, `_rich` (`instruments.py:390-443`, `gui.py:2970-2985`) | T24 |
+| 33 Compare view, 43 | `fill_compare` (`gui.py:2659-2963`) | T25 |
+| 45 Runs | `_fill_runs` (`gui.py:3587-3660`) | T26 |
+| 46 Game profile | `render_profile`, `fill_profile` (`gui.py:3417-3585`) | T27 |
+| 50 Baseline page | `render_layer`, `fill_layer` (`gui.py:3145-3413`) | T28 |
+| 4 Data row, 41 Game tab | `_fill_sections`, `_section_box` (`gui.py:3086-3141`) | T29 |
+| 49 Summary page | `_build_summary`, `fill_summary`, `_fill_checks` (`gui.py:748-859`, `:2397-2536`) | T30 |
+| 38 Rail order, 42 Foot row | `_render_foot` (`gui.py:2218-2234`) | T31 |
+| 8 State patterns, 25 Skeleton | empty, recording, analysing, error and disabled views | T32 |
+
+Drawn, but no `components.md` section describes it (Derived Designs below): the segmented
+control (D3-01), the key cap (D3-02), the wordmark (D3-03), the channel chip's states (D3-04),
+the readout's step-down size (D3-05), the rail's empty state (D3-06), the scope's other
+messages (D3-07), the capture header (D3-08), the report viewer's markup (D3-09).
+
+In `components.md`, not drawn by the window: the destructive button (section 1), featured and
+compact cards (2), the bottom sheet and the modal backdrop (7), selected and status tags (6),
+the toggle (9), radio (11), slider (12), editable textarea (14), the table's sort indicator
+(15), breadcrumb (17), avatar sizes (18: one 36 px tile instead, S3-18), badges (19), tooltip
+(20), the floating toast (22: an action-row note instead, T20), the 4 px progress bar with
+labels (23: `instruments.Progress` exists but nothing creates it, S2-07), the spinner (24) and
+the accordion (26). Section 44 (the answer block) is drawn by the AI, not the window.
+
+### Tear-down sheets
+
+#### T01 Buttons (section 1): `FlatButton`
+
+Measured: primary 34 px, primary with its key cap 34 px, secondary 34 px, ghost 34 px, small
+28 px.
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Primary fill, text | `--trace`, `--on-accent` (`:11`) | `trace`, `on_accent` (`instruments.py:137`, `:156`) | yes |
+| Secondary fill, text, border | `--surface2`, `--text1`, 1px `--border-visible` (`:12`) | the same (`instruments.py:140`, `:159`, `:149`) | yes |
+| Ghost fill, text, border | transparent, `--text2`, none (`:13`) | the parent's ground, `text2`, a ring in the fill colour (`instruments.py:141`, `:158`, `:146`) | yes |
+| Height | 36px; ghost 32px; small 28px (`:11-13`, `:22-23`) | 34 px for primary, secondary and ghost alike; small 28 px (`instruments.py:106`, `:109`) | no: S2-03 (36), S3-12 (ghost 32) |
+| Padding | 0 16px, small 0 12px (`:24-25`) | 14 by 7 px plus the 1 px ring; small 10 by 4 (`instruments.py:109`) | no: S2-03 |
+| Font | Plex Sans 600, 13px (`:26`) | `button`: Plex Sans SemiBold 10 pt, 13.3 px (`theme.py:67`) | yes |
+| Hotkey cap | mono key cap in `--on-accent` at 60% (`:29`) | `KeyCap` in `mono_xs`, `on_accent` text, ring `on_accent` mixed 35%, 10 px from the right edge (`instruments.py:78-79`, `:118`, `:168`) | no: S1-31 |
+| Hover | primary brand.400; secondary `--surface3`; ghost `--text1` on `--surface2` (`:35`) | `accent_hover` (brand.400 dark, brand.800 light); `surface3`; `text1` on `surface2` (`instruments.py:131-141`, `:157-159`) | no in light mode: S1-01 |
+| Pressed | primary brand.600; secondary `--surface1`; 100ms ease-out (`:36`) | `accent_pressed` #C9A10E (brand.600); `surface1`; at once (`instruments.py:133`, `:140`) | no (timing): S3-14 |
+| Disabled | `--text4` text, `--surface1` fill, `--border` border; primary loses its yellow (`:37`) | the same; a ghost keeps its parent's ground; the key cap goes `text4` with a `border_visible` ring (`instruments.py:129-130`, `:147-148`, `:153-154`, `:171`) | yes |
+| Focus | 1px `--accent` outline, 2px offset (`:38`) | Tk's highlight ring: 1 px `accent` at 0 px, drawn in place of the border (`instruments.py:106-107`) | no: S3-04 |
+| The primary per view | Start capture; Copy report in the report view; "Stop" while recording (`:16`) | Start capture on every view; Copy report is secondary (`gui.py:357-358`, `:694`); "Stop capture" (`:4086`); "Analyzing", still lit, while analysing (`:4093`) | no: S3-28, S3-02 |
+
+Conclusion: colours and the disabled state follow the spec. Size, focus, timing, and the
+button's label and state while analysing don't.
+
+#### T02 Text field (section 3): `ttk.Entry`, `Mono.TEntry`
+
+Measured: 32 px with `body_sm`, 31 px with `mono_sm`.
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Height | 36px (`:76`) | 32 or 31 px (`theme.py:207`) | no: S2-03 |
+| Background | `--background` (`:77`) | `background` (`theme.py:202`) | yes |
+| Border | 1px `--border-visible` (`:78`) | `border_visible` (`theme.py:204`) | yes (contrast: S1-05) |
+| Padding | 0 12px (`:80`) | 8 by 5 px plus the border: 9 px to the text (`theme.py:207`) | no: S2-03 |
+| Font | Plex Sans 400 13px; Plex Mono for technical values (`:81`) | `body_sm` 13.3 px for the user's words, `mono_sm` 12 px for the exe and the target (`gui.py:411`, `:462`, `:682`) | yes |
+| Text | `--text1` (`:83`) | `text1` (`theme.py:203`) | yes |
+| Placeholder | `--text4` (`:82`) | `text4` in the field's font, 9 px in (`instruments.py:1083`, `:1095`) | yes (contrast: S1-03) |
+| Label | silk 11px `--text3`, 8px above the field (`:86`) | the rail's key column: `body_sm` `text2` left of the field (`gui.py:405`, `:426`, `:444`, `:460`) | no: S1-37 |
+| Hover | border `--text4` (`:93`) | `text4` (`theme.py:212`) | yes |
+| Focus | border `--accent`, no glow (`:94`) | `accent` (`theme.py:212`) | yes |
+| Error | border `--error`, helper text in `--error` with a warn lamp (`:95`) | no error border; the hotkey's note is a caption in `warning` with no lamp (`gui.py:438-441`, `:4003`, `:4010`) | no: S3-03 |
+| Disabled | `--surface1` fill, `--text4` text (`:96`) | no entry is ever disabled | — |
+
+Conclusion: colours and the hover and focus states follow; size, padding, labels and the
+error state don't.
+
+#### T03 Select, chevron and list (sections 13, 36, 7): `ttk.Combobox`
+
+Measured: 32 px with `body_sm`, 31 px with `mono_sm`.
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Height | 36px (`:333`) | 32 or 31 px (`theme.py:207`, `:218`) | no: S2-03 |
+| Background, border | `--background`, 1px `--border-visible` (`:334-335`) | the same (`theme.py:202`, `:204`, `:218`) | yes |
+| Value font | Plex Mono for hotkeys and seconds (`:337`) | `mono_sm` for the hotkey and the length; `body_sm` for the goal, benchmark, advice and group fields (`gui.py:432`, `:451`, `:671`, `:411`, `:2955`, `:4363`) | yes |
+| Chevron | `ti-chevron-down` 16px in `--text3`, `--text1` on hover, inside the field (`:338`, `:755`) | a 16 px image in `text3`, `text1` on hover and press, `text4` disabled; its strokes are 2 px (`theme.py:284-309`) | no (stroke): S3-09 |
+| Hover | border `--text4` (`:345`) | `text4` (`theme.py:221`) | yes |
+| Open | border `--accent`, the chevron turns 180deg in 100ms (`:346`) | the chevron goes `text1`; it doesn't turn | no: S3-14 |
+| Focus | border `--accent` (`:347`) | `accent` (`theme.py:221`) | yes |
+| Disabled | `--surface1`, `--text4` (`:348`) | `surface1` field, `text4` value and chevron (`theme.py:222-223`, `:304`) | yes |
+| Error | border `--error` (`:349`) | none: the hotkey field keeps its border | no: S3-03 |
+| After a pick | plain `--text1`, no selection, focus back to the window (`:350`) | `_settle` clears the selection and moves focus; read-only selection colours mapped (`theme.py:165-173`, `:226-227`, `:276`) | yes |
+| List ground, hover | `--surface1`; item hover `--surface2` (`:196`, `:201`) | listbox `surface1`; the active item `surface2` with `text1` (`theme.py:268-271`) | yes |
+| List font | — (words are Plex Sans: `SKILL.md:50`) | `mono_sm` for every list (`theme.py:272`): goal names, benchmark tags and AI names in Plex Mono | no: S3-05 |
+| List item | 32px tall, 0 12px (`:199-200`) | one line of `mono_sm` (16 to 17 px), no side padding (listbox rows) | no: S3-06 |
+| List ring | level 2 ring (`:197`) | not styled in `theme.py`: clam's popdown frame | no: S3-06 |
+| List scrollbar | section 35: 6px, no arrows (`:748`) | `Vertical.TScrollbar`: 10 px arrows, `surface2` thumb (`theme.py:256-267`) | no: S3-07 |
+
+Conclusion: the field follows the spec apart from its size and the error state; the list
+under it is a plain Tk listbox in the wrong family, size and scrollbar.
+
+#### T04 Checkbox (section 10): `Check`
+
+Measured: 20 px tall (16 px box, 18 px label line, 1 px ring).
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Size | 16x16px (`:258`) | `px(16)` (`instruments.py:278`) | yes |
+| Border | 1px `--border-visible` (`:260`) | `border_visible` outline (`instruments.py:322-323`) | yes (contrast: S1-05) |
+| Checked fill | `--text1` (`:261`) | `text1` (`instruments.py:315`) | yes |
+| Checkmark | 2px `--background` strokes, butt ends (`:262`) | a 2 px `background` line, butt caps, miter joins (`instruments.py:317-320`) | yes |
+| Label | `--body-sm`, 8px gap (`:263`) | `body_sm` `text1`, 8 px (`instruments.py:283-284`) | yes |
+| Hover | border `--text3` (`:273`) | `text3` while unchecked (`instruments.py:322`) | yes |
+| Focus | 1px `--accent` outline, 2px offset (`:274`) | a 1 px `accent` Tk ring at 0 px around box and label (`instruments.py:275-276`) | no: S3-04 |
+| Indeterminate, disabled | `:275-276` | not drawn: no checkbox is mixed or disabled | — |
+
+Conclusion: matches the spec apart from the focus ring.
+
+#### T05 Tabs and tab hint (sections 5, 16): `Tabs`
+
+Measured: 33 px (8 + 14 + 8 px label, 2 px underline, 1 px rule).
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Names | `SUMMARY`, `REPORT`, `COMPARE` (`:135`) | Summary, Report, Game, System, Compare (`gui.py:86`) | no: S3-28 |
+| Height | 36px (`:136`, `:406`) | 33 px (`instruments.py:902-903`, `:911`) | no: S3-13 |
+| Labels | `--label` style (`:136`, `:407`) | silk (`instruments.py:901`) | yes |
+| Gap | 24px (`:136`, `:408`) | 24 px (`instruments.py:900`) | yes |
+| Bottom rule | 1px `--border` (`:136`) | `rule()` in `border` (`instruments.py:911`) | yes |
+| Active | `--text1` and a 2px `--accent` underline, full label width, butt ends (`:142`, `:409`, `:416`) | `text1` and a 2 px `accent` frame as wide as the label (`instruments.py:941`, `:947`) | yes (2 px unscaled: S2-02) |
+| Inactive, hover, disabled | `--text3`, `--text2`, `--text4` (`:143-145`, `:417-420`) | the same; an arrow cursor when disabled (`instruments.py:943-946`) | yes |
+| Focus | 1px `--accent` outline around the label (`:419`) | none: tabs don't take focus; Ctrl+Tab cycles them (`gui.py:231-236`) | no: S3-04 |
+| Hint | silk `--text3` right of the tabs, only when it fits whole (`:410`) | silk `text3`, `_fit_hint` (`gui.py:657-659`, `:2574-2584`) | yes (Sans keys: S2-05) |
+
+Conclusion: colours and states follow; the bar is 3 px short, the tab list in the spec is out
+of date, and the tabs can't be focused.
+
+#### T06 Top bar and recording line (sections 5, 8, 23)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Height | 48px (`:148`) | 52 px (`gui.py:345`) | no: S1-22 |
+| Ground | `--background` (`:148`) | `background` (`gui.py:345`) | yes |
+| Left | the wordmark (`:148`) | the wordmark 20 px in, then a 1 px `border` rule with 24 px either side (`gui.py:348-349`) | yes |
+| Status | lamp and state text, centre left (`:148`) | lamp, silk word in `text1` (Ready, Rec, Analyzing, Setup), a caption hint in `text3` with a key cap (`gui.py:350-355`, `:4061-4112`) | yes (S2-05) |
+| Right | the primary action (`:148`) | Start capture 16 px from the edge, and the Dark / Light segmented switch 16 px left of it (`gui.py:357-364`) | no: S3-28 |
+| Recording | lamp `--error` with `REC`; elapsed / length in mono; a 2px `--accent` line for a fixed length (`:215`, `:579`) | lamp `error`, silk Rec, `00:12 / 00:30` in `mono_sm` `text1`, "press F10 to stop" with a key cap; a 2 px `accent` line under the bar, none for a manual capture (`gui.py:4076-4086`, `:4116-4125`, `:328-331`) | yes |
+| Analysing | lamp `--info` with `ANALYZING` (`:216`) | lamp `info` (`text3`), silk Analyzing and a caption sentence (`gui.py:4087-4092`) | yes |
+
+Conclusion: matches apart from the height and the theme switch the spec doesn't list.
+
+#### T07 Rail controls and the goal row (sections 37, 38, 42, 47)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| RECORDING | silk title with a chevron; folds; mono summary `F10 · 30 s · auto` when folded; opens when the hotkey needs attention (`:774`) | silk, a 10 px `text3` chevron, `mono_xs` `text3` summary on the right (`gui.py:389-398`, `:583-603`) | yes (stroke: S3-09) |
+| Benchmark field | first row, 8px under the title; key in `--text2`; editable select in `--body-sm`; hint in `--text4` in Plex Sans (`:894`) | 8 px; `body_sm` `text2` key; `body_sm` combobox; `body_sm` `text4` hint (`gui.py:402-419`) | yes (S1-03, S1-37) |
+| Length | a segmented control for Fixed / Manual (`:300`) | `Segmented`, a `mono_sm` combobox and `s` in `mono_sm` `text3` (`gui.py:445-457`) | yes (control: D3-01) |
+| Checkboxes | Beep on start and stop, then Share (`:836`) | Beep 8 px below, Share 6 px below it (`gui.py:468-475`) | yes |
+| Goal | action row: silk `GOAL`, the select, a 1px `--border` rule 16px either side, then Copy (`:763`) | silk Goal, 8 px, a read-only `body_sm` select, a rule 16 px either side, Copy (`gui.py:665-695`) | yes |
+| Target | 6-character mono field, `FPS` in `--text3`, placeholder `Hz` in `--text4` mono (`:765`) | `Mono.TEntry` 6 wide, `FPS` in `mono_sm` `text3`, `Hz` in `mono_sm` `text4` (`gui.py:678-689`) | yes (S1-03) |
+
+Conclusion: matches; the gaps are the field sizes and labels in T02 and T03.
+
+#### T08 Captures list header (section 38)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Title | silk `CAPTURES` and the run count in mono `--text3` (`:776`) | silk, `mono_xs` `text3`, 6 px apart (`gui.py:488-490`) | yes |
+| Column heads | silk `--text3`: the goal's metric with its unit, `VS BASE` over the change column (`:776`) | silk `text3`, right edges matched to the rows' columns (`gui.py:491-505`, `:915`) | yes |
+| While dragging | the heads give way to what the drop does, in mono `--text1` (`:776`) | `mono_xs` `text1`, cut to fit (`gui.py:506`, `:1426-1442`) | yes |
+
+Conclusion: matches.
+
+#### T09 Heading and shelf (section 38)
+
+Measured: 28 px (an 18 px name with 5 px above and below).
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Shelf | 1px `--border` above every heading but the first, 12px above, 4px below, inset 8px left and 10px right (`:777`) | `rule()` in `border`, inset 8 and 10, 12 px above, the heading's 4 px below (`gui.py:977-980`) | yes |
+| Chevron | 10px, 1.5px stroke, square caps, `--text3`; right folded, down open (`:778`) | a 10 px canvas, stroke `max(1, px(1.5))` = 2 px, projecting caps, `text3` (`gui.py:1110-1122`) | no: S3-09 |
+| Name | Plex Sans Medium body-sm (`group`), `--text1`, ellipsis (`:778`) | `group`, `text1`, `_fit` (`gui.py:985-987`) | yes |
+| Right | count in mono `--text3`, or the metric in silk `--text3`; `GROUP` in silk `--text3` before it (`:778`) | `mono_xs` `text3` or silk `text3`; GROUP 8 px before (`gui.py:988-998`) | yes |
+| Spacing | 4px above, 2px below (`:778`) | `pady=(4, 2)` (`gui.py:980`) | yes |
+| Profile shown | `--surface2` and the 2px `--accent` edge (`:778`) | `surface2`, a 2 px `accent` frame (`gui.py:976`, `:981`) | yes (S1-02, S2-02) |
+| Hover | — | none; rows and baseline headers turn `surface2` | — (S3-11) |
+| Drop target | a yellow name (`:784`) | the name in `accent` (`gui.py:1461-1464`) | yes (S1-06) |
+
+Conclusion: matches apart from the chevron's stroke; the missing hover is a spec gap.
+
+#### T10 Rows: run, bundle, a bundle's run (sections 4, 38)
+
+Measured: 30 px with a Plex Sans name, 29 px with a mono one (28 px by the fonts).
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Height | a 28px row, taller for a long name (`:782`) | one line's height times the lines, plus 6 px above and below (`gui.py:1275-1278`) | no: S3-10 |
+| Gutter | 6px + 16px per level + a 10px chevron and 8px (`:782`) | `first + step * level + px(18)` (`gui.py:1267-1268`) | yes |
+| Guides and ticks | heading and bundle guides in `--border-visible`, a baseline's in `--ref-line`; ticks; the last guide stops at its tick (`:781`) | the same (`gui.py:928`, `:944`, `:962`, `:1291-1300`) | yes |
+| Bundle chevron | at the bundle's own step (`:781`) | `text3`, 2 px stroke (`gui.py:1301-1310`) | no: S3-09 |
+| Name | label `body_sm`, change or time in mono; `--text1` named, `--text2` a time, `--text3` a bundle's run; wraps to 3 or 2 lines (`:785`) | the same (`gui.py:1171`, `:1265-1266`, `:1350-1352`) | yes |
+| ×N | mono `--text3` right after the name (`:786`) | `mono_xs` `text3`, 6 px after (`gui.py:1354-1358`) | yes |
+| Value | mono `--text1`, right-aligned, fixed column (`:787`) | `mono_sm` `text1`; `text3` for a bundle's run or no value (`gui.py:1343-1348`) | yes |
+| No value | `---` in `--text4` (`:605`) | `---` in `text3` (`gui.py:1343-1346`) | no: S1-03 (the code already uses the proposed `text3`) |
+| Change | lamp and `mono_xs`; number `--text2`, `--text3` for `SAME`; silk `BASE`; `n/a` in `--text4`; empty when alone (`:788`) | the same, the lamp 5 px before (`gui.py:1327-1342`) | yes (S1-02, S1-03) |
+| A bundle's run | its difference in `--text3`, no lamp; or a warning lamp and `out` in `--text2` (`:783`) | the same (`gui.py:1328-1333`) | yes |
+| Hover | `--surface2` (`:122`) | `surface2`, edge included (`gui.py:1360-1372`) | yes |
+| Selected | `--surface2` and the 2px `--accent` left edge (`:782`) | the same (`gui.py:1252-1259`) | yes (S2-02) |
+| Several selected | the row clicked last keeps the accent; the others a 2px `--border-visible` edge (`:792`) | the same (`gui.py:1257-1258`) | yes |
+| A / B | mono (`:782`) | `mono_xs` `text1` on the heading's guide, on a 10 by 14 px plate (`gui.py:1311-1316`) | yes |
+| Drop ring | a 1px `--accent` ring over the row's edges (`:782`) | four 1 px `accent` frames, placed (`gui.py:1465-1475`) | yes |
+| Drag | starts after 6px (`:784`) | `px(6)` (`gui.py:1415`) | yes |
+
+Conclusion: the tree, colours and states follow; rows are 1 to 2 px taller than specified,
+and a Sans row and a mono row differ.
+
+#### T11 Baseline layer (section 48)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Well | `--surface1` from under the heading's name to the edge; 4px of well under the last row; 4px of housing above the header and below the well (`:907`) | `surface1` from `_well_x()`; 4 px gaps (`gui.py:1007-1009`, `:1023-1025`, `:1033`) | yes |
+| Header | 28px (`:908`) | `px(28)` (`gui.py:1036`) | yes |
+| Chevron | at the layer's step; folds the layer (`:908`) | `text3`, 2 px stroke (`gui.py:1052-1061`) | no: S3-09 |
+| Swatch | 8px `--ref` (`:908`) | `swatch(row, t, "ref")`, 8 px before the word (`gui.py:1062-1063`) | yes |
+| BASELINE | silk `--text3` (`:908`) | silk `text3` (`gui.py:1064`) | yes |
+| Name | `--text2`, Plex Sans for words, mono for a change (`:908`) | `text2`, `body_sm` or `mono_sm` (`gui.py:1069-1072`) | yes |
+| Count | mono `--text3`, right (`:908`) | `mono_xs` `text3` (`gui.py:1066-1067`) | yes |
+| Hover | `--surface2` (`:908`) | `surface2` (`gui.py:1075-1081`) | yes (S1-02) |
+| Page shown | `--surface2` and the 2px `--accent` edge (`:908`) | the same (`gui.py:1040`, `:1043`) | yes (S2-02) |
+| Guide | 1px `--ref-line` from under the chevron, a tick to each row (`:909`) | `ref_line` (`gui.py:1053-1054`, `:944`) | yes |
+| Rows | bound rows newest first, then the baseline with silk `BASE` (`:910`) | the same (`gui.py:942-945`, `:1334-1335`) | yes |
+| Colour | tone and the REF neutral only (`:914`) | `surface1`, `ref`, `ref_line` and text tokens | yes |
+
+Conclusion: matches apart from the chevron's stroke.
+
+#### T12 Readout and its group legends (section 27)
+
+Measured: 112 px with a value and a sub-line.
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Container | `--surface1`, 1px `--border`, padding 12px 16px (`:647`) | the same (`instruments.py:330-337`) | yes |
+| Label | silk `--text3`, an optional 8px channel swatch (`:648`) | silk `text3`; the swatch 6 px before it (`instruments.py:342-346`) | yes (6 px: S2-01) |
+| Value | `--readout` 32px Plex Mono 500, `--text1` (`:649`) | `readout`: Plex Mono Medium 22 pt, 29.3 px, `text1` (`theme.py:72`) | no: S1-12 |
+| Value too wide | — | steps down to `readout_sm`, 21.3 px (`instruments.py:365-374`) | — (D3-05) |
+| Unit | `--caption` `--text3`, 4px after the value (`:650`) | `mono_sm` (Plex Mono 12 px) `text3`, 4 px after (`instruments.py:351-352`) | no: S3-16 |
+| Sub-line | `--caption` `--text3` mono (`:651`) | `mono_xs` 10.7 px `text3` (`instruments.py:353-356`) | no: S2-10 |
+| Empty | `---` in `--text4` (`:652`) | `---` and the unit in `text4` (`instruments.py:382-385`) | yes (contrast: S1-03) |
+| Groups | a silk legend and a 1px `--border-visible` rule, 8px above the tiles, 16px between groups, 8px between tiles (`:653`) | the same; the rule starts 10 px after the word (`gui.py:818-843`) | yes |
+
+Conclusion: matches apart from the type sizes, which stages 1 and 2 recorded, and the unit's
+family.
+
+#### T13 Scope, legend and reference trace (sections 28, 31)
+
+Measured from the code: margins 14 px top, 26 px bottom; 312 px split, 184 px alone.
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Background | `--screen` in both modes (`:659`) | `screen` (`instruments.py:622`) | yes |
+| Split screen | 16px between the panes; both 4 divisions of 32px; the FPS pane adds 128px (184 → 312) "so frame time keeps its size" (`:660`) | a 16 px gap, `SPLIT_EXTRA` 128: panes of 128 px split, but frame time alone is 144 px (`instruments.py:618-628`, `:692-697`) | no: S3-22 |
+| Fit | each pane fits only what's on (`:661`) | `peak_ms()` (`instruments.py:656-672`) | yes |
+| Graticule | 1px `--graticule`; 4 divisions down; across 10 empty, else one per half time step; five minor ticks a division on the centre line (`:662`) | the same; ticks −2 to +3 px in `screen_text` mixed 45% into the screen (`instruments.py:709-727`, `:744-754`) | yes (tick colour: S3-23) |
+| FPS line | one 1.5px `--ch1` line, no band or bloom; round steps from 0; unit on the top label (`:663`) | 2 px `ch1` (`instruments.py:813`, `:837`); steps (`:572-581`) | no: S2-04 |
+| Traces | `--ch1`, `--ch2`, `--ch3`, 1.5px, butt caps (`:664`) | CH1 2 px, CH2 and CH3 1 px, butt caps (`instruments.py:848-855`) | no: S2-04 |
+| CH1 band | in the layer order (`:668`); no fill given | `ch1` mixed 18% into the screen (`instruments.py:839-846`) | — (S3-23) |
+| Bloom | a 4px blur at 35% (`:665`) | a 4 px line mixed 35% (`instruments.py:854`) | no: S2-04 |
+| Hitch marker | a 1px dashed `--warning` line down both panes; above 20, a 6px `--warning` rug (`:666`) | `hitch` (amber.500 in both modes) mixed 70% into the screen, dash (3, 3); the rug in full `hitch` (`instruments.py:820-827`) | no: S1-10, S2-02, S3-23 |
+| Hitch tick | the worst 20, 1px, CH1 at 50%; the worst in full CH1 with a mono label; a 6px caret off the pane (`:667`) | the same; the label `mono_xs` in `hitch` orange on a screen-coloured plate (`instruments.py:859-885`) | no: S2-10 (size), S3-23 (colour) |
+| Layers | bottom to top as listed (`:668`) | the same order (`instruments.py:814-855`) | yes |
+| Legend | chips `FPS`, `CH1 FRAME`, `CH2 GPU`, `CH3 CPU` with 8px swatches; title `FPS AND FRAME TIME` or `FRAME TIME` (`:669`) | the same (`gui.py:798-804`, `:861-866`) | yes (S1-33 against the model) |
+| Chip states | — | on, off, no data (`gui.py:889-903`) | — (D3-04) |
+| Axis | each pane's values on the left in mono `--caption` `--text3`; a margin of at least 46px; time once (`:670`) | `mono_xs` in `screen_text`; `max(46, widest + 12)` (`instruments.py:737-790`) | no: S2-10, S1-10 |
+| Scale | mono `--caption` beside the legend; steps aside when it doesn't fit (`:671`) | `mono_xs` `text3`; `_fit_scope_head` (`gui.py:805`, `:2586-2602`) | no: S3-24 |
+| Empty message | a centred mono line (`:211`) | `mono_sm` in `screen_text` on a screen-coloured plate (`instruments.py:756-769`) | yes |
+| REF | `--ref`, a 1.5px median, no band; legend `REF A` then `CH1 B`; one scale (`:698-701`) | `ref` at 2 px in both panes (`instruments.py:835-836`, `:851-852`); two static chips (`gui.py:2765-2776`) | no: S2-04 (width), S3-25 (chips) |
+
+Conclusion: the screen's structure follows the spec. Widths, label sizes, the split's
+arithmetic and several drawn values don't, or aren't written down.
+
+#### T14 Lamp (sections 19, 29): `Lamp`
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Size | 8x8px (`:678`) | `px(8)` (`instruments.py:63`) | yes |
+| Radius | 1px (`:679`) | 0 | no: S1-13 |
+| Colours | `--success` ok, `--warning` warn, `--error` error or recording, `--text4` idle (`:680`) | the `LAMP` map, plus info in `text3` (`instruments.py:21`) | yes (info: S1-09) |
+| Pairing | always followed by a word or a sentence (`:681`) | every lamp has one; in the rail's change column, a mono number (`gui.py:1341-1342`) | yes |
+| Truth | the lamp carries the status (`SKILL.md:30`) | the copy note's lamp is always ok, failures included (`gui.py:4289`) | no: S3-01 |
+
+Conclusion: matches apart from the radius and the copy note's lamp.
+
+#### T15 Split bar and legend (section 30): `SplitBar`
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Height | 8px (`:687`) | `px(8)` (`instruments.py:450`) | yes |
+| Segments | `--ch2` GPU, `--ch3` CPU, `--text4` waiting (`:688`) | the same (`instruments.py:468`) | yes |
+| Gaps | 1px `--background` between segments (`:688`) | 1 px of the canvas's own ground (`surface1`); the last segment also stops 1 px short (`instruments.py:471`) | no: S3-19 |
+| Ends | butt, radius 0 (`:689`) | rectangles (`instruments.py:471`) | yes |
+| No GPU busy data | silk `NO GPU BUSY DATA` in `--text3` and the CPU's busy time (`:690`) | Summary: an empty `surface2` bar, silk `text3`, `mono_xs` CPU busy (`instruments.py:464-466`, `gui.py:2472-2480`); Compare: "no GPU busy data" in lower-case `mono_xs`, no bar (`gui.py:2852-2855`) | no: S3-19 |
+| Legend | swatch, label, mono %, the median time in mono `--text3`; 24px apart, one a line when narrow (`:690`) | swatch 6 px before a caption `text3` label, `mono_xs` % in `text1`, `mono_xs` `text3` time; `_flow` 24 px, 4 px between stacked lines (`gui.py:2459-2471`, `:2608-2629`) | yes |
+| Place | inside the verdict panel, full width under the sentence (`:691`) | 16 px sides, 16 px below (`gui.py:762-767`) | yes |
+
+Conclusion: matches apart from the gap colour and the two no-data forms.
+
+#### T16 Tag (section 6): the header's display-path tags
+
+Measured: 20 px.
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Height | 20px (`:157`) | 20 px | yes |
+| Padding | 0 6px (`:158`) | 7 by 3 px (`gui.py:2376-2377`) | no: S1-24 |
+| Font | Plex Mono 500, 11px, uppercase, 0.04em (`:159`) | `mono_xs`, 400, 10.7 px, upper case from `summary.tags`, no tracking (`gui.py:2376`) | no: S1-24, S2-14 |
+| Fill, text | `--surface2`, `--text2` (`:160-161`) | the same (`gui.py:2376`) | yes |
+| Selected and status variants | `:165-169` | not drawn | — |
+
+Conclusion: the colours match; the size and type are stage 1's fourth tag variant.
+
+#### T17 Context menus (section 7, Dropdown / Popover): `Menu`, `_menu`
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Background | `--surface1` (`:196`) | `surface1` (`gui.py:1975`) | yes |
+| Ring | level 2 ring (`:197`) | `bd=1, relief="flat"`: drawn in the menu's own colour, so no ring (`gui.py:1976`) | no: S3-08 |
+| Item height, padding | 32px, 0 12px (`:199-200`) | not set: Tk sizes items from the font | no: S3-08 |
+| Font | — | `body_sm` for labels and accelerators (`gui.py:1978`) | — (S2-08) |
+| Hover | `--surface2` (`:201`) | `activebackground` `surface2`, `text1` (`gui.py:1976-1977`) | yes |
+| Checked item | a leading 8px square in `--accent` (`:202`) | `✓ ` before the label in the item's text colour; four spaces before the others (`gui.py:1888`, `:1941`) | no: S3-08 |
+| Divider | 1px `--border`, 4px vertical margin (`:203`) | Tk's separator, not styled | no: S3-08 |
+| Disabled | `--text4`, set on each entry as the menu opens (`:204`) | `Menu.dim` and `disabledforeground` `text4` (`gui.py:100-114`, `:1977`) | yes (S2-06) |
+
+Conclusion: colours and the disabled fix follow; ring, item size, dividers and the checked
+mark are Tk's or a text glyph.
+
+#### T18 Text dialog (sections 39, 7): `TextDialog`
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Window | native title bar in the housing's colours, `--background`, not resizable, centred a third down (`:801`) | the same (`gui.py:4350-4354`, `:4385-4388`) | yes |
+| Width | section 7: 440px (`:180`); section 39 gives none | follows the prompt: at most about 420 px (380 + 2 × 20) | no: S1-25 |
+| Padding | 18px top, 20px sides, 16px bottom (`:802`) | the same (`gui.py:4356`) | yes (S1-15) |
+| Title | `--subheading`, `--text1` (`:803`) | `subheading` `text1` (`gui.py:4357`) | yes (S2-05) |
+| Prompt | `--body-sm` `--text2`, wraps at 380px, 6px above, 14px below (`:804`) | the same (`gui.py:4358-4360`) | yes |
+| Field | input in `--body-sm`; a select with the user's groups (`:805`) | `Entry` or `Combobox` in `body_sm` (`gui.py:4362-4366`) | yes (size: S2-03) |
+| Actions | right-aligned, 16px above: Cancel (ghost), Save (primary, last); Enter, Esc (`:806`) | the same, both small (28 px), 8 px apart (`gui.py:4374-4383`) | yes (S1-01 in light mode) |
+
+Conclusion: matches section 39.
+
+#### T19 Banners: setup, error, confirm, consent (sections 8, 21, 40, 42)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Layout | lamp, a one-line message, one action button right-aligned (`:519`) | lamp, `RichText`, buttons on the right (`gui.py:2284-2290`) | yes |
+| Ground | status `-bg`; the info variant `--surface1` (`:520`, `:835`) | `error_bg`, `warning_bg`, else `surface1` (`gui.py:2275`) | yes |
+| Border | 1px of the status colour at 40% (`:521`) | `mix(fg, bg, 0.4)`; info `text3` (`gui.py:2276-2282`) | yes |
+| Padding | 12px 16px (`:523`) | 16 px left; text 12 px above and below; buttons 8 px above and below, 12 px from the right edge (`gui.py:2284-2290`) | no: S3-20 |
+| Text | `--body-sm` `--text1` (`:524`) | `body_sm` `text1`, numbers in `mono_sm` (`gui.py:2285`) | yes |
+| Buttons | one fix button (`:219`); confirm: two secondary (`:816`); consent: three secondary (`:835`) | small secondary; the admin error carries two fix buttons (`gui.py:3917-3926`) | no: S3-20 |
+| Variants | Error: "Download PresentMon", "Restart as administrator" (`:219`) | PresentMon missing is a warning (`gui.py:3899-3906`); download failed is an error with Retry (`:4248-4252`); downloading is info with no button (`:3945`) | no: S3-20 |
+| Confirm | warning; names what goes and where; Delete and Cancel; above other banners (`:814-817`) | the same (`gui.py:2147-2172`, `:2261-2264`) | yes |
+| Consent | info, three buttons, lowest priority (`:835`) | the same (`gui.py:2268`, `:3782-3797`) | yes |
+
+Conclusion: colours and the confirm and consent banners match; the setup banners differ in
+variant, button count and right inset.
+
+#### T20 Copy confirmation (section 22 Toast, section 42 Thanks): `show_note`
+
+Measured: 34 px.
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Use | confirmations that have no other home: "Report copied" (`:543`) | copies, "Sharing is on. Thank you!", deleted captures and shared data, and two failures: "Couldn't save 1 of 2.", "… couldn't be deleted." (`gui.py:1603`, `:2199`, `:2216`, `:3802`, `:4227`, `:4272`) | no: S3-01 |
+| Position | bottom right of the window, 16px inset, floating (`:544`) | the right end of the action row, inside its 24 px gutter (`gui.py:662`, `:702-703`) | no: S1-35 |
+| Ground | `--surface1`, level 2 ring (`:545`) | `surface1`, 1 px `border_visible` (`gui.py:4280-4287`) | yes |
+| Padding | — | 12 by 7 px | — (S2-01) |
+| Duration | 2s, fades out in 160ms (`:547`) | 2 s, then gone at once (`gui.py:118`, `:4297`, `:4299-4305`) | no: S3-14 |
+| Font | `--body-sm` and a lamp (`:548`) | `body_sm` `text1` and a `mono_xs` `text3` detail (`gui.py:4290-4294`) | yes |
+| Lamp | success, warning, error or info by variant (`:552-557`) | always ok (`gui.py:4289`) | no: S3-01 |
+
+Conclusion: it looks like the spec's toast in place; it reports every outcome as a success.
+
+#### T21 Delta row (section 32): `_delta_row`, `DeltaBar`
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Metric | `--body-sm` `--text2` (`:707`) | `body_sm` `text2` (`gui.py:2997`) | yes |
+| A | Plex Mono `--text2`, right (`:708`) | `mono_sm` `text3` (`gui.py:3000-3003`) | no: S2-11 |
+| B | Plex Mono `--text1`, right (`:709`) | `mono_sm` `text1` (`gui.py:3004`) | yes |
+| Bar | an 8px canvas, at least 120px, stretching; metric column at least 150px; a 1px `--text4` centre line; full width at 25% (`:710`) | a 10 px canvas holding an 8 px track and a 10 px centre line; `minsize` 120 and weight 1; the metric column 150 (`instruments.py:523`, `:541-557`; `gui.py:2796-2797`, `:3008`) | no: S3-26 |
+| Track | — | `surface2` mixed 60% into the row's ground (`instruments.py:543-545`) | — (S3-26) |
+| Fill | the status colour mixed 55% into `--surface1`; same and changed `--text4` (`:711`) | the same (`instruments.py:547-548`) | yes |
+| Change | Plex Mono (`:712`) | `mono_sm`, `text1` for better or worse, else `text3` (`gui.py:3009-3018`) | yes |
+| Status | lamp and word (`:713`) | lamp and silk, `text1` or `text3` (`gui.py:3019-3030`) | yes |
+| Group labels, heads | silk `--text3` (`:715`) | silk `text3` (`gui.py:2800-2812`) | yes |
+
+Conclusion: matches apart from A's tone and the bar's undocumented track and height.
+
+#### T22 Report viewer (sections 3 Multiline, 14 Textarea)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Well | `--background`, 1px `--border`, at most 920px wide, scrollbar right beside (`:99`) | the same (`gui.py:711-719`, `:722`) | yes |
+| Font | Plex Mono 12px (`:99`) | `mono_sm` (`gui.py:722`) | yes |
+| Line height | 1.5 (18 px) (`:99`) | the font's line plus 2 px above and below: 20 to 21 px line to line, 18 to 19 px for wrapped lines (`gui.py:726`) | no: S3-17 |
+| Padding | 16px (`:99`) | 16 px sides, 14 px top and bottom (`gui.py:725`) | no: S2-01 |
+| Read-only | `--border` border, no caret, selection `--accent-subtle` (`:363`) | disabled text; selection `accent_subtle`, inactive `surface2` (`gui.py:723-724`, `:3070`) | yes (S2-07) |
+| Markup | — | heads in `mono_head`, `[!]` and `[ok]` in status colours, notes in `text3` (`gui.py:734-738`, `:3052-3069`) | — (D3-09) |
+
+Conclusion: matches apart from the line pitch and the padding.
+
+#### T23 Scrollbar (section 35): `ThinScrollbar`
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Width | 6px, no arrows, no trough (`:748`) | `px(6)` canvas, a thumb only (`instruments.py:956-957`, `:983-989`) | yes |
+| Thumb | `--surface3`; `--text4` on hover or drag; square ends; at least 24px (`:749`) | the same (`instruments.py:979`, `:988`) | yes |
+| Gutter | always reserved, 8px gap and 6px (`:750`) | `padx=(px(8), 0)` (`instruments.py:1041`) | yes |
+| Hidden | nothing drawn when everything fits (`:751`) | `needed` (`instruments.py:969-971`, `:985-986`) | yes |
+
+Conclusion: matches. The dropdown list's scrollbar is another one (T03, S3-07).
+
+#### T24 Numbers in prose (section 34): `RichText`, `_rich`
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Words | Plex Sans in the line's own size and colour (`:739`) | `body_sm` by default; `heading` in headlines (`instruments.py:401`, `gui.py:2388`) | yes |
+| Numbers | Plex Mono at the matching size, `--text1`, with the unit (`:740`) | sentences: 12 px `mono_sm` beside 13.3 px words; notes: 10.7 px beside 12 px; headlines: 29.3 px `readout` beside 26.7 px words (`instruments.py:401-402`, `gui.py:2388`, `:2749`) | no: S3-15 |
+| Names | digits inside names stay Sans (`:741`) | `number_runs` (`summary.py:429-433`) | yes (hotkeys: S2-05) |
+| Wrapping | a no-break space between number and unit (`:742`) | `NBSP` (`instruments.py:424`, `gui.py:2977`) | yes |
+
+Conclusion: the split into Sans and Mono follows; the sizes pair differently from "matching".
+
+#### T25 Compare view (sections 33, 43)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Order | chips, verdict, settings, scope, deltas, bottleneck, system (`:721-727`) | the same (`gui.py:2665-2891`) | yes |
+| Capture chips | A with a neutral swatch, B yellow; title, time, length and average FPS in mono; the value keeps its place; an ellipsis before `avg FPS` (`:721`) | `ref` and `ch1` swatches; silk `A · REFERENCE`, `A · BASELINE`, `B · NEW RUN`; title `body_sm` or `mono_sm`; `mono_sm` value right; `mono_xs` `text3` line cut before `avg FPS` (`gui.py:2670-2724`) | yes |
+| Verdict | headline; lamp, word, metric, mono change; notes in `--text3` (`:722`) | headline as T24; lamp and silk word in `text1`; notes: info lamp and a caption in `text3` (`gui.py:2731-2752`) | yes (S3-15) |
+| Settings changed | info lamp, key mono `--text2`, A `--text3`, arrow `--text4`, B `--text1`; or one lamp and a sentence (`:723`) | the same (`gui.py:2894-2935`) | yes (S2-09) |
+| Changes suggested by | after a 1px rule: a `--text2` label and a read-only select; shown when settings changed or weren't read (`:843`) | the same (`gui.py:2913-2914`, `:2934-2963`) | yes |
+| Scope | REF A under CH1 B, B's hitches (`:724`) | CH2 and CH3 off; two legend chips drawn like lit toggles (`gui.py:2757-2781`) | no: S3-25 |
+| Bottleneck | two split bars, A then B, labelled, with percentages (`:726`) | A and B in `mono_sm` `text2`, bar, legend (`gui.py:2821-2856`) | yes (no data: S3-19) |
+| System changes | an info lamp row per difference, or an ok lamp and a sentence (`:727`) | the same, silk keys (`gui.py:2858-2891`) | yes (S2-09) |
+
+Conclusion: matches apart from the scope's legend chips.
+
+#### T26 Runs panel (section 45)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Panel | `--surface1`, 1px `--border`; silk `RUNS`; mono `mean of N` in `--text3`; between readouts and scope (`:866`) | the same (`gui.py:3597-3604`, `:3660`) | yes |
+| Columns | silk heads in `--text3`, a 1px `--border` rule; mono values, STARTED left, numbers right; newest first (`:867`) | the same (`gui.py:3606-3632`) | yes |
+| Status | lamp and silk: `COUNTS` (success, `--text3`) or `LEFT OUT` (warning, `--text2`; numbers `--text3`) (`:868`) | the same (`gui.py:3628`, `:3633-3639`) | yes |
+| Not the same | a `--warning` sentence (`:869-870`) | `RichText` in `warning` (`gui.py:3644-3659`) | yes (contrast: S1-04) |
+| Menu | Open folder, Copy this run's report / Take out of the bundle, Delete this run… (`:872`) | the same (`gui.py:3662-3680`) | yes |
+
+Conclusion: matches; the warning sentence is stage 1's contrast finding.
+
+#### T27 Game profile (section 46)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Header | initials tile, the game's name, mono subtitle (`:880`) | a 36 px tile, `subheading`, `mono_xs` `text3` (`gui.py:3422-3427`, `:2368-2382`) | no: S3-18 |
+| Best panel | silk title, mono run count; the name in mono or `subheading`; silk, readout number and unit; lamp and change `vs the base`; a `--text2` sentence (`:881`) | the same; the unit in `mono_xs`; the change in `success` or `warning` (`gui.py:3453-3508`) | no: S3-16 (unit), S1-04 (colour) |
+| Changes from the base | section box, mono keys, the base's name right (`:883`) | `_section_box(..., mono=True, note=...)` (`gui.py:3515-3526`) | yes |
+| Changes tested | lamp, name, change in status colour, `×a → ×b` (`:884`) | the same (`gui.py:3548-3562`) | no: S1-04 |
+| Settings | section box, `N read` (`:885`) | the same (`gui.py:3564-3568`) | yes |
+| Notes | captions in `--text3` (`:886`) | the same (`gui.py:3581-3584`) | yes |
+
+Conclusion: matches apart from the tile size, the readout's unit and stage 1's coloured
+changes.
+
+#### T28 Baseline page (section 50)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Header | avatar, name, sub-line with benchmark, changes, runs, times, goal (`:934`) | a 36 px tile (`gui.py:3150-3172`) | no: S3-18 |
+| Verdict | headline, sentence, the REF line: swatch, silk, silk and mono values, runs right (`:935`) | the same (`gui.py:3199-3222`) | yes (S3-15) |
+| Ranking | silk title, mono note; silk heads in `--text3`; bar a third at 64 to 320px (`:936`, `:939`) | the same (`gui.py:3230-3290`, `:3249-3252`) | yes (S1-28) |
+| Change | mono, `--text1` for better or worse, else `--text3` (`:936`) | the same (`gui.py:3371-3373`) | yes |
+| Rows | the baseline first in `--text2` with a REF swatch and silk `BASE`; a rule; best first; changes in mono `--text3` (`:937`) | the same (`gui.py:3299-3330`, `:3394-3397`) | yes |
+| Hover | `--surface2` (`:937`) | `surface2`, the bars follow (`gui.py:3381-3386`) | yes (S1-02) |
+| Widths | one line a row from 720px, 84px more a metric; two lines narrower (`:939`) | the same (`gui.py:3339-3351`, `:3410-3413`) | yes |
+
+Conclusion: matches apart from the tile size.
+
+#### T29 System and Game tabs (sections 4 Data Row, 41)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Sections | bordered `--surface1` sections, 1px `--border` rules between rows (`:821`) | the same (`gui.py:3111-3141`) | yes |
+| Keys | silk; config keys mono `--text2` (`:825-826`) | silk, or `mono_sm` `text2` under In-game settings (`gui.py:3130-3133`) | yes |
+| Values | Plex Mono `--text1`, right (`:127`) | `mono_sm` `text1`, left-aligned after the key column (`gui.py:3128-3139`) | no: S3-27 |
+| Unknown | `--text4` (`:825`) | `text4` (`gui.py:3135`) | yes (S1-03) |
+
+Conclusion: matches section 41; the values sit left where section 4 puts them right.
+
+#### T30 Summary page (section 49)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Order, gaps | verdict, readouts, runs, scope, checks; 16px apart (`:918-924`) | the same (`gui.py:748-816`) | yes |
+| Verdict | the one heading-size headline, a sentence, the split bar (`:920`) | `heading` with `readout` numbers; `RichText`; the split bar (`gui.py:756-767`, `:2388`) | yes (S3-15) |
+| Scope title | `FRAME TIME` (`:923`) | `FPS AND FRAME TIME` with the FPS pane on (`gui.py:865`) | no: S1-33 |
+| Scope notes | silk `HITCHES`, mono count, `worst 11.2 ms` in `--text3`, 24px, silk `NOT DISPLAYED` and a share (`:923`) | silk, `mono_sm` `text1`, `mono_xs` `text3`, 24 px (`gui.py:845-859`) | yes |
+| Checks | warnings in `--text1`, a 1px rule, the rest in `--text2`, closer together (`:924`) | the same, 5 and 3 px (`gui.py:2505-2536`) | yes |
+
+Conclusion: matches.
+
+#### T31 Rail foot (sections 38, 42)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Rows | lamp, name, mono value (`:837`) | lamp 8 px before a caption `text2` name, `mono_xs` `text3` value on the right (`gui.py:2225-2230`) | yes |
+| Delete my shared data | a small ghost button under the system plate (`:838`) | a small ghost button under the status rows; there is no plate (`gui.py:2231-2234`) | no: S3-28 |
+
+Conclusion: matches; the spec names a plate the rail no longer has.
+
+#### T32 State patterns (sections 8, 25)
+
+| Property | `components.md` | Code | Match |
+|---|---|---|---|
+| Empty: main | a flat scope with `NO CAPTURES YET`; below it, one `--text2` sentence and the primary button (`:211-212`) | the scope's message; the sentence sits in the verdict panel above the readouts, under a heading-size "No captures yet.", and no button (`gui.py:2425-2451`) | no: S3-21 |
+| Empty: readouts | `--- FPS` in `--text4` (`:611`) | `---` in `text4`, sub-line "no data" (`gui.py:2438-2439`) | yes (S1-03) |
+| Empty: table rows | not rendered (`:613`) | the runs panel is hidden (`gui.py:2447`) | yes |
+| Empty: rail | — | two lines of text (`gui.py:919-925`) | — (D3-06) |
+| Recording | empty graticule with a static message; lamp `--error`, `REC`; elapsed / length in the top bar (`:215`) | the same, plus a REC header, "Recording." and `---` readouts (`gui.py:2305-2310`, `:2402-2423`, `:2492-2503`) | yes |
+| Analysing | lamp `--info`, `ANALYZING`, a static scope message, never a shimmer (`:216`) | the same; the primary button reads "Analyzing" and stays lit and clickable (`gui.py:4087-4093`) | no: S3-02 |
+| Reading a trace | — | `READING FRAMES`, `NO TRACE FOR THIS CAPTURE` on the screen (`gui.py:3738`, `:3743`, `:3042`, `:3046`) | — (D3-07) |
+| Error | an `--error-bg` banner, a one-line cause, one fix button (`:219`) | T19 | no: S3-20 |
+| Disabled | `--text4`, borders drop to `--border`, primary loses its yellow (`:222`) | buttons, tabs, selects, menu entries (`instruments.py:129-154`, `:943`; `theme.py:222-223`; `gui.py:100-114`) | yes |
+
+Conclusion: the loading and disabled states match; the empty and analysing states don't.
+
+### Derived designs
+
+hue Phase 2's Derived Design for each component the window draws that `components.md` doesn't
+describe: what the code draws, the design it implies, and the principles that justify it. Open
+points name what the derivation can't settle; none is counted as a finding unless it has an
+S3 ID.
+
+**D3-01 Segmented control.** Source: none (`components.md:300` only prefers it over radios).
+Drawn: the Dark / Light switch in the top bar and Fixed / Manual in the rail
+(`instruments.py:206-266`; `gui.py:362-364`, `:447`). A `background` well with a 1 px
+`border_visible` ring and 2 px inside; items in `caption` (Plex Sans 12 px), 10 by 4 px, 2 px
+apart; selected `surface3` and `text1`, hover `surface2` and `text1`, the rest `background`
+and `text3`. Measured 31 px. Derived design: a control-layer well with one neutral step up
+for the selection. Justified by: craft rule 2.1, Control row (`SKILL.md:42`: a `--background`
+well, 1 px `--border-visible`); principle 5 (depth by one surface step, no light); principle 1
+(the selection isn't yellow, as the checkbox's `text1` fill isn't). Open: `tokens.md:124` calls
+`surface2` the segmented track, the code draws `background`; 31 px is on no size of the system
+(36 or 28); no focus or keyboard (S3-04).
+
+**D3-02 Key cap.** Source: `components.md:29` covers only the cap on the primary button. Drawn:
+`KeyCap` in the top bar's hint (`instruments.py:74-85`; `gui.py:4084`, `:4098`): `mono_xs`
+`text1` on `surface2`, a 1 px `border_visible` ring, 5 by 1 px; 18 px tall. Derived design: a
+key drawn as a small secondary control. Justified by: `SKILL.md:50` and `:85` (hotkeys in Plex
+Mono); craft rule 2.1, Control row (`surface2`, 1 px `border_visible`, like a secondary
+button, because a key is a control). Open: 5 and 1 px are off the grid (S2-01).
+
+**D3-03 Wordmark.** Source: none. Drawn: a 22 by 14 px glyph, one stroke with a spike in `ch1`
+at 2 px with butt caps and miter joins, 8 px, then "Frametrace" in Plex Sans SemiBold 12 pt
+(16 px) `text1` (`instruments.py:1117-1131`; `gui.py:348`). Derived design: the trace as the
+mark, the name in the heading family. Justified by: the philosophy (`SKILL.md:18`: one yellow
+trace that is the measurement itself) and the anti-pattern on caps (`SKILL.md:86`). Open:
+whether the glyph counts as the trace under principle 1 (S2-07).
+
+**D3-04 Channel chip states.** Source: `components.md:669` names the chips; their states are
+nowhere. Drawn (`gui.py:868-903`): a 1 px ring, 7 by 3 px, an 8 px swatch, 6 px, a `mono_xs`
+label; 22 px tall. On: `surface2`, ring `text3`, label `text1`, swatch in its channel colour.
+Off: `surface1`, ring `border_visible`, label `text3`, swatch `text4`. No data: label `text4`,
+swatch `surface3`, an arrow cursor, a click does nothing. No hover, no focus. Derived design:
+a toggle that lights its swatch. Justified by: principle 2 (the channel colour lives only in
+the 8 px swatch and goes out with the channel); principle 5 (on is one surface step up);
+`AGENTS.md:203` (`text4` for disabled). Open: the ring uses a text token (`text3`); no
+keyboard (S3-04); 7 and 3 px (S2-01); Compare's static chips look the same (S3-25).
+
+**D3-05 Readout step-down.** Source: none. Drawn: when a value and its unit don't fit the
+tile, the value drops to `readout_sm`, Plex Mono Medium 16 pt, 21.3 px
+(`instruments.py:365-374`, `theme.py:73`). Derived design: a second readout size, used only
+to keep a number whole. Justified by: principle 3 (every number is a readout, so it is never
+cut) and craft rule 2.2 (readouts have their own size, not body text). Open: `readout_sm` is
+not in the model (S1-11).
+
+**D3-06 The rail's empty state.** Source: section 8 covers the main column only. Drawn:
+"No captures yet." in `body_sm` `text2`, then "Each capture is saved here, newest first." in
+`caption` `text3`, 2 px below, 8 px in (`gui.py:919-925`). Derived design: one claim and one
+quieter line, no illustration. Justified by: the voice (`SKILL.md:88`: write the claim);
+section 8's empty state (a sentence, never a picture); principle 4's sentence case for prose.
+
+**D3-07 Scope messages.** Source: section 8 gives `NO CAPTURES YET` and the analysing message.
+Drawn: `READING FRAMES`, `NO TRACE FOR THIS CAPTURE`, `NO TRACE FOR CAPTURE B` and the
+recording message, each in `mono_sm` `screen_text`, centred on a screen-coloured plate 8 by 3 px
+over the empty graticule (`instruments.py:756-769`; `gui.py:2497-2503`, `:3042`, `:3046`,
+`:3738`, `:3743`). Derived design: every state of the screen is a message on the screen.
+Justified by: principle 6 (the screen stays dark: its messages belong to it); section 8
+(a static message, never a shimmer); section 25 (an empty graticule stands in for a scope).
+
+**D3-08 Capture header.** Source: sections 46 and 50 describe the profile's and the baseline
+page's headers; the capture's isn't described. Drawn (`gui.py:2297-2337`, `:2368-2382`): a
+36 px initials tile (`surface2`, 1 px `border`, `mono_sm` `text2`), 12 px, the title in
+`subheading` `text1`, a `mono_xs` `text3` subtitle 2 px under it, tags on the right. Empty:
+a `--` tile, "Ready when you are", "Captures are saved to <path>". Recording: a `REC` tile and
+"Recording" or "Analyzing". Derived design: the same header for every main-column view.
+Justified by: section 18 (a game stands in for an avatar: mono initials, no logos); principle 3
+(the subtitle is data, in mono); section 6 (display-path tags are neutral). Open: 36 px is
+not one of section 18's sizes (S3-18).
+
+**D3-09 Report viewer markup.** Source: none. Drawn (`gui.py:734-738`, `:3052-3072`): the
+first line and `##` heads in `mono_head` (Plex Mono Medium 12 px) `text1`; `[!]` in `warning`
+and `[ok]` in `success`, both `mono_head`; lines starting `(` or `Detected via` in `text3`; the
+rest `text1`. Derived design: the report as it is copied, its structure shown by weight and two
+status markers. Justified by: section 44 (copied text carries its structure in plain text);
+principle 7 read narrowly: only the three- or four-character marker takes the status colour,
+like a lamp, and the sentence stays `text1`. Stage 1 measured the markers: they pass (S1-04).
+
+### Findings
+
+Severity as in stage 1. Each row is new; repeats of stage 1 and 2 are only named in the sheets.
+
+| ID | Where (file:line) | Rule broken | Evidence | Severity | Proposed fix |
+|---|---|---|---|---|---|
+| S3-01 | `frametrace/gui.py:4289`, with `:1603`, `:2199` | Principle 7 (`SKILL.md:30`: status is a lamp); `components.md:552-557` | `show_note` always draws an ok lamp. Two of its callers report failures: "Couldn't save 1 of 2." when a `result.json` write fails (`gui.py:1603`), and "Deleted 0 captures. 1 couldn't be deleted." (`:2199`). The green lamp says the opposite of the sentence beside it. | P1 | Give `show_note` a level (ok, warn, error) and pass warn or error from those two callers. |
+| S3-02 | `frametrace/gui.py:4087-4093`; `frametrace/capture.py:90-94` | `components.md:216` (analysis is shown by a lamp and a static message); `:37` (a button that does nothing loses its yellow); principle 7 | While PresentMon stops and the frames are read, the primary button's label becomes "Analyzing", and it stays yellow, enabled, with a hand cursor. A click does nothing: `Recorder.toggle` acts only when idle or recording. The status already shows in the lamp, the silk word and the scope. | P2 | Keep the label "Start capture" and disable the button while stopping and analysing (it loses its yellow, as `components.md:37` says), or keep it enabled with a working label. |
+| S3-03 | `frametrace/gui.py:438-441`, `:4003`, `:4010`, `:4026`; `frametrace/theme.py:210-230` | `components.md:95` (error: border `--error`, helper in `--error` with a warn lamp), `:349` (select error: border `--error`, with the F12 example); principle 7 | When a hotkey is refused ("F12 alone is reserved by Windows for debuggers"), the field's border stays `border_visible` (`accent` while focused) and the message is a caption in `warning` orange under it, with no lamp: coloured text where the spec asks for an error border and a lamp. | P2 | Map an invalid state to an `error` border on the hotkey combobox, and draw the note as a lamp plus a `text1` sentence (S1-04's pattern). |
+| S3-04 | `frametrace/instruments.py:106-107`, `:275-276`, `:229-235`, `:898-908`; `frametrace/gui.py:868-887` | `components.md:38`, `:274`, `:419` (focus: 1px `--accent` outline, 2px offset); WCAG 2.1 2.1.1 (every control reachable by keyboard) | `FlatButton` and `Check` show focus with Tk's highlight ring: 1 px `accent` at 0 px, drawn in place of the control's own border. Tabs, the segmented controls (Dark / Light, Fixed / Manual) and the scope's channel chips don't take focus at all: Tab skips them, and only the tabs have a key (Ctrl+Tab). The theme, the capture length mode and the channels can't be reached from the keyboard. | P2 | Let the segmented control, the chips and the tabs take focus, with Space and the arrow keys; draw focus as a 1 px `accent` ring 2 px outside the control (a frame around it), or write Tk's 0 px ring into the model's Tk block. |
+| S3-05 | `frametrace/theme.py:272` | `SKILL.md:50` (Plex Sans for words); `components.md:894` (a field's hint takes the field's font: Sans for the user's words) | `option_add("*TCombobox*Listbox.font", fonts["mono_sm"])` sets every dropdown list in Plex Mono. The goal list ("Higher 1% lows"), the benchmark tags ("Mirage Benchmark"), the AI list ("A guide or video") and the user's groups open in Mono under a field that shows the same words in Plex Sans. | P2 | Default the list to `body_sm` and set `mono_sm` only on the hotkey and length lists, through the popdown's listbox (`ttk::combobox::PopdownWindow`). |
+| S3-06 | `frametrace/theme.py:268-273` | `components.md:197-200` (level 2 ring; items 32px, 0 12px) | The dropdown lists are Tk listboxes: each item is one line of `mono_sm` (16 to 17 px) with no side padding, against 32 px and 12 px. `theme.py` doesn't style the popdown frame, so its edge is clam's default, not the level 2 ring. | P3 | Set the listbox's spacing and the popdown frame's border in `theme.apply`, or write the listbox's size into the model's Tk block as a desktop exception. |
+| S3-07 | `frametrace/theme.py:256-267` | `components.md:748` (6px, no arrows, no trough) | The dropdown list scrolls with `Vertical.TScrollbar`: 10 px arrows and a `surface2` thumb, the one ttk scrollbar left in the window. Every other page uses `ThinScrollbar`. | P3 | Give the ttk style no arrows (`arrowsize=0` and a layout without the arrow elements) and a 6 px `surface3` thumb, or write it down as the list's exception. |
+| S3-08 | `frametrace/gui.py:1972-1979`, `:1888`, `:1941` | `components.md:197-203` | Context menus are Tk menus: `bd=1` with a flat relief draws in the menu's own colour, so there is no level 2 ring; item height and padding come from the font, not 32 px and 12 px; separators are Tk's; a checked entry is a `✓ ` glyph in the item's text colour, with four spaces before the others, not an 8 px `--accent` square. | P3 | Write the native menu into `components.md` as the desktop's popover (no ring, native items and separators, the neutral `✓` glyph, which also suits S1-06's yellow budget), or use `checkbutton` entries with a neutral `selectcolor`. |
+| S3-09 | `frametrace/gui.py:1061`, `:1121`, `:1309`; `frametrace/theme.py:280-292` | `components.md:778` (1.5px stroke); section 13's `ti-chevron-down` (Tabler's 1.5 px outline) | Every chevron draws 2 px. `max(1, px(1.5))` is `round(1.5)`, which Python rounds to 2, at 100%, 125% and 150%. The select's chevron image is two pixels thick (`max(2, px(2))`), though its docstring says 1.5 px. Tk on Windows can't draw 1.5 px. | P3 | Write 2 px into `components.md:778` and the model (as S2-04 does for the traces), or draw 1 px. |
+| S3-10 | `frametrace/gui.py:1275-1278` | `components.md:782` (a 28px row) | A row is its name's line height times its lines, plus 6 px above and below. One-line rows measure 30 px with a Plex Sans name (`body_sm`, 18 px line) and 29 px with a mono one (28 px by the fonts), so labelled rows and change rows differ in height in one list, and both differ from the 28 px heading and baseline header. The comment beside it says "a 28px row". | P3 | Fix one-line rows at 28 px (centre the name), or write 30 px and the rule into section 38. |
+| S3-11 | `frametrace/gui.py:979-1003`, with `:1360-1372`, `:1075-1081` | Internal consistency (hue section 3, Components: every state specified) | Rows and baseline headers turn `surface2` under the pointer; a heading, which also opens a page on click, doesn't change. `components.md` section 38 gives the heading no hover state. | P3 | Add the `surface2` hover to headings and write it into section 38. |
+| S3-12 | `frametrace/instruments.py:109` | `components.md:13` (ghost: 32px) | Ghost buttons use the large padding (14 by 7 px), so Open folder and Compare in the action row are 34 px, like Copy report. | P3 | Give the ghost its own vertical padding (or `small`), or make the spec's ghost the large height. |
+| S3-13 | `frametrace/instruments.py:902-903`, `:911` | `components.md:136`, `:406` (36px) | The tab bar measures 33 px: 8 px, a 14 px silk line, 8 px, the 2 px underline and the 1 px rule. | P3 | Pad the labels 10 and 9 px (or 11 and 10 with the underline inside), or write 33 px into the spec. |
+| S3-14 | `frametrace/instruments.py:161-181`; `frametrace/theme.py:295-311`; `frametrace/gui.py:4297`, `:4299-4305` | `components.md:36` (press 100ms ease-out), `:346` (the chevron turns in 100ms), `:547` (fade out 160ms); `design-model.yaml:172-180` | None of the drawn motion exists: a press, an open select and the copy note change at once. Tk has no transitions; nothing in the model or `platform-mapping.md` says the desktop drops them. | P3 | Say in the model's Tk block (S1-12) that desktop state changes are instant and the only motion is the recording line; or step the note's fade with `after()`. |
+| S3-15 | `frametrace/instruments.py:401-402`; `frametrace/gui.py:2388`, `:2731`, `:2749`, `:3204` | `components.md:740` (numbers in Plex Mono "at the matching size") | `RichText` sets 13.3 px words with 12 px numbers (`body_sm` and `mono_sm`), and notes 12 px words with 10.7 px numbers (`caption` and `mono_xs`): one step smaller. Headlines set 26.7 px words with 29.3 px numbers (`heading` and `readout`): one step larger. | P3 | Write the pairs into section 34 (body_sm with mono_sm, caption with mono_xs: Plex Mono runs wider, so one step down matches by eye), and set headline numbers at a heading-sized mono, or name the readout pairing there too. |
+| S3-16 | `frametrace/instruments.py:351`; `frametrace/gui.py:3479` | `components.md:650` (unit: `--caption` `--text3`); `SKILL.md:50` (units in Plex Mono) | The readout tile sets its unit in `mono_sm` (Plex Mono 12 px), which follows `SKILL.md:50` but not `--caption`, a Plex Sans role. The game profile's readout sets its unit in `mono_xs` (10.7 px), so the two readouts in the app disagree. | P3 | Say "caption size, Plex Mono" in section 27, and use `mono_sm` for the profile's unit. |
+| S3-17 | `frametrace/gui.py:726` | `components.md:99` (line height 1.5) | `spacing1`, `spacing2` and `spacing3` of 2 px on a 12 px Plex Mono with a 16 to 17 px line give 20 to 21 px from one report line to the next (1.67 to 1.75) and 18 to 19 px between wrapped lines. 1.5 is 18 px. | P3 | Set `spacing1` and `spacing3` to 0 and 1 (18 px from line to line), or write the pitch into the spec. |
+| S3-18 | `frametrace/gui.py:2370` | `components.md:444-446` (avatar sizes 20, 28, 40px) | The header's initials tile is 36 by 36 px on every main-column view (capture, profile, baseline page). | P3 | Use 40 px (lg), or add 36 px to section 18 as the header size. |
+| S3-19 | `frametrace/instruments.py:464-471`; `frametrace/gui.py:2472-2480`, `:2852-2855` | `components.md:688` (1px `--background` gap), `:690` (no data: silk `NO GPU BUSY DATA`) | Segments are separated by 1 px of the canvas's own ground (`surface1`), not `--background`, and the last one stops 1 px short of the right edge. Without GPU busy data the Summary draws an empty `surface2` bar (nowhere in the spec) with the silk words; Compare writes "no GPU busy data" in lower-case `mono_xs`, with no bar. | P3 | Decide the gap (the panel's ground reads as a cut; `--background` as a notch) and write it; draw the last segment to the edge; use the silk form on Compare and say whether an empty bar shows. |
+| S3-20 | `frametrace/gui.py:2286-2290`, `:3899-3906`, `:3917-3926` | `components.md:219` (an error banner with one fix button, "Download PresentMon" among them), `:519`, `:523` (12px 16px) | The admin banner carries two fix buttons, Restart as administrator and One-time setup. PresentMon missing is a warning banner where section 8 lists it as an error. The buttons sit 12 px from the banner's right edge, the lamp 16 px from its left. | P3 | Allow two fix buttons in section 21 (both are real fixes) and call PresentMon missing a warning in section 8 (nothing failed yet), or change the code; pad the buttons 16 px from the right. |
+| S3-21 | `frametrace/gui.py:2425-2451` | `components.md:211-212` | With no captures, the sentence sits in the verdict panel, above the readouts and the scope, under a heading-size "No captures yet.", and no button follows it. Section 8 puts the sentence and the primary button under the scope. The code keeps one primary on the screen (principle 1, Start capture in the top bar). | P3 | Change section 8 to what the window draws. |
+| S3-22 | `frametrace/instruments.py:618-628`, `:692-697` | `components.md:660` (the FPS pane adds 128px "so frame time keeps its size"); `design-model.yaml:278` | With the 14 and 26 px margins, the 184 px screen gives frame time 144 px (4 divisions of 36 px). Split, 312 px gives two 128 px panes (4 of 32 px). Hiding the FPS pane grows frame time by 16 px: adding a 128 px pane and a 16 px gap needs 144 px, not 128. The code follows the spec's numbers; the spec's claim doesn't hold. | P3 | Pick one: a 168 px screen alone (frame time 128 px in both), or `SPLIT_EXTRA` 144 (frame time 144 px in both). Write the result into the model and section 28. |
+| S3-23 | `frametrace/instruments.py:744`, `:765`, `:820`, `:844`, `:878-883` | hue Phase 8 (every drawn value from the model); `components.md` section 28 | Values the scope draws that section 28 doesn't give: the CH1 band (`ch1` mixed 18% into the screen), the minor ticks (`screen_text` at 45%, 2 px up and 3 px down), the dashed hitch line (`hitch` at 70%), the worst hitch's label colour (`hitch` orange, on a screen-coloured plate 3 px each side) and the message plate (8 by 3 px). | P3 | Put each in the model's scope block and section 28. |
+| S3-24 | `frametrace/gui.py:805`, `:2763` | `components.md:671` (scale: mono `--caption`) | The scale beside the scope's title (`200 FPS/div · 1 ms/div · …`) is `mono_xs`, 10.7 px. S2-10 lists the axis labels, not this one. | P3 | `mono_sm`, or write `mono_xs` into section 28 with S2-10's fix. |
+| S3-25 | `frametrace/gui.py:2765-2776` | Internal consistency: one look, one behaviour (D3-04) | Compare's scope legend draws `REF A` and `CH1 B` as chips exactly like a lit channel toggle (`surface2`, a `text3` ring), but they don't respond to a click, and CH2 and CH3 are off with no chip to turn them on. | P3 | Draw the legend as swatch and mono label with no chip ring (section 31's legend), or make the chips toggles like the Summary's. |
+| S3-26 | `frametrace/instruments.py:523`, `:541-557` | `components.md:710` (an 8px canvas), `design-model.yaml:307` (160x8) | `DeltaBar` is a 10 px canvas: an 8 px track inset 1 px, and a centre line the full 10 px. The track (`surface2` mixed 60% into the row's ground) is in neither the spec nor the model. | P3 | Write the track and the 10 px centre line into section 32 and the model's `delta_row`. |
+| S3-27 | `frametrace/gui.py:3128-3139` | `components.md:127` (data row: value right in Plex Mono) | On the System and Game tabs, the value sits left, in a column after the keys; section 4's Data Row puts it right. Section 41 says "same layout as the System tab" without an alignment. | P3 | Write the left-aligned value column into section 4 (it keeps long values next to their keys), or right-align. |
+| S3-28 | `design/frametrace-design/references/components.md:16`, `:135`, `:148`, `:838` | hue Phase 8 (the spec matches the product) | Four places describe an older window: Copy report as the report view's primary and "Stop" while recording (`components.md:16`; the window keeps Start capture as the primary on every view, Copy report is secondary at `frametrace/gui.py:694`, the label is "Stop capture" at `:4086`); three tabs (`components.md:135`; five in `frametrace/gui.py:86`); a top bar with no theme switch (`components.md:148`; `platform-mapping.md:357` has the switch); a Delete button under "the system plate" (`components.md:838`), which the rail no longer has (`:774`). | P3 | Update the four lines to the window. |
+
+### Count
+
+| Severity | Findings |
+|---|---|
+| P1 | 1 |
+| P2 | 4 |
+| P3 | 23 |
+
+| Measure | Count |
+|---|---|
+| Tear-down sheets (components drawn that `components.md` documents) | 32 |
+| Properties and states compared | 250 |
+| Match `yes` | 161 |
+| Match `no` | 76: 52 cite an S3 finding, 24 repeat a stage 1 or 2 finding |
+| Match `—` (the spec says nothing) | 13 |
+| Components drawn with no section (Derived Designs D3-01 to D3-09) | 9 |
+| Parts of `components.md` the window doesn't draw | 17 |
+
+The P1 is S3-01: the copy note's lamp reports failures as successes. The P2s are user-facing:
+the lit "Analyzing" button (S3-02), the hotkey error drawn as orange text (S3-03), controls
+the keyboard can't reach (S3-04) and dropdown lists in Plex Mono (S3-05). Most P3s are places
+where the window and `components.md` both work but disagree; S3-28 and the Derived Designs are
+where the spec has fallen behind the window.
