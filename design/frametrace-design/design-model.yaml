@@ -378,7 +378,7 @@ components:
     tree: "four layers, one 16px step each: heading (game or group) / baseline / run or bundle / a bundle's runs"
     rail: "a fifth of the screen in 100% pixels, 320 to 440px; an 8px grip on its edge drags it between 280 and 640px"
     row: "28px for a one-line name, centred; a name that wraps adds one line height a line. Gutter 8px + 16px a level + a 10px chevron and 8px"
-    group_heading: "10px chevron ({text3}, 1.5px, square caps), name in Plex Sans Medium {text1}, mono count {text3}, silk GROUP in {text3} for a user group; a 1px {border} shelf rule above every heading but the first (12px above, 4px below, inset 8px both sides); click folds"
+    group_heading: "10px chevron ({text3}, 1.5px, square caps), name in Plex Sans Medium {text1}, mono count {text3} in the change column and the list's unit (FPS, %) in mono {text3} where the values end, silk GROUP in {text3} for a user group; a 1px {border} shelf rule above every heading but the first (12px above, 4px below, inset 8px both sides); click folds"
     on_surface2: "while a row, heading or baseline header is hovered, selected or shown ({surface2}), its {text3} parts read {text2}"
     row_title: "the user's label, else what changed from the row before, or from its baseline"
     keys: "F2 rename, Delete asks first, arrows follow the visible order"

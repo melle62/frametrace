@@ -42,16 +42,20 @@ from frametrace.instruments import (
     FlatButton,
     KeyCap,
     Lamp,
+    PanelHead,
     Readout,
     RichText,
     Scope,
     ScrollFrame,
     Segmented,
+    SilkHint,
     SplitBar,
     Tabs,
     ThinScrollbar,
+    baseline_gap,
     frame,
     label,
+    mid,
     placeholder,
     rule,
     set_silk,
@@ -60,7 +64,7 @@ from frametrace.instruments import (
     wheel_steps,
     wordmark,
 )
-from frametrace.theme import px, track
+from frametrace.theme import px, sp, track
 
 SETTINGS_PATH = Path(os.environ.get("APPDATA", Path.home())) / "Frametrace" / "settings.json"
 ASSETS = Path(__file__).parent / "assets"
@@ -86,6 +90,22 @@ RAIL_MIN, RAIL_MAX = 280, 640  # the rail's width range, 100% pixels
 TABS = ["Summary", "Report", "Game", "System", "Compare"]
 LAYER_PAGE = "baseline:"  # profile_key for a baseline's page: LAYER_PAGE + its id
 LAYER_WIDE = 720  # px of page: a baseline's table goes one line a row (two metrics)
+ROW_H = 28  # a one-line row in the captures rail (design-model capture_list.row)
+CHEVRON = 10  # the rail's fold chevrons (design-model iconography.sizes.chevron)
+
+
+def work_area(root: tk.Misc) -> tuple[int, int, int, int]:
+    """(x, y, width, height) of the primary screen without the taskbar (Windows), else the
+    whole screen."""
+    if sys.platform == "win32":
+        try:
+            rect = (ctypes.c_long * 4)()
+            if ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(rect), 0):
+                left, top, right, bottom = rect
+                return left, top, right - left, bottom - top  # SPI_GETWORKAREA
+        except (AttributeError, OSError):
+            pass
+    return 0, 0, root.winfo_screenwidth(), root.winfo_screenheight()
 
 
 class Menu(tk.Menu):
@@ -181,9 +201,13 @@ class App:
         theme.set_scale(root)
         root.title("Frametrace")
         w, h = px(1200), px(820)
-        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-        w, h = min(w, int(sw * 0.92)), min(h, int(sh * 0.88))
-        root.geometry(f"{w}x{h}")
+        # inside the work area (the screen without the taskbar): at 150% the window's frame
+        # reached the screen's bottom edge, behind the taskbar (design audit S4-09)
+        ax, ay, aw, ah = work_area(root)
+        w = min(w, int(aw * 0.92))
+        h = min(h, int(ah * 0.92) - px(40))  # the title bar and frame sit outside h
+        x, y = ax + (aw - w) // 2, ay + max(0, (ah - h - px(40)) // 2)
+        root.geometry(f"{w}x{h}+{x}+{y}")
         root.minsize(min(px(1000), w), min(px(680), h))
         self._set_icon()
         # the native frame exists only once the window is mapped (and again after restore)
@@ -342,22 +366,22 @@ class App:
 
     def _build_topbar(self) -> None:
         t = self.t
-        bar = frame(self.root, t, height=px(52))
+        bar = frame(self.root, t, height=px(theme.CONTROL["top_bar"]))
         bar.pack(fill="x")
         bar.pack_propagate(False)
-        wordmark(bar, t).pack(side="left", padx=(px(20), 0))
-        rule(bar, t, vertical=True).pack(side="left", fill="y", padx=px(24), pady=px(14))
+        wordmark(bar, t).pack(side="left", padx=(sp("md"), 0))
+        rule(bar, t, vertical=True).pack(side="left", fill="y", padx=sp("lg"), pady=sp("md"))
         self.status_lamp = Lamp(bar, t, "idle")
         self.status_lamp.pack(side="left")
         self.status_word = silk(bar, t, "Ready", fg="text1")
-        self.status_word.pack(side="left", padx=(px(8), px(12)))
+        self.status_word.pack(side="left", padx=(sp("sm"), sp("sm_plus")))
         self.status_hint = frame(bar, t)
         self.status_hint.pack(side="left")
 
         self.start_btn = FlatButton(
             bar, t, "Start capture", self.toggle_capture, "primary", key=self.hotkey_var.get()
         )
-        self.start_btn.pack(side="right", padx=(px(16), px(16)))
+        self.start_btn.pack(side="right", padx=(sp("md"), sp("md")))
         self.theme_var.set(t.name)
         Segmented(
             bar, t, [("Dark", "dark"), ("Light", "light")], self.theme_var, self.toggle_theme
@@ -382,14 +406,14 @@ class App:
         # one-line summary. (The goal isn't here: it only shapes the text for the AI, so it sits
         # by the Copy button.)
         sec = frame(rail, t)
-        sec.pack(fill="x", padx=px(16), pady=(px(14), px(12)))
-        key_w = px(12) + max(
+        sec.pack(fill="x", padx=sp("md"), pady=(sp("md"), sp("sm_plus")))
+        key_w = sp("sm_plus") + max(
             t.fonts["body_sm"].measure(w) for w in ("Hotkey", "Length", "Game", "Benchmark")
         )
         fold = tk.Frame(sec, bg=t.c["background"], cursor="hand2")
         fold.pack(fill="x")
-        self.fold_chev = frame(fold, t, width=px(10), height=px(10))
-        self.fold_chev.pack(side="left", padx=(0, px(8)))
+        self.fold_chev = frame(fold, t, width=px(CHEVRON), height=px(CHEVRON))
+        self.fold_chev.pack(side="left", padx=(0, sp("sm")))
         fold_name = silk(fold, t, "Recording")
         fold_name.pack(side="left")
         self.fold_sum = label(fold, t, "", font="mono_xs", fg="text3", anchor="e")
@@ -399,7 +423,7 @@ class App:
         # the benchmark is the one recording setting that changes with the scene: it stays open
         # under RECORDING's title while the rest folds. Type one, or pick a tag a capture has
         bench = frame(sec, t)
-        bench.pack(fill="x", pady=(px(8), 0))
+        bench.pack(fill="x", pady=(sp("sm"), 0))
         bench.columnconfigure(0, minsize=key_w)
         bench.columnconfigure(1, weight=1)
         label(bench, t, "Benchmark", fg="text2").grid(row=0, column=0, sticky="w")
@@ -419,11 +443,11 @@ class App:
         )
         self.capture_more = frame(sec, t)
         grid = frame(self.capture_more, t)
-        grid.pack(fill="x", pady=(px(4), 0))
+        grid.pack(fill="x", pady=(sp("xs"), 0))
         grid.columnconfigure(0, minsize=key_w)
         grid.columnconfigure(1, weight=1)
 
-        label(grid, t, "Hotkey", fg="text2").grid(row=0, column=0, sticky="w", pady=px(4))
+        label(grid, t, "Hotkey", fg="text2").grid(row=0, column=0, sticky="w", pady=sp("xs"))
         combo = ttk.Combobox(
             grid,
             textvariable=self.hotkey_var,
@@ -431,69 +455,78 @@ class App:
             width=12,
             font=t.fonts["mono_sm"],
         )
-        combo.grid(row=0, column=1, sticky="ew", pady=px(4))
+        combo.grid(row=0, column=1, sticky="ew", pady=sp("xs"))
+        theme.list_font(combo, t.fonts["mono_sm"])  # keys are mono; the other lists are words
+        self.hotkey_box = combo
         combo.bind("<<ComboboxSelected>>", lambda _e: self.apply_hotkey())
         combo.bind("<Return>", lambda _e: self.apply_hotkey())
         combo.bind("<FocusOut>", lambda _e: self.apply_hotkey())
-        self.hotkey_label = label(
-            grid, t, "", font="caption", fg="warning", wraplength=px(190), justify="left"
+        self.hotkey_note_box = frame(grid, t)
+        self.hotkey_note_box.grid(row=1, column=1, sticky="ew", pady=(0, sp("xs")))
+        Lamp(self.hotkey_note_box, t, "error").pack(
+            side="left", anchor="n", pady=(mid(t, "caption", px(8)), 0), padx=(0, sp("sm"))
         )
-        self.hotkey_label.grid(row=1, column=1, sticky="w", pady=(0, px(4)))
+        self.hotkey_label = RichText(
+            self.hotkey_note_box, t, "", font="caption", mono="mono_xs", fg="text1",
+            bg="background",
+        )  # fmt: skip
+        self.hotkey_label.pack(side="left", fill="x", expand=True)
         self._show_hotkey_note()
 
-        label(grid, t, "Length", fg="text2").grid(row=2, column=0, sticky="w", pady=px(4))
+        label(grid, t, "Length", fg="text2").grid(row=2, column=0, sticky="w", pady=sp("xs"))
         ln = frame(grid, t)
-        ln.grid(row=2, column=1, sticky="ew", pady=px(4))
+        ln.grid(row=2, column=1, sticky="ew", pady=sp("xs"))
         Segmented(ln, t, [("Fixed", False), ("Manual", True)], self.manual_var, self.save).pack(
             side="left"
         )
         self.length_box = ttk.Combobox(
             ln, textvariable=self.length_var, values=LENGTHS, width=4, font=t.fonts["mono_sm"]
         )
-        self.length_box.pack(side="left", padx=(px(6), px(4)), fill="x", expand=True)
+        self.length_box.pack(side="left", padx=(sp("sm"), sp("xs")), fill="x", expand=True)
+        theme.list_font(self.length_box, t.fonts["mono_sm"])
         self.length_box.bind("<<ComboboxSelected>>", lambda _e: self.save())
         self.length_box.bind("<Return>", lambda _e: self.save())
         self.length_box.bind("<FocusOut>", lambda _e: self.save())
         label(ln, t, "s", font="mono_sm", fg="text3").pack(side="left")
         self._paint_length()
 
-        label(grid, t, "Game", fg="text2").grid(row=3, column=0, sticky="w", pady=px(4))
+        label(grid, t, "Game", fg="text2").grid(row=3, column=0, sticky="w", pady=sp("xs"))
         entry = ttk.Entry(
             grid, textvariable=self.process_var, style="Mono.TEntry", font=t.fonts["mono_sm"]
         )
-        entry.grid(row=3, column=1, sticky="ew", pady=px(4))
+        entry.grid(row=3, column=1, sticky="ew", pady=sp("xs"))
         entry.bind("<FocusOut>", lambda _e: self.save(), add="+")
         entry.bind("<Return>", lambda _e: self.save(), add="+")
         placeholder(entry, t, self.process_var, "empty = auto-detect")
         Check(self.capture_more, t, "Beep on start and stop", self.sound_var, self.save).pack(
-            anchor="w", pady=(px(8), 0)
+            anchor="w", pady=(sp("sm"), 0)
         )
         if self.sharer.available:
             Check(
                 self.capture_more, t, "Share captures with the dataset", self.share_var,
                 self.apply_share,
-            ).pack(anchor="w", pady=(px(6), 0))  # fmt: skip
+            ).pack(anchor="w", pady=(sp("sm"), 0))  # fmt: skip
         self._paint_capture_more()
 
         rule(rail, t).pack(fill="x")
         foot = frame(rail, t)
-        foot.pack(side="bottom", fill="x", padx=px(16), pady=px(12))
+        foot.pack(side="bottom", fill="x", padx=sp("md"), pady=sp("sm_plus"))
         self.foot = foot
         rule(rail, t).pack(side="bottom", fill="x")
 
         # the list's header: CAPTURES and its count, then the column heads over the rows'
         # value and change columns (right edges matched to the rows below)
         head = frame(rail, t)
-        head.pack(fill="x", padx=(px(16), px(16)), pady=(px(16), px(4)))
+        head.pack(fill="x", padx=(sp("md"), sp("md")), pady=(sp("md"), sp("xs")))
         silk(head, t, "Captures").pack(side="left")
         self.count_label = label(head, t, "", font="mono_xs", fg="text3")
-        self.count_label.pack(side="left", padx=(px(6), 0))
+        self.count_label.pack(side="left", padx=(sp("sm"), 0))
         _, delta_w = self._rail_widths()
         self.col_delta_name = silk(head, t, "vs base", fg="text3")
         # as wide as the rows' change column, or the head if that's wider; the value head
         # then still ends where the rows' value column ends
         wide = max(delta_w, self.col_delta_name.winfo_reqwidth())
-        self.col_pad = (max(0, px(10) - (wide - delta_w)), px(11))
+        self.col_pad = (max(0, sp("sm") - (wide - delta_w)), sp("sm"))
         self.col_delta_name.destroy()
         tall = t.fonts["label"].metrics("linespace")
         self.col_delta = frame(head, t, width=wide, height=tall)
@@ -505,13 +538,13 @@ class App:
         self.col_value.pack(side="right")
         self.drag_hint = label(head, t, "", font="mono_xs", fg="text1", anchor="e")
         self.list = ScrollFrame(rail, t)
-        self.list.pack(fill="both", expand=True, padx=(px(8), px(2)))
+        self.list.pack(fill="both", expand=True, padx=(sp("sm"), sp("2xs")))
 
     def _build_sash(self, body: tk.Frame) -> None:
         """The rail's right edge: a 1px rule in a 7px grip. Drag it to widen the list (long run
         names need it), double-click for the default width. The width is remembered."""
         t = self.t
-        sash = tk.Frame(body, bg=t.c["background"], width=px(7), cursor="sb_h_double_arrow")
+        sash = tk.Frame(body, bg=t.c["background"], width=px(8), cursor="sb_h_double_arrow")
         sash.pack(side="left", fill="y")
         line = tk.Frame(sash, bg=t.c["border"], width=1, cursor="sb_h_double_arrow")
         line.place(relx=0.5, y=0, relheight=1)
@@ -647,22 +680,23 @@ class App:
         main = frame(body, t)
         main.pack(side="left", fill="both", expand=True)
         self.main = main
-        gutter = (px(24), px(24))
+        gutter = (sp("lg"), sp("lg"))
 
         self.banner = frame(main, t)
         self.header = frame(main, t)
-        self.header.pack(fill="x", padx=gutter, pady=(px(18), px(10)))
+        self.header.pack(fill="x", padx=gutter, pady=(sp("md"), sp("sm")))
+        self.header.bind("<Configure>", lambda _e: self._fit_header(), add="+")
         self.tabs = Tabs(main, t, TABS, self.show_tab)
         self.tabs.pack(fill="x", padx=gutter)
-        self.tab_hint = silk(self.tabs.extra, t, "", fg="text3")
+        self.tab_hint = SilkHint(self.tabs.extra, t)
         self.tab_hint.pack(side="right")
         self.tabs.bind("<Configure>", lambda _e: self._fit_hint(), add="+")
 
         actions = frame(main, t)
-        actions.pack(side="bottom", fill="x", padx=gutter, pady=(px(10), px(16)))
+        actions.pack(side="bottom", fill="x", padx=gutter, pady=(sp("sm"), sp("md")))
         # the goal only shapes what the AI is asked (the report, the comparison, the profile),
         # so it's picked right where that text is copied
-        silk(actions, t, "Goal").pack(side="left", padx=(0, px(8)))
+        silk(actions, t, "Goal").pack(side="left", padx=(0, sp("sm")))
         goal_box = ttk.Combobox(
             actions,
             textvariable=self.goal_var,
@@ -682,29 +716,34 @@ class App:
             font=t.fonts["mono_sm"],
             width=6,
         )
-        tentry.pack(side="left", padx=(px(8), px(4)))
+        tentry.pack(side="left", padx=(sp("sm"), sp("xs")))
         tentry.bind("<FocusOut>", lambda _e: self.apply_goal(), add="+")
         tentry.bind("<Return>", lambda _e: self.apply_goal(), add="+")
         placeholder(tentry, t, self.target_var, "Hz")
         label(self.target_row, t, "FPS", font="mono_sm", fg="text3").pack(side="left")
         self.target_widgets = (self.target_row,)
         self.goal_rule = rule(actions, t, vertical=True)
-        self.goal_rule.pack(side="left", fill="y", padx=px(16), pady=px(4))
+        self.goal_rule.pack(side="left", fill="y", padx=sp("md"), pady=sp("xs"))
         self._paint_target()
         self.copy_btn = FlatButton(actions, t, "Copy report", self.copy_shown, "secondary")
         self.copy_btn.pack(side="left")
         self.folder_btn = FlatButton(actions, t, "Open folder", self.open_selected, "ghost")
-        self.folder_btn.pack(side="left", padx=(px(8), 0))
+        self.folder_btn.pack(side="left", padx=(sp("sm"), 0))
         self.compare_btn = FlatButton(
             actions, t, "Compare", lambda: self.tabs.select("Compare"), "ghost"
         )
-        self.compare_btn.pack(side="left", padx=(px(4), 0))
+        self.compare_btn.pack(side="left", padx=(sp("xs"), 0))
         self.note = frame(actions, t)
         self.note.pack(side="right")
 
         # the thin scrollbar sits in the right gutter, so content keeps a 24 px edge
         self.pages = frame(main, t)
-        self.pages.pack(fill="both", expand=True, padx=(px(24), px(10)), pady=(px(12), 0))
+        self.pages.pack(
+            fill="both",
+            expand=True,
+            padx=(sp("lg"), sp("lg") - sp("sm") - px(6)),
+            pady=(sp("sm_plus"), 0),
+        )
         self.page_summary = ScrollFrame(self.pages, t)
         self._build_summary(self.page_summary.inner)
         self.page_text = frame(self.pages, t)
@@ -713,16 +752,16 @@ class App:
         # about 110 characters a line at most: on a wide screen a full-width line can't be read
         well.pack_propagate(False)
         well.pack(side="left", fill="y")
-        sb.pack(side="left", fill="y", padx=(px(8), 0))
+        sb.pack(side="left", fill="y", padx=(sp("sm"), 0))
         self.page_text.bind(
             "<Configure>",
             lambda e: well.configure(width=max(px(200), min(e.width - px(16), px(920)))),
         )
         self.text = tk.Text(
             well, wrap="word", font=t.fonts["mono_sm"], bg=t.c["background"], fg=t.c["text1"],
-            insertbackground=t.c["text1"], selectbackground=t.c["accent_subtle"],
+            insertbackground=t.c["text1"], selectbackground=t.c["surface2"],  # not yellow
             selectforeground=t.c["text1"], inactiveselectbackground=t.c["surface2"],
-            relief="flat", bd=0, padx=px(16), pady=px(14), highlightthickness=0,
+            relief="flat", bd=0, padx=sp("md"), pady=sp("md"), highlightthickness=0,
             spacing1=px(2), spacing2=px(2), spacing3=px(2), cursor="arrow",
         )  # fmt: skip
         self.text.configure(yscrollcommand=sb.set)
@@ -756,15 +795,15 @@ class App:
         v = frame(page, t, "surface1", border="border")
         v.pack(fill="x", pady=gap)
         self.verdict_head = frame(v, t, "surface1")
-        self.verdict_head.pack(fill="x", padx=px(16), pady=(px(14), px(4)))
+        self.verdict_head.pack(fill="x", padx=sp("md"), pady=(sp("md"), sp("xs")))
         self.verdict_text = RichText(v, t, "", font="body_sm", mono="mono_sm")
-        self.verdict_text.pack(fill="x", padx=px(16), pady=(0, px(14)))
+        self.verdict_text.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
         self.split_box = frame(v, t, "surface1")
         self.split = SplitBar(self.split_box, t)
         self.split.pack(fill="x")
         self.split_legend = frame(self.split_box, t, "surface1")
-        self.split_legend.pack(fill="x", pady=(px(8), 0))
-        self.split_box.pack(fill="x", padx=px(16), pady=(0, px(16)))
+        self.split_legend.pack(fill="x", pady=(sp("sm"), 0))
+        self.split_box.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
 
         # readouts: frame rate, then latency, each under a silk-screen legend
         ro = frame(page, t)
@@ -790,25 +829,22 @@ class App:
         s = frame(page, t, "surface1", border="border")
         s.pack(fill="x", pady=gap)
         self.scope_panel = s
-        sh = frame(s, t, "surface1")
-        sh.pack(fill="x", padx=px(16), pady=(px(12), px(10)))
+        sh = PanelHead(s, t)
+        sh.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
         self.scope_head = sh
-        # the chips pack first so a narrow panel never clips them; the scale steps aside
+        # the chips keep their room: the scale steps aside first, then the title's suffix
         self.channel_chips: dict[str, tuple] = {}
         for key, name in (
             ("ch3", "CH3 CPU"), ("ch2", "CH2 GPU"), ("ch1", "CH1 FRAME"), ("fps", "FPS"),
         ):  # fmt: skip
-            self._channel_toggle(sh, key, name).pack(side="right", padx=(px(6), 0))
+            self._channel_toggle(sh.chips, key, name).pack(side="right", padx=(sp("sm"), 0))
         self.scope_suffix = ""
-        self.scope_title = silk(sh, t, "FPS and frame time", bg="surface1")
-        self.scope_title.pack(side="left")
-        self.scope_scale = label(sh, t, "", font="mono_xs", fg="text3", bg="surface1")
-        self.scope_scale.pack(side="left", padx=(px(12), 0))
-        sh.bind("<Configure>", lambda _e: self._fit_scope_head(), add="+")
+        self.scope_title, self.scope_scale = sh.title, sh.scale
+        sh.set_title("FPS and frame time")
         self.scope = Scope(s, t, height=184)
-        self.scope.pack(fill="x", padx=px(16))
+        self.scope.pack(fill="x", padx=sp("md"))
         self.scope_notes = frame(s, t, "surface1")
-        self.scope_notes.pack(fill="x", padx=px(16), pady=(px(10), px(12)))
+        self.scope_notes.pack(fill="x", padx=sp("md"), pady=(sp("sm"), sp("sm_plus")))
 
         # checks, full width: what to look at first, then what's fine
         self.checks_panel = frame(page, t, "surface1", border="border")
@@ -836,10 +872,10 @@ class App:
         for name, first, span in groups:
             legend = frame(self.readout_row, t)
             legend.grid(row=0, column=first, columnspan=span, sticky="ew",
-                        padx=(0 if first == 0 else px(16), 0), pady=(0, px(8)))  # fmt: skip
+                        padx=(0 if first == 0 else sp("md"), 0), pady=(0, sp("sm")))  # fmt: skip
             silk(legend, t, name).pack(side="left")
             rule(legend, t, "border_visible").pack(side="left", fill="x", expand=True,
-                                                   padx=(px(10), 0))  # fmt: skip
+                                                   padx=(sp("sm"), 0))  # fmt: skip
             self.readout_legends.append(legend)
 
     def _fill_scope_notes(self, result: dict | None) -> None:
@@ -849,13 +885,13 @@ class App:
         items = summary.trace_notes(result) if result else [("Hitches", "---", "")]
         for i, (name, value, more) in enumerate(items):
             box = frame(self.scope_notes, t, "surface1")
-            box.pack(side="left", padx=(0 if i == 0 else px(24), 0))
-            silk(box, t, name, bg="surface1").pack(side="left", padx=(0, px(8)))
-            label(box, t, value, font="mono_sm", fg="text1" if result else "text4",
+            box.pack(side="left", padx=(0 if i == 0 else sp("lg"), 0))
+            silk(box, t, name, bg="surface1").pack(side="left", padx=(0, sp("sm")))
+            label(box, t, value, font="mono_sm", fg="text1" if result else "text3",
                   bg="surface1").pack(side="left")  # fmt: skip
             if more:
                 label(box, t, more, font="mono_xs", fg="text3", bg="surface1").pack(
-                    side="left", padx=(px(8), 0)
+                    side="left", padx=(sp("sm"), 0)
                 )
 
     def _set_scope_title(self, suffix: str | None = None) -> None:
@@ -863,13 +899,16 @@ class App:
         if suffix is not None:
             self.scope_suffix = suffix
         name = "FPS and frame time" if self.scope.split else "Frame time"
-        set_silk(self.scope_title, f"{name} · {self.scope_suffix}" if self.scope_suffix else name)
+        full = f"{name} · {self.scope_suffix}" if self.scope_suffix else name
+        self.scope_head.set_title(full, name)
 
     def _channel_toggle(self, parent, key: str, name: str) -> tk.Frame:
         t = self.t
-        f = tk.Frame(parent, highlightthickness=1, cursor="hand2", padx=px(7), pady=px(3))
+        # a chip takes focus (Tab) like a button: its ring turns accent, Space flips it
+        f = tk.Frame(parent, highlightthickness=1, cursor="hand2", padx=sp("sm"), pady=sp("xs"),
+                     takefocus=1, highlightcolor=t.c["accent"])  # fmt: skip
         sw = swatch(f, t, CHANNEL_COLOR.get(key, key))
-        sw.pack(side="left", padx=(0, px(6)))
+        sw.pack(side="left", padx=(0, sp("sm")))
         lab = label(f, t, name, font="mono_xs", bg="surface2")
         lab.pack(side="left")
         self.channel_chips[key] = (f, sw, lab)
@@ -884,6 +923,8 @@ class App:
 
         for w in (f, sw, lab):
             w.bind("<Button-1>", flip)
+        f.bind("<space>", flip)
+        f.bind("<Return>", flip)
         return f
 
     def _paint_channels(self) -> None:
@@ -897,6 +938,7 @@ class App:
                 bg=bg,
                 highlightbackground=c["text3" if on else "border_visible"],
                 cursor="hand2" if has else "arrow",
+                takefocus=1 if has else 0,
             )
             lab.configure(bg=bg, fg=c["text1" if on else "text3" if has else "text4"])
             lit = c[CHANNEL_COLOR.get(key, key)]
@@ -918,11 +960,11 @@ class App:
         self.drop_targets: dict[tk.Widget, tuple] = {}
         if not self.captures:
             box = frame(inner, t)
-            box.pack(fill="x", padx=px(8), pady=px(8))
+            box.pack(fill="x", padx=sp("sm"), pady=sp("sm"))
             label(box, t, "No captures yet.", fg="text2").pack(anchor="w")
             label(
                 box, t, "Each capture is saved here, newest first.", font="caption", fg="text3"
-            ).pack(anchor="w", pady=(px(2), 0))
+            ).pack(anchor="w", pady=(sp("2xs"), 0))
         folded = set(self.settings.get("collapsed") or [])
         shut_layers = set(self.settings.get("collapsed_baselines") or [])
         heading_guide = ("through", "border_visible")
@@ -963,9 +1005,16 @@ class App:
 
     # the list's columns: name | count | value | change against the base
     def _rail_widths(self) -> tuple[int, int]:
-        """(value, change): wide enough for 1,000 FPS and a two-digit change."""
+        """(value, change): wide enough for 9,999.9 FPS as printed (with its thousands
+        separator: "1,021.8" was cut at both ends, design audit S4-02) and a two-digit change
+        after its lamp."""
         sm, xs = self.t.fonts["mono_sm"], self.t.fonts["mono_xs"]
-        return sm.measure("0000.0"), px(13) + xs.measure("-00.0%")
+        return sm.measure("0,000.0"), px(8) + sp("xs") + xs.measure("-00.0%")
+
+    @staticmethod
+    def _list_inset() -> int:
+        """The list's padding and its scrollbar gutter: what a row's width leaves out."""
+        return sp("sm") + sp("2xs") + sp("sm") + px(6)
 
     def _group_head(self, parent, h: feed.Heading, shut: bool, first: bool = False) -> None:
         """A heading: the list's strongest line. Chevron (folds it), the game or group name in
@@ -975,27 +1024,48 @@ class App:
         shown = self.profile_key == h.key
         bg = "surface2" if shown else "background"
         if not first:  # a shelf rule between games and groups: the top level reads at a glance
-            rule(parent, t).pack(fill="x", padx=(px(8), px(10)), pady=(px(12), 0))
+            rule(parent, t).pack(fill="x", padx=(sp("sm"), sp("sm")), pady=(sp("sm_plus"), 0))
         head = tk.Frame(parent, bg=t.c[bg], cursor="hand2")
-        head.pack(fill="x", pady=(px(4), px(2)))
-        edge = tk.Frame(head, width=2, bg=t.c["accent"] if shown else t.c[bg])
+        head.pack(fill="x", pady=(sp("xs"), sp("2xs")))
+        edge = tk.Frame(head, width=px(2), bg=t.c["accent"] if shown else t.c[bg])
         edge.pack(side="left", fill="y")
         chev = self._chevron(head, shut, bg)
-        chev.pack(side="left", padx=(px(6), px(8)))
-        name = label(head, t, self._fit(h.title, "group", self.rail_w - px(110)), font="group",
-                     bg=bg)  # fmt: skip
-        name.pack(side="left", pady=px(5))
+        chev.pack(side="left", padx=(sp("sm"), sp("sm")))
+        quiet = "text2" if shown else "text3"  # text3 falls under 4.5:1 on surface2
         own = h.metric and h.metric != getattr(self, "rail_metric", h.metric)
+        _value_w, delta_w = self._rail_widths()
         if own:  # this heading's runs can't show the list's metric (no Reflex markers, say)
-            right = silk(head, t, feed.metric_column(h.metric), bg=bg, fg="text3")
+            right = silk(head, t, feed.metric_column(h.metric), bg=bg, fg=quiet)
+            right.pack(side="right", padx=(0, sp("sm")))
+            parts = [head, edge, right]
+            used = right.winfo_reqwidth() + sp("sm")
         else:
-            right = label(head, t, str(len(h.setups)), font="mono_xs", fg="text3", bg=bg)
-        right.pack(side="right", padx=(0, px(11)))
-        parts = [head, edge, name, right]
+            # the count under the change column and the unit under the values, so a number in
+            # the list never stands without its unit (design audit S4-11)
+            tall = t.fonts["mono_xs"].metrics("linespace")
+            box = tk.Frame(head, bg=t.c[bg], width=delta_w, height=tall)
+            box.pack(side="right", padx=(sp("sm"), sp("sm")))
+            box.pack_propagate(False)
+            right = label(box, t, str(len(h.setups)), font="mono_xs", fg=quiet, bg=bg)
+            right.pack(side="right")
+            # packed against the count's cell, the unit ends where the rows' values end
+            unit = feed.metric_text(h.metric, 0.0)[1] if h.metric else ""
+            ulab = label(head, t, unit, font="mono_xs", fg=quiet, bg=bg)
+            ulab.pack(side="right")
+            parts = [head, edge, box, right, ulab]
+            used = 2 * sp("sm") + delta_w + ulab.winfo_reqwidth()
         if h.custom:  # the user's own group, not a game: says so, quietly
-            kind = silk(head, t, "Group", bg=bg, fg="text3")
-            kind.pack(side="right", padx=(0, px(8)))
+            kind = silk(head, t, "Group", bg=bg, fg=quiet)
+            kind.pack(side="right", padx=(0, sp("sm")))
             parts.append(kind)
+            used += kind.winfo_reqwidth() + sp("sm")
+        room = (
+            self.rail_w - self._list_inset() - px(2) - 2 * sp("sm") - px(CHEVRON) - used
+            - sp("sm")
+        )  # fmt: skip
+        name = label(head, t, self._fit(h.title, "group", room), font="group", bg=bg)
+        name.pack(side="left", pady=mid(t, "group", px(ROW_H)))
+        parts.insert(2, name)
         chev.bind("<Button-1>", lambda _e, k=h.title: self.toggle_group(k))
         for wdg in parts:
             wdg.bind("<Button-1>", lambda _e, k=h.key: self.open_profile(k))
@@ -1003,10 +1073,17 @@ class App:
             wdg.bind("<Button-3>", lambda e, hh=h: self._group_menu(e, hh))
         self.drop_targets[head] = ("heading", h, [name])
 
+    @staticmethod
+    def _tree_geo() -> tuple[int, int, int]:
+        """(step, first, half): one 16px step a level, the heading's chevron 8px in, and half
+        a chevron, where each level's guide runs."""
+        return sp("md"), sp("sm"), px(CHEVRON) // 2
+
     # a baseline layer: a recessed surface1 well, indented one step, with its own REF guide
     def _well_x(self) -> int:
         """Where a baseline layer's well starts in a row's gutter: under the heading's name."""
-        return px(6) + px(16) + px(5) - px(8)
+        step, first, half = self._tree_geo()
+        return first + step + half - sp("sm")
 
     def _tree_gap(self, parent, height: int, well: bool) -> None:
         """A few pixels between tree rows that keep the heading's guide unbroken (and the
@@ -1016,8 +1093,10 @@ class App:
         c = tk.Canvas(parent, height=h, bg=t.c["background"], highlightthickness=0, bd=0)
         c.pack(fill="x")
         if well:
-            c.create_rectangle(2 + self._well_x(), 0, 10**4, h, fill=t.c["surface1"], outline="")
-        x = 2 + px(6) + px(5)  # after the rows' 2px edge, under the heading's chevron
+            c.create_rectangle(px(2) + self._well_x(), 0, 10**4, h, fill=t.c["surface1"],
+                               outline="")  # fmt: skip
+        _step, first, half = self._tree_geo()
+        x = px(2) + first + half  # after the rows' 2px edge, under the heading's chevron
         c.create_line(x, 0, x, h, fill=t.c["border_visible"], width=1)
 
     def _well_foot(self, parent) -> None:
@@ -1031,27 +1110,27 @@ class App:
         against it); rows dropped here are bound to it."""
         t = self.t
         self._tree_gap(parent, 4, well=False)
-        step, first = px(16), px(6)
-        gutter_w = first + step + px(18)
-        high = px(28)
+        step, first, half = self._tree_geo()
+        gutter_w = first + step + px(CHEVRON) + sp("sm")
+        high = px(ROW_H)
         y0 = high // 2
         page = LAYER_PAGE + layer.id
         shown = self.profile_key == page  # its page fills the main column
         bg = "surface2" if shown else "surface1"
         row = tk.Frame(parent, bg=t.c[bg], cursor="hand2")
         row.pack(fill="x")
-        edge = tk.Frame(row, width=2, bg=t.c["accent" if shown else "background"])
+        edge = tk.Frame(row, width=px(2), bg=t.c["accent" if shown else "background"])
         edge.pack(side="left", fill="y")
         gutter = tk.Canvas(row, width=gutter_w, height=high, bg=t.c["background"],
                            highlightthickness=0, bd=0)  # fmt: skip
         gutter.pack(side="left")
-        gutter.create_rectangle(self._well_x(), 0, gutter_w + 2, high, fill=t.c[bg], outline="",
-                                tags="well")  # fmt: skip
-        gx = first + px(5)
+        gutter.create_rectangle(self._well_x(), 0, gutter_w + px(2), high, fill=t.c[bg],
+                                outline="", tags="well")  # fmt: skip
+        gx = first + half
         gutter.create_line(gx, 0, gx, high, fill=t.c["border_visible"], width=1)
-        cx = first + step + px(5)
+        cx = first + step + half
         if not shut:  # the layer's guide starts under its chevron
-            gutter.create_line(cx, y0 + px(5), cx, high, fill=t.c["ref_line"], width=1)
+            gutter.create_line(cx, y0 + half, cx, high, fill=t.c["ref_line"], width=1)
         w = px(3)
         pts = (
             (cx - 1, y0 - w, cx + w - 1, y0, cx - 1, y0 + w)
@@ -1060,16 +1139,20 @@ class App:
         )
         gutter.create_line(*pts, fill=t.c["text3"], width=max(1, px(1.5)), capstyle="projecting")
         sw = swatch(row, t, "ref")
-        sw.pack(side="left", padx=(0, px(8)))
-        tag = silk(row, t, "Baseline", bg=bg, fg="text3")
+        sw.pack(side="left", padx=(0, sp("sm")))
+        quiet = "text2" if shown else "text3"  # text3 falls under 4.5:1 on surface2
+        tag = silk(row, t, "Baseline", bg=bg, fg=quiet)
         tag.pack(side="left")
-        count = label(row, t, str(len(layer.setups)), font="mono_xs", fg="text3", bg=bg)
-        count.pack(side="right", padx=(0, px(11)))
+        count = label(row, t, str(len(layer.setups)), font="mono_xs", fg=quiet, bg=bg)
+        count.pack(side="right", padx=(0, sp("sm")))
         base = layer.base
         font = "body_sm" if base.kind in feed.TYPED else "mono_sm"
-        room = self.rail_w - px(24) - 2 - gutter_w - px(16) - tag.winfo_reqwidth() - px(48)
+        room = (
+            self.rail_w - self._list_inset() - px(2) - gutter_w - px(8) - sp("sm")
+            - tag.winfo_reqwidth() - px(48)
+        )  # fmt: skip
         name = label(row, t, self._fit(base.name, font, room), font=font, fg="text2", bg=bg)
-        name.pack(side="left", padx=(px(8), 0), pady=px(5))
+        name.pack(side="left", padx=(sp("sm"), 0), pady=mid(t, font, high))
         parts = [row, tag, count, name]
 
         def paint(hover: bool) -> None:
@@ -1078,6 +1161,8 @@ class App:
             col = t.c["surface2" if hover else bg]
             for wdg in parts:
                 wdg.configure(bg=col)
+            for wdg in (tag, count):
+                wdg.configure(fg=t.c["text2" if hover else "text3"])
             gutter.itemconfigure("well", fill=col)
 
         def press(e) -> None:
@@ -1110,9 +1195,9 @@ class App:
     def _chevron(self, parent, shut: bool, bg: str, color: str = "text3") -> tk.Canvas:
         """10px chevron, 1.5px stroke, square caps: right when shut, down when open."""
         t = self.t
-        size = px(10)
+        size = px(CHEVRON)
         chev = tk.Canvas(parent, width=size, height=size, bg=t.c[bg], highlightthickness=0, bd=0)
-        c, w = px(5), px(3)
+        c, w = size // 2, px(3)
         pts = (
             (c - 1, c - w, c + w - 1, c, c - 1, c + w)
             if shut
@@ -1256,26 +1341,29 @@ class App:
         # (A and B are both shown); in a larger selection the others get a neutral edge
         lit = sel and (len(self.selected) <= 2 or key == self.selected[-1])
         edge_bg = "accent" if lit else "border_visible" if sel else "background"
-        edge = tk.Frame(row, width=2, bg=t.c[edge_bg])
+        edge = tk.Frame(row, width=px(2), bg=t.c[edge_bg])
         edge.pack(side="left", fill="y")
         value_w, delta_w = self._rail_widths()
         widgets: list[tk.Widget] = [row]
 
         # the name first: it decides the row's height (one line, or two when it's long)
         font = "body_sm" if s.kind in feed.TYPED else "mono_sm"  # keys and times are mono
-        fg = "text3" if child else "text1" if s.kind in feed.NAMED else "text2"
-        step, first = px(16), px(6)  # the heading's chevron starts 6px in
-        gutter_w = first + step * level + px(18)  # then a chevron's width and an 8px gap
-        count_w = t.fonts["mono_xs"].measure(s.count_text) + px(6) if s.count_text else 0
+        # text3 falls under 4.5:1 on surface2: a selected or hovered row lifts its quiet parts
+        quiet = "text2" if key in self.selected and not self.profile_key else "text3"
+        soft: list[tk.Label] = []  # the parts that are text3 at rest
+        fg = quiet if child else "text1" if s.kind in feed.NAMED else "text2"
+        step, first, half = self._tree_geo()  # the heading's chevron starts 8px in
+        gutter_w = first + step * level + px(CHEVRON) + sp("sm")  # a chevron and an 8px gap
+        count_w = t.fonts["mono_xs"].measure(s.count_text) + sp("sm") if s.count_text else 0
         room = (
-            self.rail_w - px(10 + 14) - px(2) - gutter_w - value_w - px(4) - delta_w - px(16)
-            - count_w
+            self.rail_w - self._list_inset() - px(2) - gutter_w - value_w - sp("xs") - delta_w
+            - 2 * sp("sm") - count_w
         )  # fmt: skip
         lines = self._row_lines(s, font, room)
         line_h = t.fonts[font].metrics("linespace")
         tall = t.fonts["mono_sm"].metrics("linespace")
-        pad = px(6)
-        high = line_h * len(lines) + 2 * pad  # a 28px row, or taller for a two-line name
+        pad = max(0, (px(ROW_H) - line_h) // 2)  # one line centred in a 28px row
+        high = line_h * len(lines) + max(0, px(ROW_H) - line_h)  # a line height more a line
         y0 = pad + line_h // 2  # the first line's middle: chevron, tick and numbers line up
         cell_top = pad + (line_h - tall) // 2
 
@@ -1286,21 +1374,21 @@ class App:
         widgets.append(gutter)
         if well and not sel:  # the layer's well starts under the heading's name
             gutter.configure(bg=t.c["background"])
-            gutter.create_rectangle(self._well_x(), 0, gutter_w + 2, high, fill=t.c[base_bg],
-                                    outline="", tags="well")  # fmt: skip
+            gutter.create_rectangle(self._well_x(), 0, gutter_w + px(2), high,
+                                    fill=t.c[base_bg], outline="", tags="well")  # fmt: skip
         for k, (mode, color) in enumerate(tree):  # under the heading's chevron, then deeper
-            x = first + px(5) + step * k
+            x = first + half + step * k
             if mode != "none":
                 bottom = y0 if mode == "end" else high
                 gutter.create_line(x, 0, x, bottom, fill=t.c[color], width=1)
         if level > 1:  # a tick from the guide of the level above to the row
             mode, color = tree[-1]
-            x = first + px(5) + step * (level - 1)
-            end = gutter_w - px(2) if child else first + step * level + px(5) - px(6)
+            x = first + half + step * (level - 1)
+            end = gutter_w - px(2) if child else first + step * level - 1  # short of the slot
             gutter.create_line(x, y0, end, y0, fill=t.c[color], width=1)
         if s.is_bundle:  # its chevron at its own step, under the name of the level above
             opened = s.bundle in (self.settings.get("open_bundles") or [])
-            c, w = first + step * level + px(5), px(3)
+            c, w = first + step * level + half, px(3)
             pts = (
                 (c - 1, y0 - w, c + w - 1, y0, c - 1, y0 + w)
                 if not opened
@@ -1310,8 +1398,9 @@ class App:
                                capstyle="projecting")  # fmt: skip
         if sel and len(self.selected) == 2:  # A and B on the heading's guide
             mark = "A" if s.trace_folder == self.compare_pair()[0][0] else "B"
-            x = first + px(5)
-            gutter.create_rectangle(x - px(5), y0 - px(7), x + px(5), y0 + px(7),
+            x = first + half
+            tall_ab = t.fonts["mono_xs"].metrics("linespace") // 2
+            gutter.create_rectangle(x - half, y0 - tall_ab, x + half, y0 + tall_ab,
                                     fill=t.c[bg], outline="")  # fmt: skip
             gutter.create_text(x, y0, text=mark, fill=t.c["text1"], font=t.fonts["mono_xs"])
         chev = None
@@ -1324,37 +1413,53 @@ class App:
             return box
 
         # right to left: the numbers keep their columns, the name takes what's left
-        delta = cell(delta_w, (px(6), px(10)))
+        delta = cell(delta_w, (sp("sm"), sp("sm")))
         if child:  # a counted run: its difference from the bundle; a left-out one: a lamp
             out = s.status == "out"
-            label(delta, t, "out" if out else s.change, font="mono_xs",
-                  fg="text2" if out else "text3", bg=bg).pack(side="right")  # fmt: skip
+            w = label(delta, t, "out" if out else s.change, font="mono_xs",
+                      fg="text2" if out else quiet, bg=bg)  # fmt: skip
+            w.pack(side="right")
+            if not out:
+                soft.append(w)
             if out:
-                Lamp(delta, t, "warn", bg=bg).pack(side="right", padx=(0, px(5)))
+                Lamp(delta, t, "warn", bg=bg).pack(side="right", padx=(0, sp("xs")))
         elif s.status == "base":
-            silk(delta, t, "Base", bg=bg, fg="text3").pack(side="right")
-        elif s.status == "na":
-            label(delta, t, "n/a", font="mono_xs", fg="text4", bg=bg).pack(side="right")
+            w = silk(delta, t, "Base", bg=bg, fg=quiet)
+            w.pack(side="right")
+            soft.append(w)
+        elif s.status == "na":  # read, so text3 (text4 is for what's disabled)
+            w = label(delta, t, "n/a", font="mono_xs", fg=quiet, bg=bg)
+            w.pack(side="right")
+            soft.append(w)
         elif s.status != "alone":  # the lamp carries the status, the number stays neutral
             lamp = {"better": "ok", "worse": "warn"}.get(s.status, "idle")
-            tone = "text3" if s.status == "same" else "text2"
-            label(delta, t, s.change, font="mono_xs", fg=tone, bg=bg).pack(side="right")
-            Lamp(delta, t, lamp, bg=bg).pack(side="right", padx=(0, px(5)))
+            w = label(delta, t, s.change, font="mono_xs", bg=bg,
+                      fg=quiet if s.status == "same" else "text2")  # fmt: skip
+            w.pack(side="right")
+            if s.status == "same":
+                soft.append(w)
+            Lamp(delta, t, lamp, bg=bg).pack(side="right", padx=(0, sp("xs")))
         num, _unit = feed.metric_text(h.metric, s.value) if h.metric else ("---", "")
-        value = cell(value_w, (px(4), 0))
+        value = cell(value_w, (sp("xs"), 0))
         dim = s.value is None or child
-        label(value, t, num, font="mono_sm", fg="text3" if dim else "text1", bg=bg).pack(
-            side="right"
-        )
+        w = label(value, t, num, font="mono_sm", fg=quiet if dim else "text1", bg=bg)
+        w.pack(side="right")
+        if dim:
+            soft.append(w)
         # what the user named or changed is text1; a time (nothing named) text2; a run text3
         name = label(row, t, "\n".join(lines), font=font, bg=bg, anchor="nw", fg=fg,
                      justify="left")  # fmt: skip
-        name.pack(side="left", anchor="n", pady=(pad, pad))
+        name.pack(side="left", anchor="n", pady=(pad, max(0, px(ROW_H) - line_h - pad)))
         widgets.append(name)
+        if child:
+            soft.append(name)
         if s.count_text:  # ×3 right after the name's first line, quiet
-            cnt = label(row, t, s.count_text, font="mono_xs", bg=bg, fg="text3")
+            cnt = label(row, t, s.count_text, font="mono_xs", bg=bg, fg=quiet)
+            soft.append(cnt)
             xs = t.fonts["mono_xs"].metrics("linespace")
-            cnt.pack(side="left", anchor="n", padx=(px(6), 0), pady=(pad + (line_h - xs) // 2, 0))
+            cnt.pack(
+                side="left", anchor="n", padx=(sp("sm"), 0), pady=(pad + (line_h - xs) // 2, 0)
+            )
             widgets.append(cnt)
 
         def paint(hover: bool) -> None:
@@ -1370,10 +1475,12 @@ class App:
                 gutter.configure(bg=t.c["surface2" if hover else "background"])
                 gutter.itemconfigure("well", fill=col)
             edge.configure(bg=t.c["surface2"] if hover else t.c["background"])
+            for wdg in soft:
+                wdg.configure(fg=t.c["text2" if hover else "text3"])
 
         def press(e, k=key) -> None:
             # a bundle's chevron (in the gutter) opens it; anywhere else starts a click or drag
-            hit = first + step * level + px(5)
+            hit = first + step * level + half
             if e.widget is gutter and s.is_bundle and abs(e.x - hit) <= px(9):
                 self.drag = None
                 self.toggle_bundle(s.bundle)
@@ -1429,9 +1536,7 @@ class App:
             if text:
                 self.col_value.pack_forget()
                 self.col_delta.pack_forget()
-                self.drag_hint.configure(
-                    text=self._fit(text, "mono_xs", self.rail_w - px(110))
-                )
+                self.drag_hint.configure(text=self._fit(text, "mono_xs", self.rail_w - px(110)))
                 self.drag_hint.pack(side="right")
             else:
                 self.drag_hint.pack_forget()
@@ -1600,7 +1705,7 @@ class App:
         self.render_main()
         self.kick_share()
         if failed:
-            self.show_note(f"Couldn't save {failed} of {total}.", "")
+            self.show_note(f"Couldn't save {failed} of {total}.", "", level="error")
 
     def _repoint(self, leaving: set[Path]) -> list[tuple[list[Path], dict]]:
         """A baseline is named after one of its runs. When that run leaves the baseline's
@@ -1785,7 +1890,14 @@ class App:
         rows = self.selected_rows()
         folders = self.selected_folders()
         runs = f"{len(folders)} run{'s' if len(folders) != 1 else ''}"
-        m.add_command(label=f"{len(rows)} selected · {runs}", state="disabled")
+        # a title someone reads: a normal entry in text2 that does nothing, not a disabled one
+        # (text4 is for what can't be used; design audit S2-06)
+        m.add_command(
+            label=f"{len(rows)} selected · {runs}",
+            foreground=self.t.c["text2"],
+            activeforeground=self.t.c["text2"],
+            activebackground=self.t.c["surface1"],
+        )
         m.add_separator()
         can = len({exe_of(r) for r in rows}) == 1 and len({id(r.parent or r) for r in rows}) > 1
         m.add_command(
@@ -1884,10 +1996,11 @@ class App:
         layers = [la for la in h.layers if {exe_of(la.base)} == game]
         for la in layers:
             on = have == {id(la)}
+            # the current baseline is read, not disabled: it keeps its tick and does nothing
             sub.add_command(
                 label=("✓ " if on else "    ") + self._fit(la.base.name, "body_sm", px(260)),
-                command=lambda la=la: self.bind_rows(rows, la),
-                state="disabled" if on or any(r is la.base for r in rows) else "normal",
+                command=(lambda: None) if on else lambda la=la: self.bind_rows(rows, la),
+                state="disabled" if not on and any(r is la.base for r in rows) else "normal",
             )
         if layers:
             sub.add_separator()
@@ -2039,7 +2152,7 @@ class App:
         """The heading and baseline layer a page key ("baseline:<id>") stands for."""
         if not key or not key.startswith(LAYER_PAGE):
             return None
-        lid = key[len(LAYER_PAGE):]
+        lid = key[len(LAYER_PAGE) :]
         return next(((h, la) for h in self.feed for la in h.layers if la.id == lid), None)
 
     def view_for(self, key: Path) -> dict:
@@ -2082,7 +2195,6 @@ class App:
         self.render_rail()
         self.render_main()
 
-
     # --- organizing captures -------------------------------------------------------------------
 
     def custom_groups(self) -> list[str]:
@@ -2114,11 +2226,11 @@ class App:
         except StopIteration:
             return
         folders = s.folders if s else [key]
-        runs = f" ({len(folders)} runs)" if len(folders) > 1 else ""
+        what = f"these {len(folders)} runs" if len(folders) > 1 else "this row"
         text = TextDialog.ask(
             self,
-            f"Rename{runs}",
-            "A name for this row, like the settings you changed. It shows in the list, the"
+            "Rename",
+            f"A name for {what}, like the settings you changed. It shows in the list, the"
             " report and comparisons. Leave it empty to name it after what changed.",
             (s.label if s else summary.label(result)) or "",
         )
@@ -2196,7 +2308,10 @@ class App:
         self.render_setup()
         self.refresh_history()
         note = f"Deleted {done} capture{'s' if done != 1 else ''}."
-        self.show_note(note + (f" {failed} couldn't be deleted." if failed else ""), "")
+        self.show_note(
+            note + (f" {failed} couldn't be deleted." if failed else ""), "",
+            level="warn" if failed else "ok",
+        )  # fmt: skip
 
     def _compare_with(self, folder: Path) -> None:
         other = [f for f in self.selected if f != folder]
@@ -2224,14 +2339,14 @@ class App:
             rows.append(self.share_status)
         for level, name, value in rows:
             r = frame(self.foot, t)
-            r.pack(fill="x", pady=px(2))
-            Lamp(r, t, level).pack(side="left", padx=(0, px(8)))
+            r.pack(fill="x", pady=sp("2xs"))
+            Lamp(r, t, level).pack(side="left", padx=(0, sp("sm")))
             label(r, t, name, font="caption", fg="text2").pack(side="left")
             label(r, t, value, font="mono_xs", fg="text3").pack(side="right")
         if self.sharer.available and self.sharer.has_shared:
             FlatButton(
                 self.foot, t, "Delete my shared data", self.ask_forget, "ghost", small=True
-            ).pack(anchor="w", pady=(px(6), 0))
+            ).pack(anchor="w", pady=(sp("sm"), 0))
 
     def system_line(self) -> str:
         info = self.system
@@ -2281,14 +2396,19 @@ class App:
             highlightbackground=theme.mix(t.c[fgkey], t.c[bgkey], 0.4),
         )
         box.pack(fill="x")
-        Lamp(box, t, level).pack(side="left", anchor="n", padx=(px(16), px(12)), pady=(px(17), 0))
+        Lamp(box, t, level).pack(
+            side="left",
+            anchor="n",
+            padx=(sp("md"), sp("sm_plus")),
+            pady=(sp("sm_plus") + mid(t, "body_sm", px(8)), 0),
+        )
         msg = RichText(box, t, text, font="body_sm", mono="mono_sm", fg="text1", bg=bgkey)
         for name, cmd in reversed(buttons):
             FlatButton(box, t, name, cmd, "secondary", small=True).pack(
-                side="right", padx=(0, px(12)), pady=px(8)
-            )
-        msg.pack(side="left", fill="x", expand=True, pady=px(12), padx=(0, px(12)))
-        self.banner.pack(fill="x", padx=px(24), pady=(px(16), 0), before=self.header)
+                side="right", padx=(0, sp("md")), pady=sp("sm")
+            )  # 16 px from the edge, as the lamp is from the left (the banner's 12 x 16 padding)
+        msg.pack(side="left", fill="x", expand=True, pady=sp("sm_plus"), padx=(0, sp("sm_plus")))
+        self.banner.pack(fill="x", padx=sp("lg"), pady=(sp("md"), 0), before=self.header)
 
     def dismiss_error(self) -> None:
         self.capture_error = None
@@ -2336,7 +2456,7 @@ class App:
             where = self.captures_root or capture.DEFAULT_ROOT
             self._header("--", "Ready when you are", f"Captures are saved to {where}", [])
         if not self.tabs.winfo_manager():
-            self.tabs.pack(fill="x", padx=(px(24), px(24)), after=self.header)
+            self.tabs.pack(fill="x", padx=(sp("lg"), sp("lg")), after=self.header)
         self.page_profile.pack_forget()
         two = len(self.selected) == 2
         pair = bool(self.compare_keys())  # two rows, or one row and its baseline
@@ -2346,15 +2466,15 @@ class App:
         self.tabs.set_disabled("Game", not result)
         if not self.captures:
             hint = ""
-        elif len(self.selected) > 2:
-            hint = f"{len(self.selected)} selected · Ctrl+G group · Del · Esc"
+        elif len(self.selected) > 2:  # counts and keys in Plex Mono (design audit S2-05)
+            hint = f"`{len(self.selected)}` selected · `Ctrl+G` group · `Del` · `Esc`"
         elif two:
-            hint = "Ctrl+click a selected capture to leave the comparison"
+            hint = "`Ctrl`+click a selected capture to leave the comparison"
         elif pair:
             hint = "Compare: against its baseline"
         else:
-            hint = "Ctrl+click a second capture to compare"
-        set_silk(self.tab_hint, hint)
+            hint = "`Ctrl`+click a second capture to compare"
+        self.tab_hint.set(hint)
         self._fit_hint()
         self.folder_btn.set_enabled(True)
         self.copy_btn.set_enabled(bool(result))
@@ -2369,17 +2489,64 @@ class App:
         t = self.t
         av = frame(self.header, t, "surface2", border="border", width=px(36), height=px(36))
         av.pack_propagate(False)
-        av.pack(side="left", padx=(0, px(12)))
+        av.pack(side="left", padx=(0, sp("sm_plus")))
         label(av, t, initials, font="mono_sm", fg="text2", bg="surface2").pack(expand=True)
-        for tag in reversed(tags):  # packed before the title, so a narrow window clips the title
+        # the title wraps to two lines before it's cut, the subtitle ends in an ellipsis, and
+        # the tags move under the title when they'd crowd it (design audit S4-04)
+        tagrow = frame(self.header, t)
+        for i, tag in enumerate(tags):
             label(
-                self.header, t, tag, font="mono_xs", fg="text2", bg="surface2", padx=px(7),
-                pady=px(3),
-            ).pack(side="right", padx=(px(6), 0))  # fmt: skip
+                tagrow, t, tag, font="mono_xs", fg="text2", bg="surface2", padx=sp("sm"),
+                pady=(px(20) - t.fonts["mono_xs"].metrics("linespace")) // 2,
+            ).pack(side="left", padx=(sp("sm") if i else 0, 0))  # fmt: skip
         mid = frame(self.header, t)
         mid.pack(side="left", fill="x", expand=True)
-        label(mid, t, title, font="subheading", anchor="w").pack(fill="x")
-        label(mid, t, sub, font="mono_xs", fg="text3", anchor="w").pack(fill="x", pady=(px(2), 0))
+        tl = label(mid, t, title, font="subheading", anchor="w", justify="left")
+        tl.pack(fill="x")
+        sl = label(mid, t, sub, font="mono_xs", fg="text3", anchor="w")
+        sl.pack(fill="x", pady=(sp("2xs"), 0))
+        # the tags' width from the font: new labels have no size until the next layout pass
+        xs = t.fonts["mono_xs"]
+        tags_w = sum(xs.measure(tag) + 2 * sp("sm") + sp("sm") for tag in tags)
+        self._header_parts = (title, sub, tl, sl, tagrow, mid, tags_w)
+        self._header_state = None
+        self._fit_header()
+        self.root.after_idle(self._fit_header)
+
+    def _fit_header(self) -> None:
+        parts = getattr(self, "_header_parts", None)
+        if not parts:
+            return
+        title, sub, tl, sl, tagrow, mid, tags_w = parts
+        try:
+            width = self.header.winfo_width()
+            if width <= 1:
+                width = self.header.winfo_reqwidth()
+        except tk.TclError:
+            return
+        f = self.t.fonts
+        room = max(px(120), width - px(36) - sp("sm_plus"))
+        beside = room - tags_w
+        on_line = not tags_w or (
+            f["subheading"].measure(title) <= beside and f["mono_xs"].measure(sub) <= beside
+        )
+        avail = beside if on_line else room
+        state = (on_line, avail)
+        if state == self._header_state:
+            return
+        self._header_state = state
+        try:
+            tagrow.pack_forget()
+            if tags_w and on_line:
+                tagrow.pack(in_=self.header, side="right", padx=(sp("sm"), 0), before=mid)
+            elif tags_w:
+                tagrow.pack(in_=mid, anchor="w", pady=(sp("xs"), 0))
+                tagrow.lift(mid)  # made before mid, it would draw under mid's ground
+            two = int(avail * 1.8)  # two lines, give or take a word's wrap
+            tl.configure(text=self._fit(title, "subheading", two), wraplength=avail)
+            sl.configure(text=self._fit(sub, "mono_xs", avail))
+        except tk.TclError:
+            pass
 
     def _set_verdict(self, head: str, sentence: str) -> None:
         self.headline = summary.plain(head)
@@ -2392,7 +2559,7 @@ class App:
         if recording:
             self.split_box.pack_forget()
         else:
-            self.split_box.pack(fill="x", padx=px(16), pady=(0, px(16)))
+            self.split_box.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
 
     def fill_summary(self, result: dict | None, busy: str | None) -> None:
         t = self.t
@@ -2459,14 +2626,14 @@ class App:
             for key, name, pct, why in summary.split_legend(result):
                 item = frame(self.split_legend, t, "surface1")
                 items.append(item)
-                swatch(item, t, key).pack(side="left", padx=(0, px(6)))
+                swatch(item, t, key).pack(side="left", padx=(0, sp("sm")))
                 label(item, t, name, font="caption", fg="text3", bg="surface1").pack(side="left")
                 label(item, t, f"{pct:.0f}%", font="mono_xs", bg="surface1").pack(
-                    side="left", padx=(px(4), 0)
+                    side="left", padx=(sp("xs"), 0)
                 )
                 if why:  # the median time that explains the share
                     label(item, t, why, font="mono_xs", fg="text3", bg="surface1").pack(
-                        side="left", padx=(px(8), 0)
+                        side="left", padx=(sp("sm"), 0)
                     )
             self._flow(self.split_legend, items, px(24))
         else:
@@ -2477,7 +2644,7 @@ class App:
             cpu = b.get("median_cpu_busy_ms")
             if cpu is not None:
                 label(self.split_legend, t, f"CPU busy {cpu:.2f} ms", font="mono_xs", fg="text3",
-                      bg="surface1").pack(side="left", padx=(px(16), 0))  # fmt: skip
+                      bg="surface1").pack(side="left", padx=(sp("md"), 0))  # fmt: skip
         values = summary.readouts(result)
         ordered = [v for _, vs in summary.readout_groups(values) for v in vs]
         for r, v in zip(self.readouts, ordered, strict=True):
@@ -2508,7 +2675,7 @@ class App:
         for child in p.winfo_children():
             child.destroy()
         head = frame(p, t, "surface1")
-        head.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
+        head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
         silk(head, t, "Checks", bg="surface1").pack(side="left")
         if checks:
             ok = sum(1 for c in checks if c["level"] == "ok")
@@ -2517,7 +2684,7 @@ class App:
                 head, t, f"{ok} ok · {warn} to look at", font="mono_xs", fg="text3", bg="surface1"
             ).pack(side="right")
         if not checks:
-            RichText(p, t, empty, fg="text3").pack(fill="x", padx=px(16), pady=(0, px(14)))
+            RichText(p, t, empty, fg="text3").pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
             return
         # what to look at first, in text1; a rule; then what's fine, quieter and closer together
         order = {"warn": 0, "info": 1, "ok": 2}
@@ -2525,15 +2692,17 @@ class App:
         for c in sorted(checks, key=lambda c: order.get(c["level"], 3)):
             warn = c["level"] == "warn"
             if before == "warn" and not warn:
-                rule(p, t).pack(fill="x", padx=px(16), pady=px(6))
+                rule(p, t).pack(fill="x", padx=sp("md"), pady=sp("sm"))
             before = c["level"]
             r = frame(p, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=px(5 if warn else 3))
-            Lamp(r, t, c["level"]).pack(side="left", anchor="n", pady=(px(6), 0), padx=(0, px(10)))
+            r.pack(fill="x", padx=sp("md"), pady=sp("xs") if warn else sp("2xs"))
+            Lamp(r, t, c["level"]).pack(
+                side="left", anchor="n", pady=(mid(t, "body_sm", px(8)), 0), padx=(0, sp("sm"))
+            )
             RichText(r, t, c["text"], fg="text1" if warn else "text2").pack(
                 side="left", fill="x", expand=True
             )
-        frame(p, t, "surface1", height=px(10)).pack()
+        frame(p, t, "surface1", height=sp("sm")).pack()
 
     def show_tab(self, name: str) -> None:
         if self.profile_key:  # the profile has no tabs
@@ -2584,26 +2753,10 @@ class App:
             self.tab_hint.pack_forget()
 
     def _fit_scope_head(self) -> None:
-        """The scope's scale (ms/div, s/div, length) shows only when it fits beside the title
-        and the channel chips: the chips are controls, the scale is a footnote."""
-        sh = self.scope_head
-        width = sh.winfo_width()
-        if width <= 1:
-            return
-        chips = sum(w.winfo_reqwidth() + px(6) for w in sh.pack_slaves()
-                    if w not in (self.scope_title, self.scope_scale))  # fmt: skip
-        need = chips + self.scope_title.winfo_reqwidth() + px(12)
-        fits = bool(self.scope_scale.cget("text")) and (
-            need + self.scope_scale.winfo_reqwidth() <= width
-        )
-        if fits and not self.scope_scale.winfo_manager():
-            self.scope_scale.pack(side="left", padx=(px(12), 0), after=self.scope_title)
-        elif not fits and self.scope_scale.winfo_manager():
-            self.scope_scale.pack_forget()
+        self.scope_head.fit()
 
     def _set_scale(self, text: str) -> None:
-        self.scope_scale.configure(text=text)
-        self._fit_scope_head()
+        self.scope_head.set_scale(text)
 
     def _flow(self, box: tk.Frame, items: list[tk.Widget], gap: int) -> None:
         """Items in a row, or one under another when the row doesn't fit the box."""
@@ -2621,7 +2774,7 @@ class App:
                 w.pack_forget()
             for i, w in enumerate(items):
                 if stacked:
-                    w.pack(side="top", anchor="w", pady=(0 if i == 0 else px(4), 0))
+                    w.pack(side="top", anchor="w", pady=(0 if i == 0 else sp("xs"), 0))
                 else:
                     w.pack(side="left", padx=(0 if i == 0 else gap, 0))
 
@@ -2664,7 +2817,7 @@ class App:
 
         # capture chips: A is the stored reference, B the live trace
         chips = frame(page, t)
-        chips.pack(fill="x", pady=(0, px(8)))
+        chips.pack(fill="x", pady=(0, sp("sm")))
         chips.columnconfigure(0, weight=1, uniform="chip")
         chips.columnconfigure(1, weight=1, uniform="chip")
         for col, (name, res, key, role, f) in enumerate(
@@ -2674,14 +2827,14 @@ class App:
             )
         ):
             chip = frame(chips, t, "surface1", border="border")
-            chip.grid(row=0, column=col, sticky="nsew", padx=(0, px(8)) if col == 0 else 0)
+            chip.grid(row=0, column=col, sticky="nsew", padx=(0, sp("sm")) if col == 0 else 0)
             head = frame(chip, t, "surface1")
-            head.pack(fill="x", padx=px(16), pady=(px(12), px(6)))
-            swatch(head, t, key).pack(side="left", padx=(0, px(8)))
+            head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
+            swatch(head, t, key).pack(side="left", padx=(0, sp("sm")))
             silk(head, t, f"{name} · {role}", bg="surface1").pack(side="left")
             cap, s = res["capture"], res["analysis"]["stats"]
             line = frame(chip, t, "surface1")
-            line.pack(fill="x", padx=px(16))
+            line.pack(fill="x", padx=sp("md"))
             setup = self.setup_for(f)
             if setup and setup.parent is not None and res.get("stack"):
                 setup = setup.parent  # the bundle, shown by its newest run's trace
@@ -2711,7 +2864,7 @@ class App:
                 else f"{when} · {secs} · {s['frames']:,} frames"
             )
             row2 = frame(chip, t, "surface1")
-            row2.pack(fill="x", padx=px(16), pady=(px(2), px(12)))
+            row2.pack(fill="x", padx=sp("md"), pady=(sp("2xs"), sp("sm_plus")))
             unit = label(row2, t, "avg FPS", font="mono_xs", fg="text3", bg="surface1")
             unit.pack(side="right")
             info = label(row2, t, meta, font="mono_xs", fg="text3", bg="surface1")
@@ -2727,88 +2880,99 @@ class App:
         goal, target = report.resolve_goal(b, self.goal_key(), self.target_fps())
         head, items, notes = summary.compare_verdict(a, b, goal, target)
         v = frame(page, t, "surface1", border="border")
-        v.pack(fill="x", pady=(0, px(16)))
+        v.pack(fill="x", pady=(0, sp("md")))
         self._rich(v, head, "heading", "readout", "text1", "text1").pack(
-            anchor="w", padx=px(16), pady=(px(14), px(10))
+            anchor="w", padx=sp("md"), pady=(sp("md"), sp("sm"))
         )
         for status, phrase in items:
             r = frame(v, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=(0, px(6)))
+            r.pack(fill="x", padx=sp("md"), pady=(0, sp("sm")))
             level, word = {"better": ("ok", "Better"), "worse": ("warn", "Worse")}.get(
                 status, ("idle", "Same")
             )
-            Lamp(r, t, level).pack(side="left", anchor="n", pady=(px(5), 0), padx=(0, px(8)))
+            Lamp(r, t, level).pack(
+                side="left", anchor="n", pady=(mid(t, "body_sm", px(8)), 0), padx=(0, sp("sm"))
+            )
             silk(r, t, word, bg="surface1", fg="text1", width=8, anchor="w").pack(
-                side="left", anchor="n", pady=(px(2), 0)
+                side="left",
+                anchor="n",
+                pady=(mid(t, "body_sm", t.fonts["label"].metrics("linespace")), 0),
             )
             self._rich(r, phrase, "body_sm", "mono_sm", "text2", "text1").pack(side="left")
         for note in notes:
             r = frame(v, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=(0, px(6)))
-            Lamp(r, t, "info").pack(side="left", anchor="n", pady=(px(5), 0), padx=(0, px(8)))
+            r.pack(fill="x", padx=sp("md"), pady=(0, sp("sm")))
+            Lamp(r, t, "info").pack(
+                side="left", anchor="n", pady=(mid(t, "caption", px(8)), 0), padx=(0, sp("sm"))
+            )
             RichText(r, t, note, font="caption", mono="mono_xs", fg="text3", mono_fg="text2").pack(
                 side="left", fill="x", expand=True
             )
-        frame(v, t, "surface1", height=px(8)).pack()
+        frame(v, t, "surface1", height=sp("sm")).pack()
 
         # what changed in the game between A and B
         self._fill_settings_changes(page, a, b, fb)
 
         # scope: REF A under CH1 B, FPS over frame time
-        sp = frame(page, t, "surface1", border="border")
-        sp.pack(fill="x", pady=(0, px(16)))
-        sh = frame(sp, t, "surface1")
-        sh.pack(fill="x", padx=px(16), pady=(px(12), px(10)))
-        silk(sh, t, "FPS and frame time · A vs B", bg="surface1").pack(side="left")
-        self.compare_scale = label(sh, t, "", font="mono_xs", fg="text3", bg="surface1")
-        self.compare_scale.pack(side="left", padx=(px(12), 0))
+        spanel = frame(page, t, "surface1", border="border")
+        spanel.pack(fill="x", pady=(0, sp("md")))
+        sh = PanelHead(spanel, t)
+        sh.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
+        sh.set_title("FPS and frame time · A vs B", "FPS and frame time")
+        self.compare_head, self.compare_scale = sh, sh.scale
         for key, name in (("ch1", "CH1 B"), ("ref", "REF A")):
             chip = tk.Frame(
-                sh,
+                sh.chips,
                 bg=t.c["surface2"],
                 highlightthickness=1,
                 highlightbackground=t.c["text3"],
-                padx=px(7),
-                pady=px(3),
+                padx=sp("sm"),
+                pady=sp("xs"),
             )
-            chip.pack(side="right", padx=(px(6), 0))
-            swatch(chip, t, key).pack(side="left", padx=(0, px(6)))
+            chip.pack(side="right", padx=(sp("sm"), 0))
+            swatch(chip, t, key).pack(side="left", padx=(0, sp("sm")))
             label(chip, t, name, font="mono_xs", bg="surface2").pack(side="left")
-        self.compare_scope = Scope(sp, t, height=184)
+        self.compare_scope = Scope(spanel, t, height=184)
         self.compare_scope.channels.update(ch2=False, ch3=False)
-        self.compare_scope.pack(fill="x", padx=px(16), pady=(0, px(16)))
+        self.compare_scope.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
         self.compare_folders = (fa, fb)
         self.draw_compare_scope()
         self.note_comparison(fa, fb)
 
         # deltas
         d = frame(page, t, "surface1", border="border")
-        d.pack(fill="x", pady=(0, px(16)))
+        d.pack(fill="x", pady=(0, sp("md")))
         dh = frame(d, t, "surface1")
-        dh.pack(fill="x", padx=px(16), pady=(px(12), px(4)))
+        dh.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("xs")))
         silk(dh, t, "Changes from A to B", bg="surface1").pack(side="left")
         label(
             dh, t, "SAME = inside run-to-run noise", font="mono_xs", fg="text3", bg="surface1"
         ).pack(side="right")
         grid = frame(d, t, "surface1")
-        grid.pack(fill="x", padx=px(16), pady=(0, px(12)))
+        grid.pack(fill="x", padx=sp("md"), pady=(0, sp("sm_plus")))
         # the bar takes the spare width, so on a wide window the numbers stay by their names
         grid.columnconfigure(0, minsize=px(150))
-        grid.columnconfigure(3, weight=1, minsize=px(120))
+        # when the panel narrows the bar gives way first (down to 48 px), then the A column
+        # goes: the status word is never cut (design audit S4-03)
+        grid.columnconfigure(3, weight=1, minsize=px(48))
+        self._delta_a: list[tk.Widget] = []
         heads = ("A", "B", "", "Change", "")
         row = 0
         for col, text in enumerate(heads, start=1):
             if text:
-                silk(grid, t, text, bg="surface1", fg="text3", anchor="e").grid(
+                head = silk(grid, t, text, bg="surface1", fg="text3", anchor="e")
+                head.grid(
                     row=row,
                     column=col,
                     sticky="e" if col != 5 else "w",
-                    padx=(0, px(16) if col == 2 else px(12) if col == 4 else 0),
+                    padx=(0, sp("md") if col == 2 else sp("sm_plus") if col == 4 else 0),
                 )
+                if col == 1:
+                    self._delta_a.append(head)
         row += 1
         for group, deltas in summary.compare_deltas(a, b):
             silk(grid, t, group, bg="surface1", fg="text3").grid(
-                row=row, column=0, columnspan=6, sticky="w", pady=(px(12), px(4))
+                row=row, column=0, columnspan=6, sticky="w", pady=(sp("sm_plus"), sp("xs"))
             )
             row += 1
             for i, delta in enumerate(deltas):
@@ -2818,16 +2982,33 @@ class App:
                 self._delta_row(grid, row, delta)
                 row += 1
 
+        def fit_deltas(_e=None, grid=grid, cells=self._delta_a) -> None:
+            w = grid.winfo_width()
+            if w <= 1 or not cells:
+                return
+            shown = cells[0].winfo_manager() == "grid"
+            spare = px(120) - px(48)  # what the bars give up before the A column goes
+            a_w = max(c.winfo_reqwidth() for c in cells)
+            need = grid.winfo_reqwidth() - spare + (0 if shown else a_w)
+            if need <= w and not shown:
+                for c in cells:
+                    c.grid()
+            elif need > w and shown:
+                for c in cells:
+                    c.grid_remove()
+
+        grid.bind("<Configure>", fit_deltas, add="+")
+
         # where the frames went
         bn = frame(page, t, "surface1", border="border")
-        bn.pack(fill="x", pady=(0, px(16)))
+        bn.pack(fill="x", pady=(0, sp("md")))
         silk(bn, t, "Where the frames waited", bg="surface1").pack(
-            anchor="w", padx=px(16), pady=(px(12), px(10))
+            anchor="w", padx=sp("md"), pady=(sp("sm_plus"), sp("sm"))
         )
         for name, res in (("A", a), ("B", b)):
             bk = res["analysis"]["bottleneck"]
             r = frame(bn, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=(0, px(10)))
+            r.pack(fill="x", padx=sp("md"), pady=(0, sp("sm")))
             label(r, t, name, font="mono_sm", fg="text2", bg="surface1", width=2, anchor="w").pack(
                 side="left"
             )
@@ -2839,33 +3020,33 @@ class App:
                     ("ch3", "CPU", bk["cpu_pct"]),
                     ("text4", "waiting", bk["wait_pct"]),
                 ):
-                    swatch(legend, t, key).pack(side="left", padx=(px(12), px(5)))
+                    swatch(legend, t, key).pack(side="left", padx=(sp("sm_plus"), sp("xs")))
                     label(legend, t, word, font="caption", fg="text3", bg="surface1").pack(
                         side="left"
                     )
                     label(
                         legend, t, f"{pct:.0f}%", font="mono_xs", bg="surface1", width=4, anchor="e"
-                    ).pack(side="left", padx=(px(4), 0))
+                    ).pack(side="left", padx=(sp("xs"), 0))
                 bar = SplitBar(r, t)
-                bar.pack(side="left", fill="x", expand=True, padx=(px(8), px(8)))
+                bar.pack(side="left", fill="x", expand=True, padx=(sp("sm"), sp("sm")))
                 bar.set(bk["gpu_pct"], bk["cpu_pct"], bk["wait_pct"])
             else:
                 label(r, t, "no GPU busy data", font="mono_xs", fg="text3", bg="surface1").pack(
-                    side="left", padx=px(8)
+                    side="left", padx=sp("sm")
                 )
-        frame(bn, t, "surface1", height=px(4)).pack()
+        frame(bn, t, "surface1", height=sp("xs")).pack()
 
         # system changes
         sy = frame(page, t, "surface1", border="border")
-        sy.pack(fill="x", pady=(0, px(16)))
+        sy.pack(fill="x", pady=(0, sp("md")))
         silk(sy, t, "System changes", bg="surface1").pack(
-            anchor="w", padx=px(16), pady=(px(12), px(8))
+            anchor="w", padx=sp("md"), pady=(sp("sm_plus"), sp("sm"))
         )
         changes = summary.system_changes(a, b)
         if not changes:
             r = frame(sy, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=(0, px(14)))
-            Lamp(r, t, "ok").pack(side="left", padx=(0, px(10)))
+            r.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
+            Lamp(r, t, "ok").pack(side="left", padx=(0, sp("sm")))
             label(
                 r,
                 t,
@@ -2876,10 +3057,10 @@ class App:
         key_w = self._silk_width(name for name, _, _ in changes) + px(24)
         for i, (name, va, vb) in enumerate(changes):
             if i:
-                rule(sy, t).pack(fill="x", padx=px(16))
+                rule(sy, t).pack(fill="x", padx=sp("md"))
             r = frame(sy, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=px(7))
-            Lamp(r, t, "info").pack(side="left", padx=(0, px(10)))
+            r.pack(fill="x", padx=sp("md"), pady=sp("sm"))
+            Lamp(r, t, "info").pack(side="left", padx=(0, sp("sm")))
             cell = frame(r, t, "surface1", width=key_w, height=px(16))
             cell.pack(side="left")
             cell.pack_propagate(False)
@@ -2888,16 +3069,16 @@ class App:
             label(r, t, "  →  ", font="mono_sm", fg="text4", bg="surface1").pack(side="left")
             label(r, t, vb, font="mono_sm", bg="surface1").pack(side="left")
         if changes:
-            frame(sy, t, "surface1", height=px(6)).pack()
+            frame(sy, t, "surface1", height=sp("sm")).pack()
         self.page_compare.to_top()
 
     def _fill_settings_changes(self, page, a: dict, b: dict, fb: Path | None = None) -> None:
         """In-game settings that differ between A and B, read from the game's config."""
         t = self.t
         box = frame(page, t, "surface1", border="border")
-        box.pack(fill="x", pady=(0, px(16)))
+        box.pack(fill="x", pady=(0, sp("md")))
         silk(box, t, "In-game settings changed", bg="surface1").pack(
-            anchor="w", padx=px(16), pady=(px(12), px(8))
+            anchor="w", padx=sp("md"), pady=(sp("sm_plus"), sp("sm"))
         )
         changes = summary.settings_changes(a, b)
         if not changes:
@@ -2907,8 +3088,8 @@ class App:
                 else "No change in the game's settings file."
             )
             r = frame(box, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=(0, px(14)))
-            Lamp(r, t, "info" if changes is None else "ok").pack(side="left", padx=(0, px(10)))
+            r.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
+            Lamp(r, t, "info" if changes is None else "ok").pack(side="left", padx=(0, sp("sm")))
             label(r, t, text, fg="text2", bg="surface1").pack(side="left")
             if changes is None and fb is not None:
                 self._advice_row(box, fb, b)
@@ -2917,10 +3098,10 @@ class App:
         key_w = max(mono.measure(k) for k, _, _ in changes) + px(24)
         for i, (key, va, vb) in enumerate(changes):
             if i:
-                rule(box, t).pack(fill="x", padx=px(16))
+                rule(box, t).pack(fill="x", padx=sp("md"))
             r = frame(box, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=px(7))
-            Lamp(r, t, "info").pack(side="left", padx=(0, px(10)))
+            r.pack(fill="x", padx=sp("md"), pady=sp("sm"))
+            Lamp(r, t, "info").pack(side="left", padx=(0, sp("sm")))
             cell = frame(r, t, "surface1", width=key_w, height=px(18))
             cell.pack(side="left")
             cell.pack_propagate(False)
@@ -2930,7 +3111,7 @@ class App:
             label(r, t, va, font="mono_sm", fg="text3", bg="surface1").pack(side="left")
             label(r, t, "  →  ", font="mono_sm", fg="text4", bg="surface1").pack(side="left")
             label(r, t, vb, font="mono_sm", bg="surface1").pack(side="left")
-        frame(box, t, "surface1", height=px(6)).pack()
+        frame(box, t, "surface1", height=sp("sm")).pack()
         if fb is not None:
             self._advice_row(box, fb, b)
 
@@ -2938,11 +3119,11 @@ class App:
         """Who suggested the changes: kept with B, and shared with the dataset when sharing is on
         (which AI's advice works is one of the things the data should show)."""
         t = self.t
-        rule(box, t).pack(fill="x", padx=px(16))
+        rule(box, t).pack(fill="x", padx=sp("md"))
         r = frame(box, t, "surface1")
-        r.pack(fill="x", padx=px(16), pady=(px(8), px(12)))
+        r.pack(fill="x", padx=sp("md"), pady=(sp("sm"), sp("sm_plus")))
         label(r, t, "Changes suggested by", fg="text2", bg="surface1").pack(
-            side="left", padx=(0, px(12))
+            side="left", padx=(0, sp("sm_plus"))
         )
         current = (b.get("user") or {}).get("advice") or ""
         var = tk.StringVar(value=current or "—")
@@ -2995,17 +3176,21 @@ class App:
         }.get(status, ("idle", "N/A"))
         unit = f" {d.unit}" if d.unit != "%" else "%"
         label(grid, t, d.label, fg="text2", bg="surface1", anchor="w").grid(
-            row=row, column=0, sticky="w", pady=px(6)
+            row=row, column=0, sticky="w", pady=sp("sm")
         )
-        label(
+        a = label(
             grid, t, d.fmt(d.a) + unit, font="mono_sm", fg="text3", bg="surface1", anchor="e",
             width=11,
-        ).grid(row=row, column=1, sticky="e")  # fmt: skip
+        )  # fmt: skip
+        a.grid(row=row, column=1, sticky="e")
+        self._delta_a.append(a)
         label(grid, t, d.fmt(d.b) + unit, font="mono_sm", bg="surface1", anchor="e", width=11).grid(
-            row=row, column=2, sticky="e", padx=(px(8), px(16))
+            row=row, column=2, sticky="e", padx=(sp("sm"), sp("md"))
         )
         span = 1.0 if d.absolute else 25.0
-        DeltaBar(grid, t, d.change, status, span=span).grid(row=row, column=3, sticky="ew")
+        DeltaBar(grid, t, d.change, status, width=120, span=span).grid(
+            row=row, column=3, sticky="ew"
+        )
         label(
             grid,
             t,
@@ -3015,10 +3200,10 @@ class App:
             bg="surface1",
             anchor="e",
             width=9,
-        ).grid(row=row, column=4, sticky="e", padx=(px(12), px(12)))
+        ).grid(row=row, column=4, sticky="e", padx=(sp("sm_plus"), sp("sm_plus")))
         cell = frame(grid, t, "surface1")
         cell.grid(row=row, column=5, sticky="w")
-        Lamp(cell, t, level).pack(side="left", padx=(0, px(6)))
+        Lamp(cell, t, level).pack(side="left", padx=(0, sp("sm")))
         silk(
             cell,
             t,
@@ -3045,7 +3230,7 @@ class App:
         else:
             self.compare_scope.show(None, "READING FRAMES")
         try:
-            self.compare_scale.configure(text=self.compare_scope.scale_text())
+            self.compare_head.set_scale(self.compare_scope.scale_text())
         except (AttributeError, tk.TclError):
             pass
 
@@ -3114,30 +3299,30 @@ class App:
         """A bordered panel of key/value rows."""
         t = self.t
         box = frame(parent, t, "surface1", border="border")
-        box.pack(fill="x", pady=(0, px(16)))
+        box.pack(fill="x", pady=(0, sp("md")))
         head = frame(box, t, "surface1")
-        head.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
+        head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
         silk(head, t, title, bg="surface1").pack(side="left")
         if note:
             label(head, t, note, font="mono_xs", fg="text3", bg="surface1").pack(side="right")
         for i, (k, v) in enumerate(rows):
             if i:
-                rule(box, t).pack(fill="x", padx=px(16))
+                rule(box, t).pack(fill="x", padx=sp("md"))
             r = frame(box, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=px(8))
+            r.pack(fill="x", padx=sp("md"), pady=sp("sm"))
             r.columnconfigure(0, minsize=key_w)
             r.columnconfigure(1, weight=1)
             if mono and k not in ("Read from", "Source"):
                 key = label(r, t, k, font="mono_sm", fg="text2", bg="surface1", anchor="w")
             else:
                 key = silk(r, t, k, bg="surface1", anchor="w")
-            key.grid(row=0, column=0, sticky="nw", pady=(px(2), 0))
-            fg = "text4" if v in ("unknown", "?") else "text1"
+            key.grid(row=0, column=0, sticky="nw", pady=(sp("2xs"), 0))
+            fg = "text3" if v in ("unknown", "?") else "text1"  # read, so not text4
             prose = "body_sm" if not k else "mono_sm"  # a note, not a value
             RichText(r, t, v, font=prose, mono="mono_sm", fg=fg, mono_fg=fg).grid(
                 row=0, column=1, sticky="ew"
             )
-        frame(box, t, "surface1", height=px(6)).pack()
+        frame(box, t, "surface1", height=sp("sm")).pack()
         return box
 
     # --- a baseline's page: every row bound to it, against it ---------------------------------
@@ -3197,26 +3382,26 @@ class App:
 
         # verdict, and the reference it's measured against
         v = frame(page, t, "surface1", border="border")
-        v.pack(fill="x", pady=(0, px(16)))
+        v.pack(fill="x", pady=(0, sp("md")))
         head, sentence = feed.layer_verdict(ls)
         top = frame(v, t, "surface1")
-        top.pack(fill="x", padx=px(16), pady=(px(14), px(4)))
+        top.pack(fill="x", padx=sp("md"), pady=(sp("md"), sp("xs")))
         self._rich(top, head, "heading", "readout", "text1", "text1").pack(anchor="w")
         RichText(v, t, sentence, font="body_sm", mono="mono_sm").pack(
-            fill="x", padx=px(16), pady=(0, px(14))
+            fill="x", padx=sp("md"), pady=(0, sp("md"))
         )
         ref = frame(v, t, "surface1")
-        ref.pack(fill="x", padx=px(16), pady=(0, px(16)))
-        swatch(ref, t, "ref").pack(side="left", padx=(0, px(8)))
-        silk(ref, t, "Baseline", bg="surface1").pack(side="left", padx=(0, px(16)))
+        ref.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
+        swatch(ref, t, "ref").pack(side="left", padx=(0, sp("sm")))
+        silk(ref, t, "Baseline", bg="surface1").pack(side="left", padx=(0, sp("md")))
         for m, val in zip(ls.metrics, ls.base_values, strict=True):
             num, unit = feed.metric_text(m, val)
             silk(ref, t, feed.METRIC_SHORT.get(m, m), bg="surface1", fg="text3").pack(
-                side="left", padx=(0, px(6))
+                side="left", padx=(0, sp("sm"))
             )
             label(ref, t, num, font="mono_sm", bg="surface1").pack(side="left")
             label(ref, t, (" " if unit != "%" else "") + unit, font="mono_xs", fg="text3",
-                  bg="surface1").pack(side="left", padx=(0, px(20)))  # fmt: skip
+                  bg="surface1").pack(side="left", padx=(0, sp("lg")))  # fmt: skip
         runs = len(base.used_runs)
         label(ref, t, f"{runs} run{'s' if runs != 1 else ''}", font="mono_xs", fg="text3",
               bg="surface1").pack(side="right")  # fmt: skip
@@ -3228,9 +3413,9 @@ class App:
         # what the number columns leave (the bar a third, 64-320 px: a ±25% scale needs no
         # more); narrow, two lines a row: the name, then its numbers with the change and lamp
         p = frame(page, t, "surface1", border="border")
-        p.pack(fill="x", pady=(0, px(16)))
+        p.pack(fill="x", pady=(0, sp("md")))
         ph = frame(p, t, "surface1")
-        ph.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
+        ph.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
         silk(ph, t, "Against the baseline", bg="surface1").pack(side="left")
         if ls.decides:
             label(ph, t, f"by {ls.decides.lower()} · best first", font="mono_xs", fg="text3",
@@ -3240,7 +3425,7 @@ class App:
             avail = self.root.winfo_width() - self.rail_w - px(60)
         wide = self._layer_wide(ls, avail)
         self._layer_view = (ls, wide)
-        gap = px(12)
+        gap = sp("sm_plus")
         fixed = [px(44)] + [px(84)] * len(ls.metrics)  # runs, then each metric
         tail = [px(72) + gap, px(92) + gap]  # the change, the lamp and word
         k = len(fixed) + 1  # the bar's column (wide)
@@ -3255,7 +3440,7 @@ class App:
             return max(px(80), (widths(total)[0] if wide else total) - gap)
 
         table = frame(p, t, "surface1")
-        table.pack(fill="x", padx=px(16))
+        table.pack(fill="x", padx=sp("md"))
         table.columnconfigure(0, weight=1)
         if wide:
             for i, w in enumerate(fixed, start=1):
@@ -3283,10 +3468,10 @@ class App:
             heads = ["Setup", "Runs", *(feed.METRIC_SHORT.get(m, m) for m in ls.metrics)]
             for i, name in enumerate(heads):
                 silk(table, t, name, bg="surface1", fg="text3").grid(
-                    row=0, column=i, sticky="w" if i == 0 else "e", pady=(0, px(6))
+                    row=0, column=i, sticky="w" if i == 0 else "e", pady=(0, sp("sm"))
                 )
             silk(table, t, "Vs baseline", bg="surface1", fg="text3").grid(
-                row=0, column=k, columnspan=3, sticky="w", padx=(gap, 0), pady=(0, px(6))
+                row=0, column=k, columnspan=3, sticky="w", padx=(gap, 0), pady=(0, sp("sm"))
             )
         at = [1 if wide else 0]  # the next grid row
 
@@ -3306,7 +3491,7 @@ class App:
             bars: list[DeltaBar] = []
             name = frame(table, t, "surface1")
             name.grid(row=r, column=0, columnspan=1 if wide else cols, sticky="ew",
-                      pady=px(6) if wide else (px(6), px(4)))  # fmt: skip
+                      pady=sp("sm") if wide else (sp("sm"), sp("xs")))  # fmt: skip
             font = "body_sm" if s.kind in feed.TYPED else "mono_sm"
             fg = "text2" if row is None else "text1" if s.kind in feed.NAMED else "text2"
             title = label(name, t, s.name, font=font, fg=fg, bg="surface1", anchor="w",
@@ -3323,38 +3508,38 @@ class App:
                 if more:
                     cells.append(label(name, t, more, font="mono_xs", fg="text3", bg="surface1",
                                        anchor="w", justify="left", wraplength=first))  # fmt: skip
-                    cells[-1].pack(fill="x", pady=(px(2), 0))
+                    cells[-1].pack(fill="x", pady=(sp("2xs"), 0))
                     wraps.append(cells[-1])
             runs = str(len(s.used_runs))
             nums = [feed.metric_text(m, v)[0] for m, v in zip(ls.metrics, values, strict=True)]
             tone = "text2" if row is None else "text1"
             if wide:
                 cells.append(label(table, t, runs, font="mono_sm", fg="text3", bg="surface1"))
-                cells[-1].grid(row=r, column=1, sticky="ne", pady=px(6))
+                cells[-1].grid(row=r, column=1, sticky="ne", pady=sp("sm"))
                 for i, num in enumerate(nums, start=2):
                     cells.append(label(table, t, num, font="mono_sm", fg=tone, bg="surface1"))
-                    cells[-1].grid(row=r, column=i, sticky="ne", pady=px(6))
+                    cells[-1].grid(row=r, column=i, sticky="ne", pady=sp("sm"))
                 where = {"bar": (r, k), "change": (r, k + 1), "status": (r, k + 2)}
-                pad = px(6)
+                pad = sp("sm")
             else:  # the numbers on a line of their own, each with its silk label
                 line = frame(table, t, "surface1")
-                line.grid(row=r + 1, column=0, sticky="w", pady=(0, px(8)))
+                line.grid(row=r + 1, column=0, sticky="w", pady=(0, sp("sm")))
                 cells.append(line)
                 pairs = [("Runs", runs), *((feed.METRIC_SHORT.get(m, m), n)
                                            for m, n in zip(ls.metrics, nums, strict=True))]  # fmt: skip
                 for i, (key, num) in enumerate(pairs):
                     cells.append(silk(line, t, key, bg="surface1", fg="text3"))
-                    cells[-1].pack(side="left", padx=(0 if i == 0 else px(16), px(6)))
+                    cells[-1].pack(side="left", padx=(0 if i == 0 else sp("md"), sp("sm")))
                     cells.append(label(line, t, num, font="mono_sm", fg=tone, bg="surface1"))
                     cells[-1].pack(side="left")
                 where = {"change": (r + 1, 1), "status": (r + 1, 2)}
-                pad = (0, px(8))
+                pad = (0, sp("sm"))
             status = frame(table, t, "surface1")
             sr, sc = where["status"]
             status.grid(row=sr, column=sc, sticky="nw", pady=pad, padx=(gap, 0))
             cells.append(status)
             if row is None:
-                swatch(status, t, "ref").pack(side="left", padx=(0, px(6)))
+                swatch(status, t, "ref").pack(side="left", padx=(0, sp("sm")))
                 cells.append(silk(status, t, "Base", bg="surface1", fg="text3"))
                 cells[-1].pack(side="left")
             else:
@@ -3366,22 +3551,34 @@ class App:
                     bar = DeltaBar(table, t, row.change, row.status, width=48,
                                    span=1.0 if row.absolute else 25.0)  # fmt: skip
                     br, bc = where["bar"]
-                    bar.grid(row=br, column=bc, sticky="new", padx=(gap, 0), pady=px(9))
+                    bar.grid(
+                        row=br,
+                        column=bc,
+                        sticky="new",
+                        padx=(gap, 0),
+                        pady=pad + mid(t, "mono_sm", px(10)),
+                    )
                     bars.append(bar)
                 loud = row.status in ("better", "worse")
                 cells.append(label(table, t, row.change_text, font="mono_sm", bg="surface1",
                                    fg="text1" if loud else "text3"))  # fmt: skip
                 cr, cc = where["change"]
                 cells[-1].grid(row=cr, column=cc, sticky="ne", pady=pad, padx=(gap, 0))
-                Lamp(status, t, level).pack(side="left", padx=(0, px(6)), pady=(px(1), 0))
+                Lamp(status, t, level).pack(side="left", padx=(0, sp("sm")), pady=(0, 0))
                 cells.append(silk(status, t, word, bg="surface1",
                                   fg="text1" if loud else "text3"))  # fmt: skip
                 cells[-1].pack(side="left")
 
-            def paint(hover: bool, cells=cells, bars=bars) -> None:
+            # text3 falls under 4.5:1 on surface2: a hovered row lifts it to text2 (S1-02)
+            soft = [w for w in cells if isinstance(w, tk.Label)
+                    and str(w.cget("fg")).lower() == t.c["text3"].lower()]  # fmt: skip
+
+            def paint(hover: bool, cells=cells, bars=bars, soft=soft) -> None:
                 key = "surface2" if hover else "surface1"
                 for w in cells:
                     w.configure(bg=t.c[key])
+                for w in soft:
+                    w.configure(fg=t.c["text2" if hover else "text3"])
                 for bar in bars:
                     bar.set_bg(key)
 
@@ -3395,7 +3592,7 @@ class App:
         rule_row()
         for row in ls.rows:
             add(row.setup, row.values, row)
-        frame(p, t, "surface1", height=px(8)).pack()
+        frame(p, t, "surface1", height=sp("sm")).pack()
         self.page_profile.to_top()
 
     def _relayout_layer(self, _e=None) -> None:
@@ -3451,9 +3648,9 @@ class App:
 
         # the setup to play with
         box = frame(page, t, "surface1", border="border")
-        box.pack(fill="x", pady=(0, px(16)))
+        box.pack(fill="x", pady=(0, sp("md")))
         head = frame(box, t, "surface1")
-        head.pack(fill="x", padx=px(16), pady=(px(12), px(6)))
+        head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
         silk(head, t, "Your settings" if prof.chosen else "Best measured", bg="surface1").pack(
             side="left"
         )
@@ -3463,29 +3660,38 @@ class App:
             bg="surface1",
         ).pack(side="right")  # fmt: skip
         body = frame(box, t, "surface1")
-        body.pack(fill="x", padx=px(16), pady=(0, px(14)))
+        body.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
         mono = best.kind not in feed.TYPED
         label(
             body, t, best.name, font="mono" if mono else "subheading", bg="surface1", anchor="w"
         ).pack(fill="x")
         nums = frame(body, t, "surface1")
-        nums.pack(fill="x", pady=(px(10), px(8)))
+        nums.pack(fill="x", pady=(sp("sm"), sp("sm")))
         if h.metric:
             num, unit = feed.metric_text(h.metric, best.value)
             silk(nums, t, feed.METRIC_SHORT.get(h.metric, h.metric), bg="surface1").pack(
-                side="left", anchor="s", pady=(0, px(5)), padx=(0, px(10))
+                side="left",
+                anchor="s",
+                pady=(0, baseline_gap(t, "readout", "label")),
+                padx=(0, sp("sm")),
             )
             label(nums, t, num, font="readout", bg="surface1").pack(side="left", anchor="s")
             label(nums, t, " " + unit, font="mono_xs", fg="text3", bg="surface1").pack(
-                side="left", anchor="s", pady=(0, px(4))
+                side="left", anchor="s", pady=(0, baseline_gap(t, "readout", "mono_xs"))
             )
         if prof.best_status not in ("base", "na"):
             level = {"better": "ok", "worse": "warn"}.get(prof.best_status, "idle")
-            fg = {"better": "success", "worse": "warning"}.get(prof.best_status, "text3")
             vs = frame(nums, t, "surface1")
-            vs.pack(side="left", anchor="s", padx=(px(16), 0), pady=(0, px(5)))
-            Lamp(vs, t, level).pack(side="left", padx=(0, px(6)))
-            label(vs, t, prof.best_change, font="mono_sm", fg=fg, bg="surface1").pack(side="left")
+            vs.pack(
+                side="left",
+                anchor="s",
+                padx=(sp("md"), 0),
+                pady=(0, baseline_gap(t, "readout", "mono_sm")),
+            )
+            Lamp(vs, t, level).pack(side="left", padx=(0, sp("sm")))
+            label(vs, t, prof.best_change, font="mono_sm", fg="text1", bg="surface1").pack(
+                side="left"
+            )
             label(vs, t, "  vs the base", font="caption", fg="text3", bg="surface1").pack(
                 side="left"
             )
@@ -3527,12 +3733,16 @@ class App:
 
         # each tested change, from the setup before
         p = frame(page, t, "surface1", border="border")
-        p.pack(fill="x", pady=(0, px(16)))
+        p.pack(fill="x", pady=(0, sp("md")))
         ph = frame(p, t, "surface1")
-        ph.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
+        ph.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
         silk(ph, t, "Changes tested", bg="surface1").pack(side="left")
         label(
-            ph, t, "against its baseline or the setup before", font="mono_xs", fg="text3",
+            ph,
+            t,
+            "against its baseline or the setup before",
+            font="mono_xs",
+            fg="text3",
             bg="surface1",
         ).pack(side="right")
         if not prof.tested:
@@ -3541,25 +3751,27 @@ class App:
                 "Change one setting at a time and capture the same scene again: each change"
                 " and what it did on this PC shows up here.",
                 fg="text3", bg="surface1",
-            ).pack(fill="x", padx=px(16), pady=(0, px(14)))  # fmt: skip
+            ).pack(fill="x", padx=sp("md"), pady=(0, sp("md")))  # fmt: skip
         grid = frame(p, t, "surface1")
-        grid.pack(fill="x", padx=px(16), pady=(0, px(10)))
+        grid.pack(fill="x", padx=sp("md"), pady=(0, sp("sm")))
         grid.columnconfigure(1, weight=1)
         for i, tc in enumerate(prof.tested):
             level = {"better": "ok", "worse": "warn"}.get(tc.status, "idle")
-            fg = {"better": "success", "worse": "warning"}.get(tc.status, "text3")
-            Lamp(grid, t, level).grid(row=i, column=0, sticky="w", padx=(0, px(10)), pady=px(5))
+            fg = "text3" if tc.status not in ("better", "worse") else "text2"
+            Lamp(grid, t, level).grid(
+                row=i, column=0, sticky="w", padx=(0, sp("sm")), pady=mid(t, "body_sm", px(8))
+            )
             font = "body_sm" if tc.kind in feed.TYPED else "mono_sm"
             label(grid, t, tc.name, font=font, bg="surface1", anchor="w").grid(
                 row=i, column=1, sticky="ew"
             )
             label(grid, t, tc.change, font="mono_sm", fg=fg, bg="surface1", anchor="e").grid(
-                row=i, column=2, sticky="e", padx=(px(12), 0)
+                row=i, column=2, sticky="e", padx=(sp("sm_plus"), 0)
             )
             label(
                 grid, t, f"×{tc.runs[0]} → ×{tc.runs[1]}", font="mono_xs", fg="text3",
                 bg="surface1", anchor="e",
-            ).grid(row=i, column=3, sticky="e", padx=(px(16), 0))  # fmt: skip
+            ).grid(row=i, column=3, sticky="e", padx=(sp("md"), 0))  # fmt: skip
 
         if prof.settings:
             self._section_box(
@@ -3580,7 +3792,7 @@ class App:
             )
         for n in notes:
             RichText(page, t, n, font="caption", fg="text3", bg="background").pack(
-                fill="x", pady=(px(2), 0)
+                fill="x", pady=(sp("2xs"), 0)
             )
         self.page_profile.to_top()
 
@@ -3595,7 +3807,7 @@ class App:
             p.pack_forget()
             return
         head = frame(p, t, "surface1")
-        head.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
+        head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
         silk(head, t, "Runs", bg="surface1").pack(side="left")
         used = len(s.used_runs)
         note = (
@@ -3604,16 +3816,16 @@ class App:
         label(head, t, note, font="mono_xs", fg="text3", bg="surface1").pack(side="right")
         # a table across the panel: text columns left, numbers right, status last (lamp + word)
         grid = frame(p, t, "surface1")
-        grid.pack(fill="x", padx=px(16), pady=(0, px(10)))
+        grid.pack(fill="x", padx=sp("md"), pady=(0, sp("sm")))
         cols = ("Started", "Length", "Average", "1% low", "Hitches", "")
         for c, name in enumerate(cols):
             grid.columnconfigure(c, weight=2 if c == 0 else 1 if c < 5 else 0)
             if name:
                 silk(grid, t, name, bg="surface1", fg="text3").grid(
-                    row=0, column=c, sticky="w" if c == 0 else "e", pady=(0, px(6)),
-                    padx=(0, px(20) if c == 4 else 0),
+                    row=0, column=c, sticky="w" if c == 0 else "e", pady=(0, sp("sm")),
+                    padx=(0, sp("lg") if c == 4 else 0),
                 )  # fmt: skip
-        rule(grid, t).grid(row=1, column=0, columnspan=len(cols), sticky="ew", pady=(0, px(2)))
+        rule(grid, t).grid(row=1, column=0, columnspan=len(cols), sticky="ew", pady=(0, sp("2xs")))
         for i, ((folder, r), ok) in enumerate(zip(reversed(s.runs), reversed(s.used)), start=2):
             st = r["analysis"]["stats"]
             cells = [
@@ -3627,13 +3839,13 @@ class App:
             for c, text in enumerate(cells):
                 w = label(grid, t, text, font="mono_sm", fg="text1" if ok else "text3",
                           bg="surface1")  # fmt: skip
-                w.grid(row=i, column=c, sticky="w" if c == 0 else "e", pady=px(4),
-                       padx=(0, px(20) if c == 4 else 0))  # fmt: skip
+                w.grid(row=i, column=c, sticky="w" if c == 0 else "e", pady=sp("xs"),
+                       padx=(0, sp("lg") if c == 4 else 0))  # fmt: skip
                 widgets.append(w)
             status = frame(grid, t, "surface1")
             status.grid(row=i, column=5, sticky="w")
             lamp = Lamp(status, t, "ok" if ok else "warn")
-            lamp.pack(side="left", padx=(0, px(6)))
+            lamp.pack(side="left", padx=(0, sp("sm")))
             word = silk(status, t, "Counts" if ok else "Left out", bg="surface1",
                         fg="text3" if ok else "text2")  # fmt: skip
             word.pack(side="left")
@@ -3641,23 +3853,29 @@ class App:
             for w in widgets:
                 w.bind("<Button-3>", lambda e, f=folder: self._run_menu(e, s, f))
                 w.bind("<Double-1>", lambda _e, f=folder: _open(f))
+
+        def warning(text: str) -> None:
+            # a warning lamp and a text1 sentence: status colours never colour text (S1-04)
+            r = frame(p, t, "surface1")
+            r.pack(fill="x", padx=sp("md"), pady=(0, sp("sm_plus")))
+            Lamp(r, t, "warn").pack(side="left", anchor="n", pady=(mid(t, "body_sm", px(8)), 0),
+                                    padx=(0, sp("sm")))  # fmt: skip
+            RichText(r, t, text, fg="text1", bg="surface1").pack(side="left", fill="x",
+                                                                 expand=True)  # fmt: skip
+
         if s.spread:
-            RichText(
-                p, t,
+            warning(
                 "These runs disagree beyond run-to-run noise and none stands out. Run the scene"
-                " once more, or take a run out if something changed between them.",
-                fg="warning", bg="surface1",
-            ).pack(fill="x", padx=px(16), pady=(0, px(12)))  # fmt: skip
+                " once more, or take a run out if something changed between them."
+            )
         if s.mixed:
             what = ", ".join(f"{k} {a} → {b}" for k, a, b in s.mixed[:3])
             more = f" and {len(s.mixed) - 3} more" if len(s.mixed) > 3 else ""
-            RichText(
-                p, t,
+            warning(
                 f"Not the same in every run: {what}{more}. A bundle's numbers mean most when its"
-                " runs are repeats of one setup.",
-                fg="warning", bg="surface1",
-            ).pack(fill="x", padx=px(16), pady=(0, px(12)))  # fmt: skip
-        p.pack(fill="x", pady=(0, px(16)), before=self.scope_panel)
+                " runs are repeats of one setup."
+            )
+        p.pack(fill="x", pady=(0, sp("md")), before=self.scope_panel)
 
     def _run_menu(self, event, s: feed.Setup, folder: Path) -> None:
         m = self._menu()
@@ -4021,14 +4239,16 @@ class App:
         self._show_hotkey_note()
 
     def _show_hotkey_note(self) -> None:
-        text, color = self.hotkey_note
+        text, _color = self.hotkey_note
         try:
-            self.hotkey_label.configure(text=text, fg=self.t.c[color])
+            self.hotkey_label.set(text)
             if text:
-                self.hotkey_label.grid()
+                self.hotkey_note_box.grid()
             else:
-                self.hotkey_label.grid_remove()
-        except tk.TclError:
+                self.hotkey_note_box.grid_remove()
+            # the field says it too: an error border while the key is refused
+            self.hotkey_box.state(["invalid"] if text else ["!invalid"])
+        except (tk.TclError, AttributeError):
             pass
         self._paint_capture_more()
 
@@ -4065,13 +4285,9 @@ class App:
             busy = self.setup_issue[0] == "info"
             self.status_lamp.set("info" if busy else "warn")
             set_silk(self.status_word, "Setup")
-            label(
-                hint,
-                t,
-                self.setup_issue[1] if busy else "Finish the setup below to record.",
-                font="caption",
-                fg="text3",
-            ).pack(side="left")
+            text = self.setup_issue[1] if busy else "Finish the setup below to record."
+            # numbers in Plex Mono, even in the hint ("Downloading PresentMon 2.6.0")
+            self._rich(hint, text, "caption", "mono_xs", "text3", "text1").pack(side="left")
             self.start_btn.set_text("Start capture")
         elif state == "recording" and self.recorder:
             secs, length = self.recorder.elapsed(), self.recorder.length_s
@@ -4084,13 +4300,17 @@ class App:
             KeyCap(hint, t, key).pack(side="left")
             label(hint, t, " to stop", font="caption", fg="text3").pack(side="left")
             self.start_btn.set_text("Stop capture")
+            self.start_btn.set_enabled(True)
         elif state in ("stopping", "analyzing"):
             self.status_lamp.set("info")
             set_silk(self.status_word, "Analyzing")
             label(
                 hint, t, "Stopping PresentMon and reading the frames.", font="caption", fg="text3"
             ).pack(side="left")
-            self.start_btn.set_text("Analyzing")
+            # a click would do nothing while the frames are read: the button keeps its label
+            # and goes dim (it loses its yellow) until the capture is done (design audit S3-02)
+            self.start_btn.set_text("Start capture")
+            self.start_btn.set_enabled(False)
         else:
             self.status_lamp.set("ok")
             set_silk(self.status_word, "Ready")
@@ -4104,13 +4324,13 @@ class App:
             tag = self.benchmark_var.get().strip()
             if tag:
                 what += " of "
-            label(hint, t, f" in game to start {what}", font="caption", fg="text3").pack(
-                side="left"
-            )
+            self._rich(hint, f" in game to start {what}", "caption", "mono_xs", "text3",
+                       "text1").pack(side="left")  # fmt: skip
             if tag:  # the tag the run will get, in the user's words
                 label(hint, t, self._fit(tag, "caption", px(220)), font="caption",
                       fg="text1").pack(side="left")  # fmt: skip
             self.start_btn.set_text("Start capture")
+            self.start_btn.set_enabled(self.setup_issue is None)
         self.draw_progress()
 
     def draw_progress(self) -> None:
@@ -4224,7 +4444,9 @@ class App:
                 self.share_var.set(False)  # turning it on again starts over with a new ID
                 self.settings["share"] = False
                 save_settings(self.settings)
-                self.show_note(f"Deleted {n} shared item{'s' if n != 1 else ''}. Sharing is off.", "")
+                self.show_note(
+                    f"Deleted {n} shared item{'s' if n != 1 else ''}. Sharing is off.", ""
+                )
             self.share_status = self._share_status()
             self._render_foot()
         elif kind == "trace":
@@ -4273,7 +4495,9 @@ class App:
             note or f"{what} copied to the clipboard.", f"{len(self.shown_text):,} chars"
         )
 
-    def show_note(self, text: str, detail: str = "") -> None:
+    def show_note(self, text: str, detail: str = "", level: str = "ok") -> None:
+        """A short confirmation in the action row; its lamp says how it went (a failure is
+        never a green lamp: design audit S3-01)."""
         t = self.t
         for child in self.note.winfo_children():
             child.destroy()
@@ -4282,15 +4506,15 @@ class App:
             bg=t.c["surface1"],
             highlightthickness=1,
             highlightbackground=t.c["border_visible"],
-            padx=px(12),
-            pady=px(7),
+            padx=sp("sm_plus"),
+            pady=sp("sm"),
         )
         box.pack()
-        Lamp(box, t, "ok").pack(side="left", padx=(0, px(10)))
-        label(box, t, text, bg="surface1").pack(side="left")
+        Lamp(box, t, level).pack(side="left", padx=(0, sp("sm")))
+        self._rich(box, text, "body_sm", "mono_sm", "text1", "text1").pack(side="left")
         if detail:
             label(box, t, detail, font="mono_xs", fg="text3", bg="surface1").pack(
-                side="left", padx=(px(10), 0)
+                side="left", padx=(sp("sm"), 0)
             )
         if self.note_job:
             self.root.after_cancel(self.note_job)
@@ -4348,15 +4572,18 @@ class TextDialog:
         """The text entered (may be empty), or None when cancelled."""
         t, root = app.t, app.root
         win = tk.Toplevel(root, bg=t.c["background"])
+        win.withdraw()  # placed over the window first, then shown (it flashed at 0, 0)
         win.title(title)
         win.transient(root)
         win.resizable(False, False)
         win.bind("<Map>", lambda e: e.widget is win and theme.set_title_bar(win, t.dark, t.c))
         body = frame(win, t)
-        body.pack(fill="both", padx=px(20), pady=(px(18), px(16)))
-        label(body, t, title, font="subheading", anchor="w").pack(fill="x")
-        label(body, t, prompt, fg="text2", wraplength=px(380), justify="left", anchor="w").pack(
-            fill="x", pady=(px(6), px(14))
+        body.pack(fill="both", padx=sp("lg"), pady=(sp("md"), sp("md")))
+        # the prompt's measure: 392 px between 24 px sides is the modal's 440 px
+        tk.Frame(body, width=px(392), height=0, bg=t.c["background"]).pack(anchor="w")
+        app._rich(body, title, "subheading", "mono", "text1", "text1").pack(anchor="w")
+        RichText(body, t, prompt, fg="text2", bg="background").pack(
+            fill="x", pady=(sp("sm"), sp("md"))
         )
         var = tk.StringVar(value=initial)
         if choices:
@@ -4372,20 +4599,31 @@ class TextDialog:
             win.destroy()
 
         row = frame(body, t)
-        row.pack(fill="x", pady=(px(16), 0))
+        row.pack(fill="x", pady=(sp("md"), 0))
         FlatButton(row, t, "Save", lambda: done(var.get().strip()), "primary", small=True).pack(
             side="right"
         )
         FlatButton(row, t, "Cancel", lambda: done(None), "ghost", small=True).pack(
-            side="right", padx=(0, px(8))
+            side="right", padx=(0, sp("sm"))
         )
         win.bind("<Return>", lambda _e: done(var.get().strip()))
         win.bind("<Escape>", lambda _e: done(None))
         win.protocol("WM_DELETE_WINDOW", lambda: done(None))
-        win.update_idletasks()
-        x = root.winfo_rootx() + (root.winfo_width() - win.winfo_reqwidth()) // 2
-        y = root.winfo_rooty() + (root.winfo_height() - win.winfo_reqheight()) // 3
-        win.geometry(f"+{max(0, x)}+{max(0, y)}")
+
+        def place() -> None:
+            # centred over the window a third of the way down: read both after layout, or the
+            # dialog lands at the screen's corner (design audit S4-08)
+            root.update_idletasks()
+            win.update_idletasks()
+            w = win.winfo_width() if win.winfo_ismapped() else win.winfo_reqwidth()
+            h = win.winfo_height() if win.winfo_ismapped() else win.winfo_reqheight()
+            x = root.winfo_rootx() + (root.winfo_width() - w) // 2
+            y = root.winfo_rooty() + (root.winfo_height() - h) // 3
+            win.geometry(f"+{max(0, x)}+{max(0, y)}")
+
+        place()
+        win.deiconify()
+        win.after_idle(place)
         field.focus_set()
         field.select_range(0, "end")
         field.icursor("end")

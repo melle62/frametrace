@@ -280,7 +280,7 @@ def test_window_smoke(tk_root, tmp_path, monkeypatch):
         app.channel_chips["ch1"][0].event_generate("<Button-1>")
         assert app.scope_scale.cget("text") == app.scope.scale_text()
     # labels someone reads are text3 or stronger; text4 (2.9:1 on panels) is for disabled text
-    for w in (app.count_label, app.col_value, app.col_delta_name, app.tab_hint):
+    for w in (app.count_label, app.col_value, app.col_delta_name, *app.tab_hint.winfo_children()):
         assert str(w.cget("fg")).lower() == app.t.c["text3"].lower()
     app.tabs.select("Report")
     assert app.shown_text == report.render(app.current_result())
@@ -309,10 +309,29 @@ def test_window_smoke(tk_root, tmp_path, monkeypatch):
         app.t.name == "light"
         and json.loads((tmp_path / "settings.json").read_text())["theme"] == "light"
     )
+    # light mode: the primary button stays yellow under the pointer (brass under black text
+    # read 2.1:1), and the rail's value column holds a value as printed, separator and all
+    app.start_btn.set_enabled(True)
+    app.start_btn._hover(True)
+    assert app.start_btn.cget("bg").lower() == app.t.c["trace_hover"].lower() == "#f6cb33"
+    app.start_btn._hover(False)
+    value_w, _ = app._rail_widths()
+    assert value_w >= app.t.fonts["mono_sm"].measure("1,021.8")
+    # a note's lamp says how it went: a failure is never a green lamp
+    app.show_note("Couldn't save 1 of 2.", "", level="error")
+    lamps = [w for w in app.note.winfo_children()[0].winfo_children() if w.winfo_class() == "Frame"]
+    assert lamps and lamps[0].cget("bg").lower() == app.t.c["error"].lower()
     app.theme_var.set("dark")  # the top bar's switch
     app.toggle_theme()
     assert app.t.name == "dark"
     app.on_close()
+
+
+def test_hotkeys_in_prose_are_set_like_numbers():
+    """F-keys and chords are Plex Mono like numbers; a lone capital or Ctrl+click isn't."""
+    found = summary.number_runs("Press F10 to stop. Ctrl+G groups, Ctrl+Shift+F12 too.")
+    assert [p for p, n in found if n] == ["F10", "Ctrl+G", "Ctrl+Shift+F12"]
+    assert not [p for p, n in summary.number_runs("Ctrl+click A, then P95 and F1x") if n]
 
 
 def test_numbers_in_prose_are_found_with_their_units():

@@ -23,11 +23,12 @@ FR_PRIVATE = 0x10
 
 DARK = {
     "background": "#141413", "surface1": "#1C1C1A", "surface2": "#252522", "surface3": "#3A3A36",
-    "border": "#252522", "border_visible": "#3A3A36",
+    "border": "#252522", "border_visible": "#3A3A36", "border_control": "#6A6862",
     "text1": "#ECEAE4", "text2": "#A8A59D", "text3": "#8C8A83", "text4": "#66645E",
-    "accent": "#F5C518", "accent_hover": "#F6CB33", "accent_pressed": "#C9A10E",
-    "accent_subtle": "#2B2203", "on_accent": "#141413", "trace": "#F5C518",
+    "accent": "#F5C518", "accent_hover": "#F6CB33", "accent_subtle": "#2B2203",
+    "on_accent": "#141413", "trace": "#F5C518", "trace_hover": "#F6CB33", "trace_pressed": "#C9A10E",
     "ch1": "#F5C518", "ch2": "#35C4DC", "ch3": "#E0559F",
+    "ch1_text": "#F5C518", "ch2_text": "#35C4DC", "ch3_text": "#E0559F",
     "screen": "#141413", "graticule": "#252522", "screen_text": "#8C8A83", "hitch": "#F0883E",
     "ref": "#A8A59D", "ref_line": "#66645E",  # a baseline layer's guide: REF, quieter
     "success": "#3FB950", "warning": "#F0883E", "error": "#F2555A",
@@ -36,9 +37,10 @@ DARK = {
 LIGHT = {
     **DARK,
     "background": "#F7F6F2", "surface1": "#ECEAE4", "surface2": "#DFDDD6", "surface3": "#C8C5BC",
-    "border": "#DFDDD6", "border_visible": "#C8C5BC",
+    "border": "#DFDDD6", "border_visible": "#C8C5BC", "border_control": "#88867F",
     "text1": "#141413", "text2": "#3A3A36", "text3": "#66645E", "text4": "#A8A59D",
-    "accent": "#7F6100", "accent_hover": "#5E4800", "accent_subtle": "#FEF9E7",
+    "accent": "#7F6100", "accent_hover": "#5E4800", "accent_subtle": "#FEF9E7",  # hover: text only
+    "ch1_text": "#7F6100", "ch2_text": "#0B7385", "ch3_text": "#B02F74",
     "ref_line": "#A8A59D",
     "success": "#1F7A33", "warning": "#A9541A", "error": "#B42328",
     "success_bg": "#EAF7EC", "warning_bg": "#FDF1E8", "error_bg": "#FDECEC",
@@ -73,7 +75,21 @@ TYPE = {
     "readout_sm": ("mono_medium", 16),  # a readout that would not fit its tile
     "wordmark": ("sans_semibold", 12),
 }
-SPACE = {"2xs": 2, "xs": 4, "sm": 8, "md": 16, "lg": 24, "xl": 32, "2xl": 48}
+# The model's spacing steps (design-model.yaml tokens.spacing). Layout code reads them with
+# sp(); a pixel literal for padding or a gap is a bug (design audit S2-01).
+SPACE = {
+    "2xs": 2, "xs": 4, "sm": 8, "sm_plus": 12, "md": 16, "lg": 24, "xl": 32, "2xl": 48,
+    "3xl": 64, "4xl": 96,
+}  # fmt: skip
+# Desktop control sizes still open (design audit S2-03, S1-22, S3-13): the model says 36px
+# buttons and fields and a 48px top bar; the window ships these. One place to change them.
+CONTROL = {
+    "button": (14, 7),  # side, top/bottom padding of a large FlatButton: 34px tall
+    "button_small": (10, 4),  # 28px tall
+    "field": (8, 5),  # ttk entry and combobox padding: 31-32px tall
+    "tab": (8, 8),  # gap above, gap under a tab's label: a 33px bar
+    "top_bar": 52,
+}
 
 # Tk scales fonts (points) with the monitor's DPI but not pixel sizes. px() scales the
 # structural sizes (window, rail, scope, bars) by the same factor, so a 125% or 150%
@@ -104,6 +120,11 @@ def scale_for(dpi: float) -> float:
 def px(value: float) -> int:
     """A pixel size from the design, scaled for the display."""
     return round(value * SCALE)
+
+
+def sp(step: str) -> int:
+    """A spacing step from the model ('xs', 'sm', 'sm_plus', 'md' ...), scaled for the display."""
+    return px(SPACE[step])
 
 
 def track(text: str) -> str:
@@ -147,6 +168,19 @@ class Theme:
     @property
     def dark(self) -> bool:
         return self.name == "dark"
+
+
+def font_families(root: tk.Misc) -> dict[str, tuple[str, bool]]:
+    """Each type role's family and whether it is the design's face (False: a fallback)."""
+    import tkinter.font as tkfont
+
+    available = set(tkfont.families(root))
+    out = {}
+    for role, (fam, _size) in TYPE.items():
+        options = FAMILIES[fam]
+        chosen = next((f for f in options if f in available), options[-1])
+        out[role] = (chosen, chosen == options[0])
+    return out
 
 
 def make_fonts(root: tk.Misc) -> dict[str, tkfont.Font]:
@@ -198,27 +232,26 @@ def apply(root: tk.Tk, name: str = "dark", fonts: dict | None = None) -> Theme:
         arrowcolor=c["text3"],
         font=fonts["body_sm"],
     )
+    side, top = CONTROL["field"]
     field = {
         "fieldbackground": c["background"],
         "foreground": c["text1"],
-        "bordercolor": c["border_visible"],
+        "bordercolor": c["border_control"],  # 3:1 against the panel (WCAG 1.4.11)
         "lightcolor": c["background"],
         "darkcolor": c["background"],
-        "padding": (8, 5),
+        "padding": (px(side), px(top)),
     }
+    # a refused value (the hotkey) shows an error border; hover lifts the edge to text3
+    edge = [("invalid", c["error"]), ("focus", c["accent"]), ("hover", c["text3"])]
     style.configure("TEntry", **field)
-    style.map(
-        "TEntry",
-        bordercolor=[("focus", c["accent"]), ("hover", c["text4"])],
-        lightcolor=[("focus", c["background"])],
-    )
+    style.map("TEntry", bordercolor=edge, lightcolor=[("focus", c["background"])])
     style.configure("Mono.TEntry", **field, font=fonts["mono_sm"])
-    style.map("Mono.TEntry", bordercolor=[("focus", c["accent"]), ("hover", c["text4"])])
+    style.map("Mono.TEntry", bordercolor=edge)
     # the arrow is a chevron inside the field, not a raised button with its own border
     style.configure("TCombobox", **field, background=c["background"])
     style.map(
         "TCombobox",
-        bordercolor=[("focus", c["accent"]), ("hover", c["text4"])],
+        bordercolor=edge,
         fieldbackground=[("readonly", c["background"]), ("disabled", c["surface1"])],
         foreground=[("disabled", c["text4"])],
         # a picked value isn't text to select: clam would paint it as a selection, and white
@@ -262,19 +295,31 @@ def apply(root: tk.Tk, name: str = "dark", fonts: dict | None = None) -> Theme:
         darkcolor=c["surface2"],
         arrowcolor=c["text3"],
         gripcount=0,
-        arrowsize=10,
+        arrowsize=px(10),
     )
     style.map("Vertical.TScrollbar", background=[("active", c["surface3"])])
     root.option_add("*TCombobox*Listbox.background", c["surface1"])
     root.option_add("*TCombobox*Listbox.foreground", c["text1"])
     root.option_add("*TCombobox*Listbox.selectBackground", c["surface2"])
     root.option_add("*TCombobox*Listbox.selectForeground", c["text1"])
-    root.option_add("*TCombobox*Listbox.font", fonts["mono_sm"])
+    # words in Plex Sans; the hotkey and length lists switch their own list to mono (list_font)
+    root.option_add("*TCombobox*Listbox.font", fonts["body_sm"])
     root.option_add("*TCombobox*Listbox.borderWidth", 0)
     # after a pick, the field lets go: no selected text, and no focus ring left lit while the
     # user goes on clicking rows (the yellow ring is for the field being used)
     root.bind_class("TCombobox", "<<ComboboxSelected>>", _settle, add="+")
     return Theme(name, c, fonts)
+
+
+def list_font(combo, font) -> None:
+    """Set the font of one combobox's dropdown list (the hotkey and length lists are mono)."""
+    import tkinter
+
+    try:
+        popdown = combo.tk.eval(f"ttk::combobox::PopdownWindow {combo}")
+        combo.tk.call(f"{popdown}.f.l", "configure", "-font", font)
+    except tkinter.TclError:  # an older Tk without the popdown helper keeps the default
+        pass
 
 
 def _chevron_image(root: tk.Misc, color: str):
@@ -305,7 +350,7 @@ def _chevron_element(root: tk.Misc, style, name: str, c: dict) -> str:
             ("pressed", images[1]),
             ("hover", images[1]),
             sticky="",
-            padding=(px(4), 0, px(6), 0),
+            padding=(sp("xs"), 0, sp("sm"), 0),
         )
         setattr(root, f"_frametrace_{element}", images)  # Tk keeps only a reference
     return element
