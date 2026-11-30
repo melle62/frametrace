@@ -394,6 +394,20 @@ def test_aggregate_counts_only_trusted_one_change_runs(tmp_path):
     assert "RTX 4070 Ti SUPER (2560×1440)" in text
 
 
+def test_aggregate_names_the_games_resolution_on_the_display():
+    on_display = capture()  # the display is 2560 × 1440; no resolution in the settings
+    assert aggregate.resolution(on_display) == "2560×1440"
+    stretched = capture(settings=[("defaultres", "1920"), ("defaultresheight", "1440")])
+    assert aggregate.resolution(stretched) == "1920×1440 on 2560×1440"
+    native = capture(settings=[("defaultres", "2560"), ("defaultresheight", "1440")])
+    assert aggregate.resolution(native) == "2560×1440"
+    no_display = copy.deepcopy(stretched)
+    no_display["system"]["displays"] = []
+    assert aggregate.resolution(no_display) == "1920×1440"
+    no_display["game_settings"] = None
+    assert aggregate.resolution(no_display) == "?"
+
+
 def test_aggregate_writes_between_the_markers_and_checks(tmp_path, monkeypatch):
     skill = tmp_path / "skills" / "frametrace-cs2" / "SKILL.md"
     skill.parent.mkdir(parents=True)

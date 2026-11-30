@@ -38,7 +38,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from frametrace import feed, quality, share, skill_index, summary
+from frametrace import feed, gamesettings, quality, share, skill_index, summary
 
 SKILLS = ROOT / "skills"
 DATASET_URL = "https://github.com/melle62/frametrace-data"
@@ -192,7 +192,7 @@ class Judged:
     pair: quality.Pair
     exe: str
     gpu: str
-    resolution: str
+    resolution: str  # resolution(): the game's on the display's, or the display's
     benchmark: str = ""  # the user's tag for the scene, "" when untagged
 
     @property
@@ -200,11 +200,22 @@ class Judged:
         return len(self.a) > 1 or len(self.b) > 1
 
 
+def resolution(result: dict) -> str:
+    """Where a capture was measured: the game's own resolution when its settings say, on the
+    display it ran on when that differs ("1920×1440 on 2560×1440"), else the display's."""
+    disp = quality.main_display(result)
+    shown = f"{disp.get('width')}×{disp.get('height')}" if disp.get("width") else None
+    game = gamesettings.resolution((result.get("game_settings") or {}).get("settings"))
+    played = f"{game[0]}×{game[1]}" if game else None
+    if played and shown and played != shown:
+        return f"{played} on {shown}"
+    return played or shown or "?"
+
+
 def judge(ds: Dataset) -> tuple[list[Judged], dict[str, quality.Contributor]]:
     judged = []
     for who, a, b in candidate_pairs(ds):
         ra, rb = ds.result(who, a), ds.result(who, b)
-        disp = quality.main_display(rb)
         judged.append(
             Judged(
                 who,
@@ -213,7 +224,7 @@ def judge(ds: Dataset) -> tuple[list[Judged], dict[str, quality.Contributor]]:
                 quality.judge_pair(ra, rb),
                 _exe(rb),
                 quality.main_gpu(rb).get("name") or "?",
-                f"{disp.get('width')}×{disp.get('height')}" if disp.get("width") else "?",
+                resolution(rb),
                 summary.benchmark(rb) or "",
             )
         )
