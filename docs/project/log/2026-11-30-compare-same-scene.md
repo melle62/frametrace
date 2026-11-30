@@ -1,4 +1,4 @@
-# Warn on a comparison of two scenes and don't share it
+# Warn on a comparison of two scenes and don't share it (#38)
 
 - Why: the 2026-11-30 evening report (app idea 1, PR #37). Someone shared `223627` (Mirage) ~
   `005544` (Dust) as a comparison, "B is worse". `aggregate.py` already ignores such pairs, but
