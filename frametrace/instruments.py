@@ -593,6 +593,13 @@ def _fmt_num(v: float) -> str:
     return f"{v:g}"
 
 
+def _robust_max(values: list[float | None]) -> float:
+    """A series' top without its top 1% of buckets, like the band's (one spike can't squash
+    the rest)."""
+    vs = sorted(v for v in values if v is not None)
+    return vs[min(len(vs) - 1, int(len(vs) * 0.99))] if vs else 0.0
+
+
 class Scope(tk.Canvas):
     """The frame screen. Dark in both modes.
 
@@ -608,8 +615,8 @@ class Scope(tk.Canvas):
     lines.
     """
 
-    GAP = 14  # between the panes, so the FPS pane's 0 and the frame-time top label clear
-    SPLIT_EXTRA = 126  # what the FPS pane adds to the height: two 128 px panes at 184 + 126
+    GAP = 16  # between the panes, on the 8 px grid: the FPS pane's 0 and "4 ms" never touch
+    SPLIT_EXTRA = 128  # what the FPS pane adds: 184 + 128 = two 128 px panes of 4 × 32 px
 
     def __init__(self, parent, t: Theme, height=200):
         super().__init__(parent, height=px(height), bg=t.c["screen"], highlightthickness=0, bd=0)
@@ -646,12 +653,29 @@ class Scope(tk.Canvas):
     def split(self) -> bool:
         return self.channels["fps"]
 
+    def peak_ms(self) -> float:
+        """What the frame-time pane has to show: only the channels that are on. With CH1
+        hidden, GPU and CPU busy get the whole pane instead of the bottom fifth of a screen
+        sized for a band that isn't drawn. REF is a median line, so its median sets its part."""
+        tr, ref = self.trace, self.ref
+        peaks = []
+        if tr is not None:
+            if self.channels["ch1"]:
+                peaks.append(tr.peak_ms())
+            for key, values in (("ch2", tr.gpu), ("ch3", tr.cpu)):
+                if self.channels[key]:
+                    peaks.append(_robust_max(values))
+            if not any(peaks):  # every ms channel off: keep the screen CH1 would have
+                peaks.append(tr.peak_ms())
+        if ref is not None:
+            peaks.append(max((v for v in ref.p50 if v is not None), default=0.0))
+        return max(peaks, default=0.0) or 4.0
+
     def scale(self) -> tuple[float, float, float]:
         """(ms per division, seconds per division, seconds across) for the caption."""
         tr, ref = self.trace, self.ref
-        peak = max((x.peak_ms() for x in (tr, ref) if x), default=4.0)
         dur = max((x.duration_s for x in (tr, ref) if x), default=100.0)
-        return nice_div(peak), nice_time_step(dur) / 2, dur
+        return nice_div(self.peak_ms()), nice_time_step(dur) / 2, dur
 
     def fps_div(self) -> float:
         """FPS per division: A and B share one FPS scale, like they share one ms scale."""

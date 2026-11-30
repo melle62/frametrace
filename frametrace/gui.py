@@ -878,9 +878,9 @@ class App:
             if self.scope.has(key):
                 self.scope.toggle(key)
                 self._paint_channels()
-                if key == "fps":  # the title and the scale name the FPS pane
+                if key == "fps":  # the title names the FPS pane
                     self._set_scope_title()
-                    self._set_scale(self.scope.scale_text())
+                self._set_scale(self.scope.scale_text())  # each pane fits what's shown
 
         for w in (f, sw, lab):
             w.bind("<Button-1>", flip)

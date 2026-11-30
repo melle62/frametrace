@@ -68,9 +68,12 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   `200 FPS/div · 1 ms/div · …`). The FPS line is each trace bucket's frames over the time
   they took (`trace.json` format 2 adds `fps`; a format-1 trace is rebuilt from its CSV, or
   without one its FPS comes from 1000 / median). An `FPS` chip hides the pane; Compare draws
-  REF A under B in both panes. Not checked on Windows yet: the panes at 100%, 125% and 150%,
-  the axis labels in real Plex Mono, the README images (`tools/window_shots.py docs/images
-  --readme` on the dev PC; this Linux Tk can't load Plex).
+  REF A under B in both panes. Each pane fits only the channels that are on (CH1 hidden: GPU
+  and CPU busy fill the frame-time pane). Checked on the dev PC (2026-11-30, Claude through
+  the desktop app, 100%, 1440p, real Plex): both panes and their labels, the chips, Compare
+  with real CS2 captures, dark and light. Not checked on Windows yet: 125% and 150%, the
+  visible-channel fit (added after that check), the README images (`tools/window_shots.py
+  docs/images --readme` on the dev PC; this Linux Tk can't load Plex).
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).

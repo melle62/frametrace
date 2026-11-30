@@ -276,6 +276,9 @@ def test_window_smoke(tk_root, tmp_path, monkeypatch):
     assert "FPS/div" not in app.scope_scale.cget("text")
     fps_chip.event_generate("<Button-1>")
     assert app.scope.split and "FPS/div" in app.scope_scale.cget("text")
+    for _ in range(2):  # the header's scale follows every channel, not only FPS
+        app.channel_chips["ch1"][0].event_generate("<Button-1>")
+        assert app.scope_scale.cget("text") == app.scope.scale_text()
     app.tabs.select("Report")
     assert app.shown_text == report.render(app.current_result())
     app.select(app.captures[1][0], add=True)
@@ -441,6 +444,18 @@ def test_instruments_on_tk(tk_root):
     assert "FPS/div" not in scope.scale_text() and not any("FPS" in s for s in texts())
     assert scope.panes(0, 100) == (None, (0, 100)) and markers() == (len(few.hitches), 0)
     scope.toggle("fps")
+    # the frame-time pane fits the channels that are on: with CH1 and CH3 hidden, GPU busy
+    # gets the pane instead of the bottom of a screen sized for a band that isn't drawn
+    wide = trace.build(make_rows(n=6000, ft=2.0, jitter=0.6), buckets=100)
+    scope.show(wide)
+    div_all = scope.scale()[0]
+    scope.toggle("ch1")
+    scope.toggle("ch3")
+    assert scope.scale()[0] < div_all
+    scope.toggle("ch2")  # nothing in the pane: it keeps CH1's screen
+    assert scope.scale()[0] == div_all
+    for key in ("ch1", "ch2", "ch3"):
+        scope.toggle(key)
     # every axis label stays on the screen, "1600 FPS" included
     scope.place(x=0, y=0, width=800, height=split_height)
     scope.show(trace.build(make_rows(n=60000, ft=0.83), buckets=100))
