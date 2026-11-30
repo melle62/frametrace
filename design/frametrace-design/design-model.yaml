@@ -278,6 +278,7 @@ components:
     divisions: "4 down. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line"
     scale: "mono caption beside the panel legend: 1 ms/div · 10 s/div · 99.0 s"
     layers: "hitch markers, CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (1px)"
+    hitches: "every hitch marked (a dashed {warning} line while 20 or fewer, a 6px {warning} rug on the top edge above that); only the worst 20 get a tick to their value, dimmed CH1 with the worst at full CH1, a caret when off the screen"
     trace_width: 1.5
     legend: "CH1 FRAME TIME (yellow), CH2 GPU BUSY (cyan), CH3 CPU BUSY of the presenting thread (magenta)"
     line_caps: "butt"
@@ -335,6 +336,7 @@ components:
   baseline_page:
     source: "derived"
     order: "header (baseline name, benchmark, changes, runs, time span, goal), verdict (how many rows beat the baseline, the best one, the rest by status; the baseline's own numbers on a REF line), ranking (baseline first, then every bound row best first for the goal: runs, Average, 1% low, the goal's metric, a diverging bar, change, lamp + word, and what it changed from the baseline)"
+    narrow: "under 720px of page a row is two lines: name with change and lamp, then silk + mono value pairs"
     justified_by: "A tuning session is one question: which change helped. The page answers it in one table, measured against the reference the user chose."
   text_dialog:
     source: "derived"

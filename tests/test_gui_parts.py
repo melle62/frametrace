@@ -329,6 +329,7 @@ def test_system_sections_split_settings():
 
 
 def test_instruments_on_tk(tk_root):
+    from frametrace import instruments
     from frametrace.instruments import RichText, Scope, ThinScrollbar
 
     t = theme.apply(tk_root, "dark")
@@ -360,6 +361,41 @@ def test_instruments_on_tk(tk_root):
         r["ms_gpu_busy"] = None
     scope.show(trace.build(rows, buckets=100))
     assert not scope.has("ch2")
+
+    # hitch markers: a dashed line per hitch while there are few, a rug on the top edge when
+    # there are many, so a hitchy run doesn't hatch the trace
+    def markers():
+        lines = [i for i in scope.find_all() if scope.type(i) == "line"]
+        dashed = [i for i in lines if scope.itemcget(i, "dash")]
+        rug = [i for i in lines if scope.itemcget(i, "fill").lower() == t.c["hitch"].lower()]
+        return len(dashed), len(rug)
+
+    scope.place(x=0, y=0, width=800, height=300)
+    tk_root.update()
+    few = trace.build(make_rows(n=6000, ft=2.0, spikes_every=1500), buckets=100)
+    scope.show(few)
+    assert 0 < len(few.hitches) <= instruments.HITCH_TICKS
+    assert markers() == (len(few.hitches), 0)
+    many = trace.build(make_rows(n=6000, ft=2.0, spikes_every=100), buckets=100)
+    scope.show(many)
+    assert len(many.hitches) > instruments.HITCH_TICKS
+    assert markers() == (0, len(many.hitches))
+
+
+def test_menu_dims_disabled_entries(tk_root):
+    from frametrace import gui
+
+    m = gui.Menu(tk_root, quiet="#66645e", tearoff=0)
+    sub = gui.Menu(m, quiet="#66645e", tearoff=0)
+    m.add_command(label="Bundle", state="disabled")
+    m.add_command(label="Rename")
+    m.add_separator()
+    m.add_cascade(label="Move to", menu=sub)
+    sub.add_command(label="Benchmark map", state="disabled")
+    m.dim()  # what opening it does
+    assert str(m.entrycget(0, "foreground")) == "#66645e"
+    assert str(m.entrycget(1, "foreground")) == ""  # enabled entries keep the menu's colour
+    assert str(sub.entrycget(0, "foreground")) == "#66645e"
 
 
 def _saved_captures(root, n=3, apps=("cs2.exe", "cs2.exe", "DayZ_x64.exe")):

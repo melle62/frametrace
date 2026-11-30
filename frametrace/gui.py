@@ -85,6 +85,35 @@ LENGTHS = ["10", "20", "30", "60", "90", "100", "120", "180", "300"]
 RAIL_MIN, RAIL_MAX = 280, 640  # the rail's width range, 100% pixels
 TABS = ["Summary", "Report", "Game", "System", "Compare"]
 LAYER_PAGE = "baseline:"  # profile_key for a baseline's page: LAYER_PAGE + its id
+LAYER_WIDE = 720  # px: a baseline's page shows its table one line a row from this width
+
+
+class Menu(tk.Menu):
+    """A context menu. Windows draws a disabled entry in the menu's foreground until it's
+    hovered, so it looked clickable: before the menu opens, each disabled entry (in its
+    submenus too) gets the quiet foreground itself."""
+
+    def __init__(self, master, quiet: str, **kw):
+        super().__init__(master, **kw)
+        self.quiet = quiet
+
+    def dim(self) -> None:
+        end = self.index("end")
+        for i in range(0 if end is None else end + 1):
+            if self.type(i) not in ("command", "cascade", "checkbutton", "radiobutton"):
+                continue
+            if str(self.entrycget(i, "state")) == "disabled":
+                self.entryconfigure(i, foreground=self.quiet)
+            if self.type(i) == "cascade" and self.entrycget(i, "menu"):
+                sub = self.nametowidget(self.entrycget(i, "menu"))
+                if isinstance(sub, Menu):
+                    sub.dim()
+
+    def tk_popup(self, x, y, entry="") -> None:
+        self.dim()
+        super().tk_popup(x, y, entry)
+
+
 GOAL_LABELS = {g.label: g.key for g in goals.GOALS.values()}
 NOTE_MS = 2000  # how long a confirmation stays up
 
@@ -626,6 +655,7 @@ class App:
         self.tabs.pack(fill="x", padx=gutter)
         self.tab_hint = silk(self.tabs.extra, t, "", fg="text4")
         self.tab_hint.pack(side="right")
+        self.tabs.bind("<Configure>", lambda _e: self._fit_hint(), add="+")
 
         actions = frame(main, t)
         actions.pack(side="bottom", fill="x", padx=gutter, pady=(px(10), px(16)))
@@ -679,8 +709,14 @@ class App:
         self.page_text = frame(self.pages, t)
         well = frame(self.page_text, t, border="border")
         sb = ThinScrollbar(self.page_text, t, lambda *a: self.text.yview(*a))
-        sb.pack(side="right", fill="y", padx=(px(8), 0))
-        well.pack(side="left", fill="both", expand=True)
+        # about 110 characters a line at most: on a wide screen a full-width line can't be read
+        well.pack_propagate(False)
+        well.pack(side="left", fill="y")
+        sb.pack(side="left", fill="y", padx=(px(8), 0))
+        self.page_text.bind(
+            "<Configure>",
+            lambda e: well.configure(width=max(px(200), min(e.width - px(16), px(920)))),
+        )
         self.text = tk.Text(
             well, wrap="word", font=t.fonts["mono_sm"], bg=t.c["background"], fg=t.c["text1"],
             insertbackground=t.c["text1"], selectbackground=t.c["accent_subtle"],
@@ -703,6 +739,7 @@ class App:
         self.page_game = ScrollFrame(self.pages, t)
         self.page_compare = ScrollFrame(self.pages, t)
         self.page_profile = ScrollFrame(self.pages, t)
+        self.page_profile.bind("<Configure>", self._relayout_layer, add="+")
         self.compare_scope: Scope | None = None
         self.shown = "Summary"
         self.shown_text = ""
@@ -754,13 +791,16 @@ class App:
         self.scope_panel = s
         sh = frame(s, t, "surface1")
         sh.pack(fill="x", padx=px(16), pady=(px(12), px(10)))
+        self.scope_head = sh
+        # the chips pack first so a narrow panel never clips them; the scale steps aside
+        self.channel_chips: dict[str, tuple] = {}
+        for key, name in (("ch3", "CH3 CPU"), ("ch2", "CH2 GPU"), ("ch1", "CH1 FRAME")):
+            self._channel_toggle(sh, key, name).pack(side="right", padx=(px(6), 0))
         self.scope_title = silk(sh, t, "Frame time", bg="surface1")
         self.scope_title.pack(side="left")
         self.scope_scale = label(sh, t, "", font="mono_xs", fg="text3", bg="surface1")
         self.scope_scale.pack(side="left", padx=(px(12), 0))
-        self.channel_chips: dict[str, tuple] = {}
-        for key, name in (("ch3", "CH3 CPU"), ("ch2", "CH2 GPU"), ("ch1", "CH1 FRAME")):
-            self._channel_toggle(sh, key, name).pack(side="right", padx=(px(6), 0))
+        sh.bind("<Configure>", lambda _e: self._fit_scope_head(), add="+")
         self.scope = Scope(s, t, height=184)
         self.scope.pack(fill="x", padx=px(16))
         self.scope_notes = frame(s, t, "surface1")
@@ -1848,7 +1888,8 @@ class App:
         n = len(layer.setups)
         m.add_command(label="Open the baseline's page",
                       command=lambda: self.open_profile(LAYER_PAGE + layer.id))  # fmt: skip
-        m.add_command(label="Show the baseline run", command=lambda: self.select(layer.base.key, False))
+        m.add_command(label="Show the baseline run",
+                      command=lambda: self.select(layer.base.key, False))  # fmt: skip
         m.add_command(label="Rename the baseline…",
                       command=lambda: self.rename_capture(layer.base.key))  # fmt: skip
         m.add_separator()
@@ -1868,10 +1909,11 @@ class App:
             m.grab_release()
 
     def _unbound(self, h: feed.Heading, layer: feed.Layer) -> list[feed.Setup]:
-        """The heading's rows of the baseline's game that no baseline holds: what a session
-        group's "measure the rest against it" binds."""
-        game = exe_of(layer.base)
-        return [s for s in h.setups if s.layer is None and exe_of(s) == game]
+        """The heading's rows that no baseline holds and that can be measured against this one
+        (same game, benchmark, display and about the same length): what "measure the rest
+        against it" binds. Under a game heading that is the session's scene, not every run."""
+        base = layer.base.result
+        return [s for s in h.setups if s.layer is None and feed.comparable(base, s.result)]
 
     def _benchmark_menu(self, parent: tk.Menu, folders: list[Path]) -> tk.Menu:
         """Tag runs with a benchmark: an existing tag, a new one, or none. A tick marks the
@@ -1914,10 +1956,11 @@ class App:
 
     def _menu(self, parent=None) -> tk.Menu:
         t = self.t
-        return tk.Menu(
-            parent or self.root, tearoff=0, bg=t.c["surface1"], fg=t.c["text1"], bd=1,
-            relief="flat", activebackground=t.c["surface2"], activeforeground=t.c["text1"],
-            disabledforeground=t.c["text4"], font=t.fonts["body_sm"], activeborderwidth=0,
+        return Menu(
+            parent or self.root, quiet=t.c["text4"], tearoff=0, bg=t.c["surface1"],
+            fg=t.c["text1"], bd=1, relief="flat", activebackground=t.c["surface2"],
+            activeforeground=t.c["text1"], disabledforeground=t.c["text4"],
+            font=t.fonts["body_sm"], activeborderwidth=0,
         )  # fmt: skip
 
     def _group_menu(self, event, h: feed.Heading) -> None:
@@ -2297,6 +2340,7 @@ class App:
         else:
             hint = "Ctrl+click a second capture to compare"
         set_silk(self.tab_hint, hint)
+        self._fit_hint()
         self.folder_btn.set_enabled(True)
         self.copy_btn.set_enabled(bool(result))
         if self.tabs.current not in ("Summary",) and (
@@ -2337,6 +2381,7 @@ class App:
 
     def fill_summary(self, result: dict | None, busy: str | None) -> None:
         t = self.t
+        self.split_legend.unbind("<Configure>")
         for child in self.split_legend.winfo_children():
             child.destroy()
         if busy:
@@ -2358,7 +2403,7 @@ class App:
             self._fill_scope_notes(None)
             self.runs_panel.pack_forget()
             set_silk(self.scope_title, "Frame time · live")
-            self.scope_scale.configure(text="")
+            self._set_scale("")
             self._paint_channels()
             return
         self._show_split(False)
@@ -2386,7 +2431,7 @@ class App:
             self._fill_scope_notes(None)
             self.runs_panel.pack_forget()
             set_silk(self.scope_title, "Frame time")
-            self.scope_scale.configure(text="")
+            self._set_scale("")
             self._paint_channels()
             return
 
@@ -2395,9 +2440,10 @@ class App:
         b = result["analysis"]["bottleneck"]
         if b.get("available"):
             self.split.set(b["gpu_pct"], b["cpu_pct"], b["wait_pct"])
+            items = []
             for key, name, pct, why in summary.split_legend(result):
                 item = frame(self.split_legend, t, "surface1")
-                item.pack(side="left", padx=(0, px(24)))
+                items.append(item)
                 swatch(item, t, key).pack(side="left", padx=(0, px(6)))
                 label(item, t, name, font="caption", fg="text3", bg="surface1").pack(side="left")
                 label(item, t, f"{pct:.0f}%", font="mono_xs", bg="surface1").pack(
@@ -2407,6 +2453,7 @@ class App:
                     label(item, t, why, font="mono_xs", fg="text3", bg="surface1").pack(
                         side="left", padx=(px(8), 0)
                     )
+            self._flow(self.split_legend, items, px(24))
         else:
             self.split.set(0, 0, 0)
             silk(self.split_legend, t, "No GPU busy data", bg="surface1", fg="text4").pack(
@@ -2512,6 +2559,63 @@ class App:
         self.copy_btn.set_text("Copy comparison" if name == "Compare" else "Copy report")
         self.compare_btn.set_enabled(bool(self.compare_keys()) and name != "Compare")
 
+    def _fit_hint(self) -> None:
+        """The hint beside the tabs shows only when it fits whole: a clipped hint reads wrong."""
+        width = self.tabs.winfo_width()
+        if width <= 1:
+            return
+        tabs = sum(lab.master.winfo_reqwidth() + px(24) for lab, _ in self.tabs.tabs.values())
+        fits = tabs + self.tab_hint.winfo_reqwidth() <= width
+        if fits and not self.tab_hint.winfo_manager():
+            self.tab_hint.pack(side="right")
+        elif not fits and self.tab_hint.winfo_manager():
+            self.tab_hint.pack_forget()
+
+    def _fit_scope_head(self) -> None:
+        """The scope's scale (ms/div, s/div, length) shows only when it fits beside the title
+        and the channel chips: the chips are controls, the scale is a footnote."""
+        sh = self.scope_head
+        width = sh.winfo_width()
+        if width <= 1:
+            return
+        chips = sum(w.winfo_reqwidth() + px(6) for w in sh.pack_slaves()
+                    if w not in (self.scope_title, self.scope_scale))  # fmt: skip
+        need = chips + self.scope_title.winfo_reqwidth() + px(12)
+        fits = bool(self.scope_scale.cget("text")) and (
+            need + self.scope_scale.winfo_reqwidth() <= width
+        )
+        if fits and not self.scope_scale.winfo_manager():
+            self.scope_scale.pack(side="left", padx=(px(12), 0), after=self.scope_title)
+        elif not fits and self.scope_scale.winfo_manager():
+            self.scope_scale.pack_forget()
+
+    def _set_scale(self, text: str) -> None:
+        self.scope_scale.configure(text=text)
+        self._fit_scope_head()
+
+    def _flow(self, box: tk.Frame, items: list[tk.Widget], gap: int) -> None:
+        """Items in a row, or one under another when the row doesn't fit the box."""
+        state: dict = {"stacked": None}
+
+        def lay(_e=None) -> None:
+            if not all(w.winfo_exists() for w in items):  # redrawn since: a newer lay() rules
+                return
+            need = sum(w.winfo_reqwidth() for w in items) + gap * (len(items) - 1)
+            stacked = need > box.winfo_width() > 1
+            if stacked == state["stacked"]:
+                return
+            state["stacked"] = stacked
+            for w in items:
+                w.pack_forget()
+            for i, w in enumerate(items):
+                if stacked:
+                    w.pack(side="top", anchor="w", pady=(0 if i == 0 else px(4), 0))
+                else:
+                    w.pack(side="left", padx=(0 if i == 0 else gap, 0))
+
+        box.bind("<Configure>", lay)
+        lay()
+
     def compare_keys(self) -> list[Path]:
         """The two rows Compare shows: the two selected, or one row bound to a baseline with
         that baseline (A). Empty when there's nothing to compare."""
@@ -2571,11 +2675,22 @@ class App:
                 setup = setup.parent  # the bundle, shown by its newest run's trace
             named = setup and setup.kind in feed.NAMED
             mono = setup and setup.kind in ("settings", "system")
-            label(
+            # the value packs first and the name wraps beside it, so a long name never covers
+            # the number; the meta line cuts with an ellipsis before "avg FPS"
+            value = label(line, t, f"{s['avg_fps']:.1f}", font="mono_sm", bg="surface1")
+            value.pack(side="right", anchor="n")
+            title = label(
                 line, t, setup.name if named else summary.title(res),
-                font="mono_sm" if mono else "body_sm", bg="surface1",
-            ).pack(side="left")  # fmt: skip
-            label(line, t, f"{s['avg_fps']:.1f}", font="mono_sm", bg="surface1").pack(side="right")
+                font="mono_sm" if mono else "body_sm", bg="surface1", justify="left",
+                anchor="w",
+            )  # fmt: skip
+            title.pack(side="left", fill="x", expand=True, anchor="w")
+            line.bind(
+                "<Configure>",
+                lambda e, n=title, v=value: n.configure(
+                    wraplength=max(px(80), e.width - v.winfo_reqwidth() - px(12))
+                ),
+            )
             st = res.get("stack")
             when, secs = summary.when(cap.get("started")), f"{s['duration_s']:.0f} s"
             meta = (
@@ -2585,8 +2700,16 @@ class App:
             )
             row2 = frame(chip, t, "surface1")
             row2.pack(fill="x", padx=px(16), pady=(px(2), px(12)))
-            label(row2, t, meta, font="mono_xs", fg="text3", bg="surface1").pack(side="left")
-            label(row2, t, "avg FPS", font="mono_xs", fg="text3", bg="surface1").pack(side="right")
+            unit = label(row2, t, "avg FPS", font="mono_xs", fg="text3", bg="surface1")
+            unit.pack(side="right")
+            info = label(row2, t, meta, font="mono_xs", fg="text3", bg="surface1")
+            info.pack(side="left")
+            row2.bind(
+                "<Configure>",
+                lambda e, i=info, u=unit, m=meta: i.configure(
+                    text=self._fit(m, "mono_xs", e.width - u.winfo_reqwidth() - px(12))
+                ),
+            )
 
         # verdict
         goal, target = report.resolve_goal(b, self.goal_key(), self.target_fps())
@@ -2657,7 +2780,9 @@ class App:
         ).pack(side="right")
         grid = frame(d, t, "surface1")
         grid.pack(fill="x", padx=px(16), pady=(0, px(12)))
-        grid.columnconfigure(0, weight=1)
+        # the bar takes the spare width, so on a wide window the numbers stay by their names
+        grid.columnconfigure(0, minsize=px(150))
+        grid.columnconfigure(3, weight=1, minsize=px(120))
         heads = ("A", "B", "", "Change", "")
         row = 0
         for col, text in enumerate(heads, start=1):
@@ -2868,7 +2993,7 @@ class App:
             row=row, column=2, sticky="e", padx=(px(8), px(16))
         )
         span = 1.0 if d.absolute else 25.0
-        DeltaBar(grid, t, d.change, status, span=span).grid(row=row, column=3)
+        DeltaBar(grid, t, d.change, status, span=span).grid(row=row, column=3, sticky="ew")
         label(
             grid,
             t,
@@ -3086,7 +3211,8 @@ class App:
         if not ls.rows:
             return
 
-        # the ranking: every bound row against the baseline
+        # the ranking: every bound row against the baseline. Wide, one line a row and the bar
+        # takes the spare width; narrow, the name on top and the numbers on a line under it
         p = frame(page, t, "surface1", border="border")
         p.pack(fill="x", pady=(0, px(16)))
         ph = frame(p, t, "surface1")
@@ -3095,42 +3221,53 @@ class App:
         if ls.decides:
             label(ph, t, f"by {ls.decides.lower()} · best first", font="mono_xs", fg="text3",
                   bg="surface1").pack(side="right")  # fmt: skip
-        widths = [px(44)] + [px(84)] * len(ls.metrics) + [px(132), px(72), px(92)]
+        avail = self.page_profile.winfo_width()
+        if avail <= 1:  # not drawn yet: the window less the rail and the gutters
+            avail = self.root.winfo_width() - self.rail_w - px(60)
+        wide = avail >= px(LAYER_WIDE)
+        self._layer_view = (ls, wide)
+        fixed = [px(44)] + [px(84)] * len(ls.metrics)
 
         def grid_row(parent, bg: str) -> tk.Frame:
             r = frame(parent, t, bg)
-            r.columnconfigure(0, weight=1)
-            for i, w in enumerate(widths, start=1):
-                r.columnconfigure(i, minsize=w)
+            if wide:
+                r.columnconfigure(0, weight=1, minsize=px(200))
+                for i, w in enumerate(fixed, start=1):
+                    r.columnconfigure(i, minsize=w)
+                k = len(fixed) + 1
+                r.columnconfigure(k, weight=2, minsize=px(64))  # the bar
+                r.columnconfigure(k + 1, minsize=px(72))
+                r.columnconfigure(k + 2, minsize=px(92))
+            else:
+                r.columnconfigure(0, weight=1)
             return r
 
-        heads = grid_row(p, "surface1")
-        heads.pack(fill="x", padx=px(16), pady=(0, px(6)))
-        names = ["Setup", "Runs", *(feed.METRIC_SHORT.get(m, m) for m in ls.metrics)]
-        for i, name in enumerate(names):
-            silk(heads, t, name, bg="surface1", fg="text4").grid(
-                row=0, column=i, sticky="w" if i == 0 else "e"
+        if wide:
+            heads = grid_row(p, "surface1")
+            heads.pack(fill="x", padx=px(16), pady=(0, px(6)))
+            names = ["Setup", "Runs", *(feed.METRIC_SHORT.get(m, m) for m in ls.metrics)]
+            for i, name in enumerate(names):
+                silk(heads, t, name, bg="surface1", fg="text4").grid(
+                    row=0, column=i, sticky="w" if i == 0 else "e"
+                )
+            silk(heads, t, "Vs baseline", bg="surface1", fg="text4").grid(
+                row=0, column=len(names), columnspan=3, sticky="w", padx=(px(12), 0)
             )
-        silk(heads, t, "Vs baseline", bg="surface1", fg="text4").grid(
-            row=0, column=len(names), columnspan=3, sticky="w", padx=(px(12), 0)
-        )
         rule(p, t).pack(fill="x", padx=px(16))
 
         def add(s: feed.Setup, values, row: feed.LayerRow | None) -> None:
             body = grid_row(p, "surface1")
             body.pack(fill="x", padx=px(16))
             cells: list[tk.Widget] = [body]
+            bars: list[DeltaBar] = []
             name = frame(body, t, "surface1")
-            name.grid(row=0, column=0, sticky="ew", pady=px(6))
-            line = frame(name, t, "surface1")
-            line.pack(fill="x")
+            name.grid(row=0, column=0, columnspan=1 if wide else 3, sticky="ew", pady=px(6))
             font = "body_sm" if s.kind in feed.TYPED else "mono_sm"
             fg = "text2" if row is None else "text1" if s.kind in feed.NAMED else "text2"
-            cells += [name, line]
-            title = label(line, t, s.name, font=font, fg=fg, bg="surface1", anchor="w",
+            title = label(name, t, s.name, font=font, fg=fg, bg="surface1", anchor="w",
                           justify="left")  # fmt: skip
-            title.pack(side="left")
-            cells.append(title)
+            title.pack(fill="x")
+            cells += [name, title]
             wraps = [title]  # the name and its changes wrap to the column, never clip
             if row is not None:  # what it changed from the baseline, when the name hides some
                 more = ""
@@ -3147,17 +3284,33 @@ class App:
                 "<Configure>",
                 lambda e, ws=wraps: [w.configure(wraplength=max(px(80), e.width)) for w in ws],
             )
-            cells.append(label(body, t, str(len(s.used_runs)), font="mono_sm", fg="text3",
-                               bg="surface1"))  # fmt: skip
-            cells[-1].grid(row=0, column=1, sticky="ne", pady=px(6))
-            for i, (m, val) in enumerate(zip(ls.metrics, values, strict=True), start=2):
-                num, _unit = feed.metric_text(m, val)
-                cells.append(label(body, t, num, font="mono_sm", bg="surface1",
-                                   fg="text2" if row is None else "text1"))  # fmt: skip
-                cells[-1].grid(row=0, column=i, sticky="ne", pady=px(6))
-            k = len(ls.metrics) + 2
+            runs = str(len(s.used_runs))
+            nums = [feed.metric_text(m, v)[0] for m, v in zip(ls.metrics, values, strict=True)]
+            tone = "text2" if row is None else "text1"
+            if wide:
+                cells.append(label(body, t, runs, font="mono_sm", fg="text3", bg="surface1"))
+                cells[-1].grid(row=0, column=1, sticky="ne", pady=px(6))
+                for i, num in enumerate(nums, start=2):
+                    cells.append(label(body, t, num, font="mono_sm", fg=tone, bg="surface1"))
+                    cells[-1].grid(row=0, column=i, sticky="ne", pady=px(6))
+                k = len(ls.metrics) + 2
+                where = {"bar": (0, k), "change": (0, k + 1), "status": (0, k + 2)}
+            else:  # the numbers on a line of their own, each with its silk label
+                line = frame(body, t, "surface1")
+                line.grid(row=1, column=0, sticky="w", pady=(0, px(8)))
+                cells.append(line)
+                pairs = [("Runs", runs), *((feed.METRIC_SHORT.get(m, m), n)
+                                           for m, n in zip(ls.metrics, nums, strict=True))]  # fmt: skip
+                for i, (key, num) in enumerate(pairs):
+                    cells.append(silk(line, t, key, bg="surface1", fg="text4"))
+                    cells[-1].pack(side="left", padx=(0 if i == 0 else px(16), px(6)))
+                    cells.append(label(line, t, num, font="mono_sm", fg=tone, bg="surface1"))
+                    cells[-1].pack(side="left")
+                where = {"change": (1, 1), "status": (1, 2)}
             status = frame(body, t, "surface1")
-            status.grid(row=0, column=k + 2, sticky="nw", pady=px(6), padx=(px(12), 0))
+            r, c = where["status"]
+            status.grid(row=r, column=c, sticky="nw", pady=px(6) if wide else (0, px(8)),
+                        padx=(px(12), 0))  # fmt: skip
             cells.append(status)
             if row is None:
                 swatch(status, t, "ref").pack(side="left", padx=(0, px(6)))
@@ -3168,25 +3321,31 @@ class App:
                     "better": ("ok", "Better"), "worse": ("warn", "Worse"),
                     "same": ("idle", "Same"),
                 }.get(row.status, ("idle", "n/a"))  # fmt: skip
-                bar = DeltaBar(body, t, row.change, row.status, width=120,
-                               span=1.0 if row.absolute else 25.0)  # fmt: skip
-                bar.grid(row=0, column=k, sticky="n", padx=(px(12), 0), pady=px(9))
+                if wide:
+                    bar = DeltaBar(body, t, row.change, row.status, width=120,
+                                   span=1.0 if row.absolute else 25.0)  # fmt: skip
+                    r, c = where["bar"]
+                    bar.grid(row=r, column=c, sticky="new", padx=(px(12), 0), pady=px(9))
+                    bars.append(bar)
                 loud = row.status in ("better", "worse")
                 cells.append(label(body, t, row.change_text, font="mono_sm", bg="surface1",
                                    fg="text1" if loud else "text3"))  # fmt: skip
-                cells[-1].grid(row=0, column=k + 1, sticky="ne", pady=px(6))
+                r, c = where["change"]
+                cells[-1].grid(row=r, column=c, sticky="ne", pady=px(6) if wide else (0, px(8)),
+                               padx=(px(12), 0))  # fmt: skip
                 Lamp(status, t, level).pack(side="left", padx=(0, px(6)), pady=(px(1), 0))
                 cells.append(silk(status, t, word, bg="surface1",
                                   fg="text1" if loud else "text3"))  # fmt: skip
                 cells[-1].pack(side="left")
-                cells.append(bar)
 
-            def paint(hover: bool, cells=cells) -> None:
-                col = t.c["surface2" if hover else "surface1"]
+            def paint(hover: bool, cells=cells, bars=bars) -> None:
+                key = "surface2" if hover else "surface1"
                 for w in cells:
-                    w.configure(bg=col)
+                    w.configure(bg=t.c[key])
+                for bar in bars:
+                    bar.set_bg(key)
 
-            for w in cells:
+            for w in [*cells, *bars]:
                 w.bind("<Enter>", lambda _e: paint(True), add="+")
                 w.bind("<Leave>", lambda _e: paint(False), add="+")
                 w.bind("<Button-1>", lambda _e, k=s.key: self.select(k, add=False))
@@ -3198,6 +3357,15 @@ class App:
             add(row.setup, row.values, row)
         frame(p, t, "surface1", height=px(8)).pack()
         self.page_profile.to_top()
+
+    def _relayout_layer(self, _e=None) -> None:
+        """Redraw a baseline's page when the window crosses the wide/narrow width."""
+        view = getattr(self, "_layer_view", None)
+        if not view or self.shown != "Baseline":
+            return
+        wide = self.page_profile.winfo_width() >= px(LAYER_WIDE)
+        if wide != view[1]:
+            self.fill_layer(view[0])
 
     # --- the game profile and a stack's runs ---------------------------------------------------
 
@@ -3523,12 +3691,12 @@ class App:
             self._show_trace(self.traces[folder])
             return
         self.scope.show(None, "READING FRAMES")
-        self.scope_scale.configure(text="")
+        self._set_scale("")
         self._request_trace(folder)
 
     def _show_trace(self, tr: tracemod.Trace | None) -> None:
         self.scope.show(tr, "" if tr else "NO TRACE FOR THIS CAPTURE")
-        self.scope_scale.configure(text=self.scope.scale_text())
+        self._set_scale(self.scope.scale_text())
         self._paint_channels()
 
     def _request_trace(self, folder: Path) -> None:

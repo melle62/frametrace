@@ -36,3 +36,22 @@
   gained "Measure the rest of <heading> against it", for a group that is one session. Shot
   `baseline-page`; components.md section 50, design-model `baseline_page`. `pytest` 159 pass,
   11 skip (with `xvfb-run`: 169 pass, 1 skip).
+- Design audit (Melvin: "You can control my pc and do a full design audit on the app"): Claude
+  went through every view of the running app on the dev PC (dark, 1440p, 100%, narrow and wide
+  windows) and fixed what it found. Menus: `gui.Menu.dim` gives disabled entries `--text4`
+  before a menu opens (Windows drew them like enabled ones until hovered). The benchmark
+  combobox: no selection highlight after a pick (`theme._settle`). The scope: every hitch is
+  still marked, but above 20 as a rug of short ticks on the top edge; only the worst 20 get a
+  tick to their value, dimmed, the worst one full CH1, with a caret when off the screen
+  (`instruments.HITCH_TICKS`); the channel chips keep their room and the scale steps aside when
+  it doesn't fit. The baseline header's "Measure the rest" counts only rows on the baseline's
+  benchmark, display and length (`feed.comparable`). Compare: the delta bars stretch with the
+  panel, the A/B chips wrap a long name beside the value and cut the time line before
+  `avg FPS`. The Report tab's text is at most 920 px wide with its scrollbar beside it. The tab
+  hint shows only when it fits whole; the split bar's legend stacks when its row doesn't fit.
+  The baseline page: a one-line-a-row grid from 720 px of page (the name takes what's left, the
+  bar stretches), two lines a row below that. Shots `baseline-page-narrow`, `summary-narrow`;
+  components.md sections 7, 13, 16, 28, 30, 32, 33 and 50, design-model `scope.hitches` and
+  `baseline_page.narrow`. Tests: menu dimming, the hitch rug, the benchmark filter. `pytest` 159
+  pass, 12 skip (with `xvfb-run`: 170 pass, 1 skip); hue `validate.mjs` PASS. Not checkable from
+  the session: light mode by eye (the HDR screen capture washes it out) and 125%/150% scaling.

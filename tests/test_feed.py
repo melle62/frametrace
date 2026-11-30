@@ -604,12 +604,13 @@ def test_window_opens_a_baselines_page_from_its_header(tk_root, tmp_path, monkey
         run(ft=2.0, label="Stock"),
         run(ft=1.8, settings={"msaa_samples": "2"}),
         run(ft=2.2, settings={"videocfg_shadow_quality": "3"}),
+        run(ft=1.9, bench="Anubis DM"),  # another scene: never measured against this baseline
     ]
-    app, (stock, msaa, shadows) = _window(tk_root, tmp_path, monkeypatch, runs)
+    app, (stock, msaa, shadows, anubis) = _window(tk_root, tmp_path, monkeypatch, runs)
     app.make_baseline(app.setups[stock])
     h, layer = app.feed[0], app.feed[0].layers[0]
     rest = app._unbound(h, layer)  # the header's "Measure the rest … against it"
-    assert [s.key for s in rest] == [shadows, msaa]
+    assert [s.key for s in rest] == [shadows, msaa] and app.setups[anubis].layer is None
     app.bind_rows(rest, layer)
     page = gui.LAYER_PAGE + stock.name
     app.open_profile(page)  # what a click on the header does

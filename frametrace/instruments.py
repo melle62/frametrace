@@ -19,6 +19,7 @@ from frametrace.trace import Trace
 
 NBSP = "\u00a0"
 LAMP = {"ok": "success", "warn": "warning", "error": "error", "info": "text3", "idle": "text4"}
+HITCH_TICKS = 20  # the scope ticks the worst hitches only: a hitchy run stays readable
 
 
 def label(parent, t: Theme, text="", font="body_sm", fg="text1", bg="background", **kw) -> tk.Label:
@@ -526,6 +527,12 @@ class DeltaBar(tk.Canvas):
         self.t, self.change, self.status, self.span, self.bgkey = t, change, status, span, bg
         self.bind("<Configure>", lambda _e: self.draw())
 
+    def set_bg(self, key: str) -> None:
+        """Follow the row it sits in (hover): the track is mixed into the background."""
+        self.bgkey = key
+        self.configure(bg=self.t.c[key])
+        self.draw()
+
     def draw(self) -> None:
         self.delete("all")
         c = self.t.c
@@ -716,10 +723,17 @@ class Scope(tk.Canvas):
         line = max(2, px(2))
         # layers, bottom to top: hitch markers, CH1 band, CH3, CH2, REF, CH1 median
         if self.channels["ch1"]:
+            # every hitch gets an orange marker: a dashed line down the screen while there are
+            # few; a short tick on the top edge (a rug) when there are many, so a hitchy run
+            # reads as an orange strip instead of hatching the trace
             dash = mix(c["hitch"], c["screen"], 0.7)
+            rug = len(tr.hitches) > HITCH_TICKS
             for t_s, _ms in tr.hitches:
                 x = x0 + pw * min(t_s, dur) / dur
-                self.create_line(x, y0, x, y1, fill=dash, dash=(3, 3))
+                if rug:
+                    self.create_line(x, y0, x, y0 + px(6), fill=c["hitch"], width=1)
+                else:
+                    self.create_line(x, y0, x, y1, fill=dash, dash=(3, 3))
             up = [(X(i), Y(v)) for i, v in enumerate(tr.p95) if v is not None]
             dn = [(X(i), Y(v)) for i, v in reversed(list(enumerate(tr.p5))) if v is not None]
             if len(up) > 1:
@@ -737,9 +751,20 @@ class Scope(tk.Canvas):
         if self.channels["ch1"]:
             polyline(tr.p50, mix(c["ch1"], c["screen"], 0.35), line * 2)  # phosphor bloom
             polyline(tr.p50, c["ch1"], line)
-            for t_s, ms in tr.hitches:
+            # a hitch rises from the median at its moment to its value: the worst ones get a
+            # tick (dimmed CH1, the worst of all at full CH1 by its label), every one keeps its
+            # dashed marker. Off the top of the screen, a tick ends in a caret
+            worst = sorted(tr.hitches, key=lambda hh: hh[1], reverse=True)[:HITCH_TICKS]
+            for n, (t_s, ms) in enumerate(reversed(worst)):
                 x = x0 + pw * min(t_s, dur) / dur
-                self.create_line(x, Y(ms), x, y1, fill=c["ch1"], width=px(1), capstyle="butt")
+                i = min(tr.buckets - 1, max(0, int(t_s / tr.duration_s * tr.buckets)))
+                foot = tr.p50[i] if tr.p50[i] is not None else ms
+                top = Y(ms)
+                color = c["ch1"] if n == len(worst) - 1 else mix(c["ch1"], c["screen"], 0.5)
+                self.create_line(x, Y(foot), x, top, fill=color, width=px(1), capstyle="butt")
+                if ms > full:
+                    a = px(3)
+                    self.create_polygon(x - a, y0 + a, x + a, y0 + a, x, y0, fill=color, width=0)
             if tr.hitches:
                 t_s, ms = max(tr.hitches, key=lambda hh: hh[1])
                 x = x0 + pw * min(t_s, dur) / dur

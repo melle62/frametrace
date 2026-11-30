@@ -96,7 +96,7 @@ One primary button per screen. In the desktop app it is **Start capture** (it be
 | Disabled | `--surface1` fill, `--text4` text |
 
 ### Multiline
-- The report viewer is a read-only multiline field: `--background` well, Plex Mono 12px, line-height 1.5, 16px padding, 1px `--border`
+- The report viewer is a read-only multiline field: `--background` well, Plex Mono 12px, line-height 1.5, 16px padding, 1px `--border`, at most 920px wide with its scrollbar right beside it (long report lines are hard to read across a wide window)
 - Editable textareas share the text field border and focus rules, min-height 96px
 
 ---
@@ -201,6 +201,7 @@ One primary button per screen. In the desktop app it is **Start capture** (it be
 | Item hover | `--surface2` |
 | Checked item | Leading 8px square in `--accent` |
 | Divider | 1px `--border`, 4px vertical margin |
+| Disabled item | `--text4`, set on each disabled entry (and its submenus') as the menu opens: Windows otherwise draws it in the menu's text colour until hovered, so it looks clickable (`gui.Menu.dim`) |
 
 ---
 
@@ -346,6 +347,7 @@ Prefer a segmented control over a radio group when there are two or three option
 | Focus | Border `--accent` |
 | Disabled | `--surface1`, `--text4` |
 | Error | Border `--error` ("F12 is reserved by Windows for debuggers.") |
+| After a pick | The value stays plain `--text1` on the field, never a selection highlight: Tk selects a read-only combobox's text and keeps it selected while it has focus, so a pick drops the selection and hands focus back to the window |
 
 ---
 
@@ -405,6 +407,7 @@ Same as the Multiline input: `--background` well, 1px `--border-visible`, radius
 | Font | `--label` uppercase |
 | Gap | 24px |
 | Indicator | 2px `--accent`, full label width, butt ends |
+| Hint | Right of the tabs, silk `--text3` (`CTRL+CLICK A SECOND CAPTURE TO COMPARE`); shown only when it fits whole beside the tabs |
 
 ### States
 
@@ -657,10 +660,11 @@ Used for the System block and the raw notes in the report view.
 | Graticule | 1px `--graticule`; 4 major divisions down. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line. Minor ticks (five per division) on the horizontal centre line |
 | Traces | CH1 frame time `--ch1`, CH2 GPU busy `--ch2`, CH3 CPU busy `--ch3`; 1.5px, butt caps |
 | Phosphor bloom | CH1 only: a 4px blur copy at 35% opacity under the trace |
-| Hitch marker | 1px dashed `--warning` vertical line, a 1px CH1 tick up to the value, and a mono label on the worst one: `14.8 ms @ 61.4 s` |
+| Hitch marker | Every hitch: a 1px dashed `--warning` line down the screen while there are 20 or fewer; above that a 6px `--warning` tick on the screen's top edge instead (a rug), so a hitchy run reads as an orange strip, not hatching over the trace |
+| Hitch tick | The worst 20 hitches only (`instruments.HITCH_TICKS`): a 1px tick from the median at its moment up to its value, CH1 mixed 50% into `--screen`; the worst one full CH1 with a mono label: `14.8 ms @ 61.4 s`. A hitch above the screen's top ends in a 6px caret on the top edge |
 | Layers | bottom to top: hitch markers, CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (the busy channels sit above the band so they never hide under it) |
 | Legend | Top-left, `CH1 FRAME TIME` style labels with 8px swatches in `--text3` on the screen |
-| Scale | Mono `--caption` beside the panel legend: `1 ms/div · 10 s/div · 99.0 s`; axis values on the screen in `--text3` |
+| Scale | Mono `--caption` beside the panel legend: `1 ms/div · 10 s/div · 99.0 s`; axis values on the screen in `--text3`. The channel chips have the header's space first: when the scale doesn't fit beside the title and the chips, it steps aside (a clipped scale reads wrong) |
 | Radius | 4px |
 
 ## 29. LAMP (instrument part)
@@ -679,7 +683,7 @@ Used for the System block and the raw notes in the report view.
 | Height | 8px |
 | Segments | GPU-limited `--ch2`, CPU-limited `--ch3`, waiting `--text4`; 1px `--background` gap between segments |
 | Ends | Butt, radius 0 |
-| Legend | Below: swatch, label, mono percentage, then the median time behind the share in mono `--text3`: `GPU 99% busy 1.92 ms`, `CPU 1% busy 1.00 ms`, `Waiting 0% in Present 0.10 ms`; 24px between items. Without GPU busy data: silk `NO GPU BUSY DATA` and the CPU's busy time if known |
+| Legend | Below: swatch, label, mono percentage, then the median time behind the share in mono `--text3`: `GPU 99% busy 1.92 ms`, `CPU 1% busy 1.00 ms`, `Waiting 0% in Present 0.10 ms`; 24px between items, or one item a line when the row doesn't fit the panel. Without GPU busy data: silk `NO GPU BUSY DATA` and the CPU's busy time if known |
 | Place | Inside the verdict panel, full width under the sentence it proves |
 
 ## 31. REFERENCE TRACE (instrument part)
@@ -699,7 +703,7 @@ Used for the System block and the raw notes in the report view.
 | Metric | `--body-sm`, `--text2` |
 | A | Plex Mono, `--text2`, right-aligned |
 | B | Plex Mono, `--text1`, right-aligned |
-| Bar | 160 x 8px canvas, 1px `--text4` centre line, fill grows right for better and left for worse, full width at 25% |
+| Bar | 8px canvas, at least 120px, stretching with the panel (the metric column at least 150px), 1px `--text4` centre line, fill grows right for better and left for worse, full width at 25% |
 | Bar fill | status color mixed 55% into `--surface1`: better `--success`, worse `--warning`, same and changed `--text4` |
 | Change | Plex Mono: `+4.2%`, or `+0.12 pp` for shares |
 | Status | Lamp + word: `BETTER`, `WORSE`, `SAME` (inside run-to-run noise), `CHANGED` (no better direction, e.g. GPU busy), `N/A` |
@@ -710,7 +714,7 @@ Rows sit in groups with a silk-screen group label: FRAME RATE, FRAME TIMES, LOAD
 
 Read top to bottom like the summary view:
 
-1. **Capture chips.** `A` (neutral swatch, the older capture) and `B` (yellow swatch), each with its title (the user's label, else the game), time, length and average FPS in mono.
+1. **Capture chips.** `A` (neutral swatch, the older capture) and `B` (yellow swatch), each with its title (the user's label, else the game), time, length and average FPS in mono. The value keeps its place: a long title wraps beside it and the time line ends in an ellipsis before `avg FPS`, never under it.
 2. **Verdict, led by the goal.** Headline: "B is better for higher 1% lows.", "B is worse for a higher average FPS." or "No clear change for less stutter." Then one row per deciding metric of the goal (lamp + word + metric + mono change and values), then side effects: other key metrics that moved beyond noise. Notes below in `--text3`: settings unchanged but results moved, the limit moved, different games, different lengths.
 3. **In-game settings changed.** One row per changed config key: info lamp, key in Plex Mono `--text2`, A value `--text3`, arrow `--text4`, B value `--text1`. Or one lamp and a sentence: ok "No change in the game's settings file." / info "Not read for this game: tell the AI what you changed."
 4. **Scope.** REF A under CH1 B, hitch markers of B only.
@@ -928,3 +932,4 @@ What a baseline's header opens: the session at a glance, every row bound to the 
 | Ranking | Panel, silk `AGAINST THE BASELINE`, right: `by average · best first` in mono `--text3`. Columns: SETUP (flexible), RUNS, AVERAGE, 1% LOW and the goal's own metric when it is another (`HITCHES`, `LATENCY`, `AT TARGET`), then `VS BASELINE`: a 120px diverging bar (section 33's delta bar, full width at 25%, or 1 pp for points), the change in mono (`--text1` for better or worse, `--text3` otherwise), lamp + silk word (BETTER, WORSE, SAME, N/A) |
 | Rows | The baseline first in `--text2` with a REF swatch and silk `BASE`, a 1px `--border` rule, then the bound rows by how much they help the goal, best first; rows on another benchmark, display or length last with `n/a`. Under a row's name, everything it changed from the baseline in mono `--text3` (when the name shows only the first change, or is the user's own words), or `same settings as the baseline`. Names and changes wrap, never clip. Hover `--surface2`; a click opens the row (its Summary, and Compare against the baseline) |
 | Copy | `Copy baseline`: the page as text for an AI, a table of every row with its numbers, change and what it changed from the baseline |
+| Widths | From 720px of page the table is one line a row: SETUP takes what's left (at least 200px), the number columns are fixed, and the bar stretches (at least 64px). Narrower, each row is two lines: the name with the change and lamp on its right, then the row's values as silk + mono pairs (`RUNS 2  AVERAGE 481.9  1% LOW 361`); the column header goes |

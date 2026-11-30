@@ -162,6 +162,17 @@ def make_fonts(root: tk.Misc) -> dict[str, tkfont.Font]:
     }
 
 
+def _settle(e) -> None:
+    import tkinter
+
+    w = e.widget
+    try:
+        w.selection_clear()
+        w.winfo_toplevel().focus_set()
+    except tkinter.TclError:  # the field was destroyed by what its pick did
+        pass
+
+
 def apply(root: tk.Tk, name: str = "dark", fonts: dict | None = None) -> Theme:
     """Configure ttk for the palette and return the theme the widgets read from."""
     from tkinter import ttk
@@ -210,6 +221,10 @@ def apply(root: tk.Tk, name: str = "dark", fonts: dict | None = None) -> Theme:
         bordercolor=[("focus", c["accent"]), ("hover", c["text4"])],
         fieldbackground=[("readonly", c["background"]), ("disabled", c["surface1"])],
         foreground=[("disabled", c["text4"])],
+        # a picked value isn't text to select: clam would paint it as a selection, and white
+        # once the window loses focus. An editable field keeps its selection while typing
+        selectbackground=[("readonly", c["background"]), ("!focus", c["background"])],
+        selectforeground=[("readonly", c["text1"]), ("!focus", c["text1"])],
         lightcolor=[("focus", c["background"])],
         darkcolor=[("focus", c["background"])],
     )
@@ -256,6 +271,9 @@ def apply(root: tk.Tk, name: str = "dark", fonts: dict | None = None) -> Theme:
     root.option_add("*TCombobox*Listbox.selectForeground", c["text1"])
     root.option_add("*TCombobox*Listbox.font", fonts["mono_sm"])
     root.option_add("*TCombobox*Listbox.borderWidth", 0)
+    # after a pick, the field lets go: no selected text, and no focus ring left lit while the
+    # user goes on clicking rows (the yellow ring is for the field being used)
+    root.bind_class("TCombobox", "<<ComboboxSelected>>", _settle, add="+")
     return Theme(name, c, fonts)
 
 

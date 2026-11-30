@@ -391,6 +391,18 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
         app.toggle_layer(layer.id)
         app.open_profile(gui.LAYER_PAGE + layer.id)  # the header's click: the session's page
         grab(root, out / f"{name}-baseline-page.png")
+        size = root.geometry().split("+")[0]
+        root.geometry("900x820")  # a narrow window: the table's rows go two lines each
+        for _ in range(6):
+            root.update()
+        grab(root, out / f"{name}-baseline-page-narrow.png")
+        app.select(msaa, add=False)
+        for _ in range(6):
+            root.update()
+        grab(root, out / f"{name}-summary-narrow.png")
+        root.geometry(size)
+        for _ in range(6):
+            root.update()
         app.select(base, add=False)
         grab(root, out / f"{name}-bundle.png")
         app.page_summary.canvas.yview_moveto(1.0)

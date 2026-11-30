@@ -26,8 +26,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #27 (merged 2026-11-30). `pytest` on Linux: 159 pass, 11 skip (Tk and
-  Windows-only); with a display (`xvfb-run`) 169 pass, 1 skip.
+- `main` has PR #27 (merged 2026-11-30). `pytest` on Linux: 159 pass, 12 skip (Tk and
+  Windows-only); with a display (`xvfb-run`) 170 pass, 1 skip.
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -58,6 +58,11 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   what each changed; its menu can bind the rest of the heading (a session group) in one go. Logic in `feed.bind_layers`; the window keeps a layer bound when the
   run it's named after leaves (`App._repoint`). `tools/aggregate.py` pairs each bound row with
   its baseline. Not checked on Windows yet.
+- A design audit of the window on the dev PC (2026-11-30, Claude through the desktop app, at
+  100% and 1440p) fixed: disabled menu entries that looked clickable, the benchmark field's
+  stuck selection highlight, hitch markers hatching a hitchy run's trace, Compare's bars and
+  chips at narrow widths, the report's line length, the tab hint and split legend clipping, and
+  the baseline page's table below 720 px. Light mode by eye and 125%/150% are still open.
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).
