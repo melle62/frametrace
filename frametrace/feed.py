@@ -6,7 +6,12 @@ be different scenes, so the user decides. A bundle's numbers are its runs combin
 opens like a folder to show each run. A row is named after what changed from the row before
 it, unless the user named it.
 
-Every row is measured against a base: the oldest setup it can be compared with (same
+A baseline is a setup the user made the reference for a tuning session (result.json
+user.baseline). Rows the user binds to it sit under it as one layer of the tree, game or group →
+baseline → run or bundle → a bundle's runs: each is named after what changed from the baseline
+and measured against it. Rows outside a baseline are named after the row before them, as below.
+
+Every other row is measured against a base: the oldest setup it can be compared with (same
 benchmark, display and about the same length), unless the user pinned another. The benchmark
 is the user's tag for the scene ("Mirage Benchmark", result.json user.benchmark): runs of
 another benchmark are another scene, so they get their own base and are named after the run
@@ -224,7 +229,19 @@ class Setup:
     children: list[Setup] = field(default_factory=list, repr=False)  # a bundle's runs, oldest first
     parent: Setup | None = field(default=None, repr=False)  # the bundle a run row belongs to
     mixed: list[tuple[str, str, str]] = field(default_factory=list)  # what differs inside a bundle
+    layer: Layer | None = field(default=None, repr=False)  # the baseline layer it sits in
+    before: Setup | None = field(default=None, repr=False)  # what its name is the change from
     _combined: dict | None = None
+
+    @property
+    def is_baseline(self) -> bool:
+        """The setup a baseline layer is measured against."""
+        return self.layer is not None and self.layer.base is self
+
+    @property
+    def bound(self) -> bool:
+        """Bound to a baseline (and not the baseline itself)."""
+        return self.layer is not None and self.layer.base is not self
 
     @property
     def is_bundle(self) -> bool:
@@ -290,6 +307,43 @@ class Setup:
         return self._combined
 
 
+@dataclass(eq=False)
+class Layer:
+    """A baseline and the rows bound to it: one level of the list's tree.
+
+    The id is the folder name of one of the baseline's runs (result.json user.baseline, on the
+    baseline's runs and on every run bound to it), as a bundle's id is.
+    """
+
+    id: str
+    base: Setup
+    setups: list[Setup] = field(default_factory=list)  # bound rows, newest first
+
+    @property
+    def key(self) -> str:
+        """How the list remembers it folded: its id."""
+        return self.id
+
+    @property
+    def rows(self) -> list[Setup]:
+        """As the list shows them: the bound rows newest first, the baseline at the bottom, like
+        the base layer of a layers panel."""
+        return [*self.setups, self.base]
+
+    @property
+    def runs(self) -> int:
+        return sum(s.count for s in self.rows)
+
+    @property
+    def folders(self) -> list[Path]:
+        return [f for s in self.rows for f in s.folders]
+
+
+def baseline_of(result: dict) -> str | None:
+    """The baseline this run belongs to (result.json user.baseline), if any."""
+    return (result.get("user") or {}).get("baseline") or None
+
+
 def bundle_key(folder: Path, bundle: str) -> Path:
     return folder.parent / f"{BUNDLE_MARK}{bundle}"
 
@@ -338,7 +392,8 @@ def short_key(key: str, keys: list[str]) -> str:
 
 def _name(setup: Setup, before: Setup | None) -> None:
     """Name a setup: the user's label, else what changed from the setup before (of the same
-    benchmark); the first run of a benchmark is named after it."""
+    benchmark) or from its baseline; the first run of a benchmark is named after it."""
+    setup.before = before
     first, prev = setup.runs[0][1], before.runs[-1][1] if before else None
     if prev is not None:
         changes = settings_changed(prev, first) or []
@@ -381,7 +436,7 @@ def _differences(runs: list[Capture]) -> list[tuple[str, str, str]]:
 
 
 def assemble(captures: list[Capture], heading: str) -> list[Setup]:
-    """Captures (oldest first) of one heading as rows, oldest first.
+    """Captures (oldest first) of one heading as rows, oldest first, named (bind_layers).
 
     Every run is its own row, except runs the user bundled (the same user.bundle): those are
     one row, placed at its oldest run.
@@ -397,8 +452,7 @@ def assemble(captures: list[Capture], heading: str) -> list[Setup]:
         setups.append(s)
         if b:
             bundles[b] = s
-    for i, s in enumerate(setups):
-        _name(s, previous(setups, i))
+    for s in setups:  # bind_layers() names them, once it knows the baselines
         if s.is_bundle:
             s.mixed = _differences(s.runs)
             s.children = [
@@ -406,6 +460,7 @@ def assemble(captures: list[Capture], heading: str) -> list[Setup]:
                       kind="time", parent=s)
                 for run in s.runs
             ]  # fmt: skip
+    bind_layers(setups)
     return setups
 
 
@@ -413,6 +468,58 @@ def previous(setups: list[Setup], i: int) -> Setup | None:
     """The setup before setups[i] of the same benchmark: what its change is named after."""
     here = setups[i].runs[0][1]
     return next((o for o in reversed(setups[:i]) if same_benchmark(o.runs[-1][1], here)), None)
+
+
+def bind_layers(setups: list[Setup]) -> list[Layer]:
+    """The baseline layers among one heading's setups (oldest first), and every row's name.
+
+    A baseline is the setup that holds the run its id names, as long as one of its runs still
+    carries that id; rows whose runs carry it are bound to it. A bound row is named after what
+    changed from its baseline; every other row after the row before it outside the baselines'
+    layers. A baseline whose run is gone leaves its rows free.
+    """
+    by_folder = {f.name: s for s in setups for f in s.folders}
+
+    def valid(i: str) -> bool:
+        b = by_folder.get(i)
+        return b is not None and any(baseline_of(r) == i for _, r in b.runs)
+
+    found: dict[str, Layer] = {}
+    for s in setups:  # the baselines first
+        s.layer = None
+        mine = {f.name for f in s.folders}
+        for i in (baseline_of(r) for _, r in s.runs):
+            if i and i in mine and i not in found and valid(i):
+                found[i] = s.layer = Layer(i, s)
+                break
+    for s in setups:
+        if s.layer is not None:
+            continue
+        i = next((baseline_of(r) for _, r in s.runs if baseline_of(r)), None)
+        if i in found:
+            s.layer = found[i]
+            found[i].setups.insert(0, s)  # newest first
+    free = [s for s in setups if not s.bound]
+    for i, s in enumerate(free):
+        _name(s, previous(free, i))
+    for layer in found.values():
+        for s in layer.setups:
+            _name(s, layer.base)
+    return list(found.values())
+
+
+def _items(setups: list[Setup]) -> list[Setup | Layer]:
+    """The heading's rows as the list shows them, newest first: free rows, and each baseline
+    layer where its newest row is (binding a new run brings the session's layer up)."""
+    out: list[Setup | Layer] = []
+    seen: set[int] = set()
+    for s in reversed(setups):
+        if s.layer is None:
+            out.append(s)
+        elif id(s.layer) not in seen:
+            seen.add(id(s.layer))
+            out.append(s.layer)
+    return out
 
 
 def judge_runs(setup: Setup, metric: str | None, target: int | None) -> None:
@@ -489,9 +596,11 @@ class Heading:
     key: str  # "game:Counter-Strike 2" or "group:Benchmark map"
     title: str
     custom: bool
-    setups: list[Setup]  # newest first, as the list shows them
+    setups: list[Setup]  # every row outside a bundle, newest first
     base: Setup | None  # the base of the newest setup: the kind of run being tuned now
     metric: str | None  # the goal's metric for this heading
+    layers: list[Layer] = field(default_factory=list)  # its baselines
+    items: list[Setup | Layer] = field(default_factory=list)  # as the list shows them
 
     @property
     def runs(self) -> int:
@@ -564,6 +673,8 @@ def build(
     out = []
     for key, (title, custom, caps) in order.items():
         setups = assemble(list(reversed(caps)), key)
+        layers = sorted({id(s.layer): s.layer for s in setups if s.layer}.values(),
+                        key=lambda la: setups.index(la.base))  # fmt: skip
         results = [r for _, r in caps]
         metric = metric_for(goal, results, target)
         for s in setups:
@@ -577,17 +688,24 @@ def build(
                     pct = 100 * (child.value - combined) / combined
                     child.change = "0.0%" if abs(pct) < 0.05 else f"{pct:+.1f}%"
         names_pinned = pins(bases, key)
-        pinned = [s for s in setups if names_pinned and any(
+        free = [s for s in setups if not s.bound]  # bound rows answer to their baseline
+        pinned = [s for s in free if names_pinned and any(
             n in {f.name for f in s.folders} for n in names_pinned)]  # fmt: skip
         for s in setups:
             s.value = metric_value(s.result, metric, target) if metric else None
-            mine = [p for p in pinned if comparable(p.result, s.result)]
-            s.base = mine[-1] if mine else next(o for o in setups if comparable(o.result, s.result))
+            if s.layer is not None:  # a baseline is its own base; a bound row has its baseline
+                s.base = s.layer.base
+            else:
+                mine = [p for p in pinned if comparable(p.result, s.result)]
+                s.base = mine[-1] if mine else next(
+                    o for o in free if comparable(o.result, s.result))  # fmt: skip
             s.status, s.change = versus(s, s.base, goal, target)
         for s in setups:  # a base nothing is measured against isn't worth a word
-            if s.status == "base" and not any(o.base is s for o in setups if o is not s):
+            lone = not any(o.base is s for o in setups if o is not s)
+            if s.status == "base" and lone and not s.is_baseline:
                 s.status, s.change = "alone", ""
-        out.append(Heading(key, title, custom, list(reversed(setups)), setups[-1].base, metric))
+        out.append(Heading(key, title, custom, list(reversed(setups)), setups[-1].base, metric,
+                           layers, _items(setups)))  # fmt: skip
     return out
 
 
@@ -655,8 +773,8 @@ def profile(
             if s.status == "better" and (best is base or _better(best.value, s.value, metric)):
                 best = s
     tested = []
-    for i, after in enumerate(setups):
-        before = previous(setups, i)
+    for after in setups:
+        before = after.before  # the setup before it, or its baseline
         if before is None:
             continue
         if after.kind == "time" and not after.changes:
@@ -729,7 +847,7 @@ def profile_text(p: Profile) -> str:
         lines += ["", "## Settings that differ from the base"]
         lines += [f"- {k}: {a} -> {b}" for k, a, b in p.differs]
     if p.tested:
-        lines += ["", "## Changes tested (from one setup to the next)"]
+        lines += ["", "## Changes tested (each against the setup before it, or its baseline)"]
         for t in p.tested:
             word = {"better": "better", "worse": "worse", "same": "no change (inside noise)"}
             lines.append(

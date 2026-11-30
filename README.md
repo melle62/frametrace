@@ -110,11 +110,15 @@ it does against the base (the oldest comparable row, or the one you pin): `+7.5%
 setup: the bundle (`×3`) counts as one result, the mean of its runs, and a run far from the others
 is left out (`×2/3`). Open a bundle with its arrow to see its runs as a tree; drag a run out onto
 the heading to take it out, onto a group's heading to move it there, or onto its game's heading
-to take it out of the group. <kbd>Ctrl</kbd>+click a second row to compare the two. Click a game's
+to take it out of the group. **Make a run or bundle your baseline** (right-click › Make baseline)
+to measure a tuning session against it: drop runs on the baseline's header and they sit under it,
+each named after what it changed from the baseline, and clicking one compares it with the
+baseline right away. <kbd>Ctrl</kbd>+click a second row to compare any two. Click a game's
 name for its **profile**: the best setup you've measured for your goal (or the one you chose with
 *Use as my settings*), how it differs from the base, and what each tested change did on your PC,
 with Copy profile for the AI. Right-click a row for the same moves (bundle with the selected row,
-unbundle, move to a group) and to rename it, set it as the base, open its folder, copy its report
+unbundle, measure against a baseline, move to a group) and to rename it, set it as the base, open
+its folder, copy its report
 or delete it. Deleted captures go to the Recycle Bin.
 
 **Sharing (optional).** On first start the window asks whether to share your captures and
@@ -150,7 +154,7 @@ frametrace/          core package, game-agnostic (no game-specific code, ever)
   gui.py             the window (tkinter, bench-instrument design)
   theme.py           design tokens: colors, IBM Plex fonts, ttk styles
   instruments.py     scope, readouts, lamps, buttons drawn with plain tk widgets
-  summary.py         wording of the summary view (verdict, readouts, details, goal verdict)
+  summary.py         wording of the summary view (verdict, split legend, readouts, goal verdict)
   goals.py           tuning goals: what each one measures and asks the AI for
   game.py            which game: Steam manifest, exe version info, engine
   gamesettings.py    current in-game settings from engine configs, personal data filtered

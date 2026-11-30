@@ -48,6 +48,7 @@ Frametrace ships as a Windows desktop app built with Python and Tkinter, plus a 
   --screen: #141413;
   --graticule: #252522;
   --ref: #A8A59D;
+  --ref-line: #66645E;
 
   /* Fonts */
   --font-display: "IBM Plex Sans", 'Segoe UI', system-ui, sans-serif;
@@ -123,6 +124,7 @@ Frametrace ships as a Windows desktop app built with Python and Tkinter, plus a 
     --warning-bg: #FDF1E8;
     --error: #B42328;
     --error-bg: #FDECEC;
+    --ref-line: #A8A59D;
     --shadow-1: none;
     --shadow-2: 0 0 0 1px #C8C5BC;
     --shadow-3: 0 0 0 1px #C8C5BC, 0 12px 32px rgba(20,20,19,0.14);
@@ -152,6 +154,7 @@ Frametrace ships as a Windows desktop app built with Python and Tkinter, plus a 
   --warning-bg: #FDF1E8;
   --error: #B42328;
   --error-bg: #FDECEC;
+  --ref-line: #A8A59D;
 }
 ```
 
@@ -231,6 +234,8 @@ DARK = {
     "ch3": "#E0559F",
     "screen": "#141413",
     "graticule": "#252522",
+    "ref": "#A8A59D",
+    "ref_line": "#66645E",
     "success": "#3FB950",
     "warning": "#F0883E",
     "error": "#F2555A",
@@ -253,6 +258,7 @@ LIGHT = {
     "accent": "#7F6100",
     "accent_hover": "#5E4800",
     "accent_subtle": "#FEF9E7",
+    "ref_line": "#A8A59D",
     "success": "#1F7A33",
     "warning": "#A9541A",
     "error": "#B42328",
@@ -382,6 +388,7 @@ module.exports = {
         screen: 'var(--screen)',
         graticule: 'var(--graticule)',
         ref: 'var(--ref)',
+        'ref-line': 'var(--ref-line)',
         success: 'var(--success)',
         'success-bg': 'var(--success-bg)',
         warning: 'var(--warning)',

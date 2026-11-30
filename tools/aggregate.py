@@ -15,7 +15,9 @@ setups of the same game and benchmark by the same contributor (most one-change r
 opened side by side). A setup is what the captures list shows as one row: a single run, or a
 bundle the user made (result.json user.bundle), its runs combined as the window combines them.
 The runs inside a bundle are also paired with each other: repeats of one setup, so baselines.
-A bundle whose runs differ (settings, system, benchmark) counts as its single runs.
+A bundle whose runs differ (settings, system, benchmark) counts as its single runs. A row the
+user bound to a baseline (result.json user.baseline) is also paired with that baseline: the
+one change the user measured against the reference of their session.
 Benchmark tags (user.benchmark) keep scenes apart: Mirage runs are never paired with Dust runs.
 Per change, each contributor's runs are reduced to their median first, so one prolific
 contributor can't outvote the others; the table shows the median of those.
@@ -147,7 +149,8 @@ def setups(ds: Dataset, who: str, ids: list[str]) -> list[Side]:
 
 def candidate_pairs(ds: Dataset) -> list[tuple[str, Side, Side]]:
     """(who, a, b): compared pairs; consecutive setups of one game and benchmark by one
-    contributor; and consecutive runs inside each bundle (repeats: baselines)."""
+    contributor; consecutive runs inside each bundle (repeats: baselines); and each row the
+    user bound to a baseline, against that baseline."""
     pairs = {
         p
         for p in ds.comparisons
@@ -161,7 +164,24 @@ def candidate_pairs(ds: Dataset) -> list[tuple[str, Side, Side]]:
         pairs.update((who, a, b) for a, b in itertools.pairwise(rows))
         for row in rows:
             pairs.update((who, (a,), (b,)) for a, b in itertools.pairwise(row))
+        pairs.update((who, a, b) for a, b in baseline_pairs(ds, who, rows))
     return sorted(pairs)
+
+
+def baseline_pairs(ds: Dataset, who: str, rows: list[Side]) -> list[tuple[Side, Side]]:
+    """(baseline, row) for each row of one game and benchmark the user bound to a baseline:
+    the baseline is the row holding the capture its id names (a run's folder name)."""
+    out = []
+    for row in rows:
+        ids = (feed.baseline_of(ds.captures[(who, c)]) for c in row)
+        name = next((i for i in ids if i), None)
+        if not name:
+            continue
+        cid = re.sub(r"[^A-Za-z0-9._-]+", "_", name).strip("_")[:80]  # as share.capture_id
+        base = next((r for r in rows if cid in r), None)
+        if base is not None and base != row:
+            out.append((base, row))
+    return out
 
 
 @dataclass

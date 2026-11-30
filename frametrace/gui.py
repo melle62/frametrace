@@ -131,6 +131,7 @@ class App:
         self.confirm: tuple[str, list] | None = None  # (text, buttons): a question in the banner
         self.rail_order: list[Path] = []  # setups as the list shows them, for the arrow keys
         self.feed: list[feed.Heading] = []  # the list: headings of setups (frametrace.feed)
+        self.renamed: dict[str, str] = {}  # baselines renamed by the last _repoint()
         self.setups: dict[Path, feed.Setup] = {}  # every run's folder -> its setup
         self.profile_key: str | None = None  # a heading whose game profile is shown
         self.drag: dict | None = None  # a row being dragged in the list
@@ -706,30 +707,50 @@ class App:
         self.shown_text = ""
 
     def _build_summary(self, page: tk.Frame) -> None:
+        """The Summary reads top to bottom like a bench note: what limits the frame rate (and
+        where the frames went, with each part's time), the numbers in two groups, the trace
+        with the hitches it marks, a bundle's runs, then the checks."""
         t = self.t
-        # verdict: headline, one sentence, and the split bar (or the capture progress)
+        gap = (0, px(16))  # between sections; tiles inside a section sit 8 apart
+
+        # verdict: headline, one sentence, then the split bar as its evidence
         v = frame(page, t, "surface1", border="border")
-        v.pack(fill="x", pady=(0, px(8)))
-        v.columnconfigure(0, weight=1)
+        v.pack(fill="x", pady=gap)
         self.verdict_head = frame(v, t, "surface1")
-        self.verdict_head.grid(row=0, column=0, sticky="w", padx=px(16), pady=(px(14), px(4)))
+        self.verdict_head.pack(fill="x", padx=px(16), pady=(px(14), px(4)))
         self.verdict_text = RichText(v, t, "", font="body_sm", mono="mono_sm")
-        self.verdict_text.grid(
-            row=1, column=0, sticky="ew", padx=(px(16), px(24)), pady=(0, px(14))
-        )
-        side = frame(v, t, "surface1", width=px(330))
-        side.grid(row=0, column=1, rowspan=2, sticky="sew", padx=px(16), pady=px(16))
-        v.columnconfigure(1, minsize=px(330))
-        self.split_box = frame(side, t, "surface1")
+        self.verdict_text.pack(fill="x", padx=px(16), pady=(0, px(14)))
+        self.split_box = frame(v, t, "surface1")
         self.split = SplitBar(self.split_box, t)
         self.split.pack(fill="x")
         self.split_legend = frame(self.split_box, t, "surface1")
         self.split_legend.pack(fill="x", pady=(px(8), 0))
-        self.split_box.pack(fill="x")
+        self.split_box.pack(fill="x", padx=px(16), pady=(0, px(16)))
 
-        # scope
+        # readouts: frame rate, then latency, each under a silk-screen legend
+        ro = frame(page, t)
+        ro.pack(fill="x", pady=gap)
+        self.readout_row = ro
+        self.readout_legends: list[tk.Widget] = []
+        self.readouts: list[Readout] = []
+        for i in range(5):
+            ro.columnconfigure(i, weight=1, uniform="ro")
+            r = Readout(
+                ro,
+                t,
+                ["Average", "1% low", "CPU-side 1% low", "PC latency", "P95 latency"][i],
+                "ch1" if i == 0 else None,
+            )
+            self.readouts.append(r)
+        self._group_readouts(["FPS", "FPS", "FPS", "ms", "ms"])
+
+        # a bundle's runs (packed for bundles, under the numbers they explain)
+        self.runs_panel = frame(page, t, "surface1", border="border")
+
+        # scope, and under it what it marks: hitches and frames never shown
         s = frame(page, t, "surface1", border="border")
-        s.pack(fill="x", pady=(0, px(8)))
+        s.pack(fill="x", pady=gap)
+        self.scope_panel = s
         sh = frame(s, t, "surface1")
         sh.pack(fill="x", padx=px(16), pady=(px(12), px(10)))
         self.scope_title = silk(sh, t, "Frame time", bg="surface1")
@@ -740,34 +761,57 @@ class App:
         for key, name in (("ch3", "CH3 CPU"), ("ch2", "CH2 GPU"), ("ch1", "CH1 FRAME")):
             self._channel_toggle(sh, key, name).pack(side="right", padx=(px(6), 0))
         self.scope = Scope(s, t, height=184)
-        self.scope.pack(fill="x", padx=px(16), pady=(0, px(16)))
+        self.scope.pack(fill="x", padx=px(16))
+        self.scope_notes = frame(s, t, "surface1")
+        self.scope_notes.pack(fill="x", padx=px(16), pady=(px(10), px(12)))
 
-        # readouts
-        row = frame(page, t)
-        row.pack(fill="x", pady=(0, px(8)))
-        self.readouts: list[Readout] = []
-        for i in range(5):
-            row.columnconfigure(i, weight=1, uniform="ro")
-            r = Readout(
-                row,
-                t,
-                ["Average", "1% low", "CPU-side 1% low", "PC latency", "P95 latency"][i],
-                "ch1" if i == 0 else None,
-            )
-            r.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else px(8), 0))
-            self.readouts.append(r)
+        # checks, full width: what to look at first, then what's fine
+        self.checks_panel = frame(page, t, "surface1", border="border")
+        self.checks_panel.pack(fill="x", pady=gap)
+        self.low_row = self.checks_panel
 
-        # checks and details
-        low = frame(page, t)
-        low.pack(fill="x", pady=(0, px(8)))
-        low.columnconfigure(0, weight=4, uniform="low")
-        low.columnconfigure(1, weight=3, uniform="low")
-        self.low_row = low
-        self.runs_panel = frame(page, t, "surface1", border="border")  # packed for stacks
-        self.checks_panel = frame(low, t, "surface1", border="border")
-        self.checks_panel.grid(row=0, column=0, sticky="nsew")
-        self.details_panel = frame(low, t, "surface1", border="border")
-        self.details_panel.grid(row=0, column=1, sticky="nsew", padx=(px(8), 0))
+    def _group_readouts(self, units: list[str]) -> None:
+        """Lay the tiles out in their groups: frame rate (FPS) first, then latency (ms), each
+        with a silk legend and a rule above it, and a wider gap between the groups."""
+        t = self.t
+        for w in self.readout_legends:
+            w.destroy()
+        self.readout_legends = []
+        groups: list[tuple[str, int, int]] = []  # (name, first column, span)
+        for i, unit in enumerate(units):
+            name = "Frame rate" if unit == "FPS" else "Latency"
+            if groups and groups[-1][0] == name:
+                groups[-1] = (name, groups[-1][1], groups[-1][2] + 1)
+            else:
+                groups.append((name, i, 1))
+        starts = {first for _, first, _ in groups}
+        for i, r in enumerate(self.readouts):
+            left = 0 if i == 0 else px(16) if i in starts else px(8)
+            r.grid(row=1, column=i, sticky="nsew", padx=(left, 0))
+        for name, first, span in groups:
+            legend = frame(self.readout_row, t)
+            legend.grid(row=0, column=first, columnspan=span, sticky="ew",
+                        padx=(0 if first == 0 else px(16), 0), pady=(0, px(8)))  # fmt: skip
+            silk(legend, t, name).pack(side="left")
+            rule(legend, t, "border_visible").pack(side="left", fill="x", expand=True,
+                                                   padx=(px(10), 0))  # fmt: skip
+            self.readout_legends.append(legend)
+
+    def _fill_scope_notes(self, result: dict | None) -> None:
+        t = self.t
+        for child in self.scope_notes.winfo_children():
+            child.destroy()
+        items = summary.trace_notes(result) if result else [("Hitches", "---", "")]
+        for i, (name, value, more) in enumerate(items):
+            box = frame(self.scope_notes, t, "surface1")
+            box.pack(side="left", padx=(0 if i == 0 else px(24), 0))
+            silk(box, t, name, bg="surface1").pack(side="left", padx=(0, px(8)))
+            label(box, t, value, font="mono_sm", fg="text1" if result else "text4",
+                  bg="surface1").pack(side="left")  # fmt: skip
+            if more:
+                label(box, t, more, font="mono_xs", fg="text3", bg="surface1").pack(
+                    side="left", padx=(px(8), 0)
+                )
 
     def _channel_toggle(self, parent, key: str, name: str) -> tk.Frame:
         t = self.t
@@ -824,20 +868,42 @@ class App:
                 box, t, "Each capture is saved here, newest first.", font="caption", fg="text3"
             ).pack(anchor="w", pady=(px(2), 0))
         folded = set(self.settings.get("collapsed") or [])
-        opened = set(self.settings.get("open_bundles") or [])
+        shut_layers = set(self.settings.get("collapsed_baselines") or [])
+        heading_guide = ("through", "border_visible")
         for i, h in enumerate(self.feed):
             shut = h.title in folded
             self._group_head(inner, h, shut, first=i == 0)
             if shut:
                 continue
-            for s in h.setups:
-                self.rail_order.append(s.key)
-                self._rail_row(inner, h, s)
-                if s.is_bundle and s.bundle in opened:
-                    for i, c in enumerate(reversed(s.children)):  # newest first, like the list
-                        self.rail_order.append(c.key)
-                        self._rail_row(inner, h, c, last=i == s.count - 1)
+            for item in h.items:
+                if not isinstance(item, feed.Layer):
+                    self._rail_rows(inner, h, item, [heading_guide])
+                    continue
+                closed = item.id in shut_layers  # a baseline layer: its own guide, in REF
+                self._layer_head(inner, h, item, closed)
+                if closed:
+                    continue
+                for j, s in enumerate(item.rows):  # bound rows newest first, the baseline last
+                    last = j == len(item.rows) - 1
+                    lane = ("end" if last else "through", "ref_line")
+                    self._rail_rows(inner, h, s, [heading_guide, lane], well=True)
+                self._well_foot(inner)
         self._render_foot()
+
+    def _rail_rows(self, parent, h: feed.Heading, s: feed.Setup, tree: list, well=False) -> None:
+        """A row, and its runs under it when it's an open bundle. tree: one (mode, color) per
+        level above the row: its guide runs "through", stops at this row ("end"), or was
+        already ended above ("none")."""
+        self.rail_order.append(s.key)
+        self._rail_row(parent, h, s, tree, well=well)
+        if not (s.is_bundle and s.bundle in (self.settings.get("open_bundles") or [])):
+            return
+        above = [("none" if mode == "end" else mode, color) for mode, color in tree]
+        kids = list(reversed(s.children))  # newest first, like the list
+        for i, c in enumerate(kids):
+            self.rail_order.append(c.key)
+            mode = "end" if i == len(kids) - 1 else "through"
+            self._rail_row(parent, h, c, [*above, (mode, "border_visible")], well=well)
 
     # the list's columns: name | count | value | change against the base
     def _rail_widths(self) -> tuple[int, int]:
@@ -852,8 +918,10 @@ class App:
         t = self.t
         shown = self.profile_key == h.key
         bg = "surface2" if shown else "background"
+        if not first:  # a shelf rule between games and groups: the top level reads at a glance
+            rule(parent, t).pack(fill="x", padx=(px(8), px(10)), pady=(px(12), 0))
         head = tk.Frame(parent, bg=t.c[bg], cursor="hand2")
-        head.pack(fill="x", pady=(px(4) if first else px(16), px(2)))
+        head.pack(fill="x", pady=(px(4), px(2)))
         edge = tk.Frame(head, width=2, bg=t.c["accent"] if shown else t.c[bg])
         edge.pack(side="left", fill="y")
         chev = self._chevron(head, shut, bg)
@@ -867,12 +935,119 @@ class App:
         else:
             right = label(head, t, str(len(h.setups)), font="mono_xs", fg="text4", bg=bg)
         right.pack(side="right", padx=(0, px(11)))
+        parts = [head, edge, name, right]
+        if h.custom:  # the user's own group, not a game: says so, quietly
+            kind = silk(head, t, "Group", bg=bg, fg="text4")
+            kind.pack(side="right", padx=(0, px(8)))
+            parts.append(kind)
         chev.bind("<Button-1>", lambda _e, k=h.title: self.toggle_group(k))
-        for wdg in (head, edge, name, right):
+        for wdg in parts:
             wdg.bind("<Button-1>", lambda _e, k=h.key: self.open_profile(k))
-        for wdg in (head, edge, chev, name, right):
+        for wdg in (*parts, chev):
             wdg.bind("<Button-3>", lambda e, hh=h: self._group_menu(e, hh))
         self.drop_targets[head] = ("heading", h, [name])
+
+    # a baseline layer: a recessed surface1 well, indented one step, with its own REF guide
+    def _well_x(self) -> int:
+        """Where a baseline layer's well starts in a row's gutter: under the heading's name."""
+        return px(6) + px(16) + px(5) - px(8)
+
+    def _tree_gap(self, parent, height: int, well: bool) -> None:
+        """A few pixels between tree rows that keep the heading's guide unbroken (and the
+        well's surface, inside a baseline layer)."""
+        t = self.t
+        h = px(height)
+        c = tk.Canvas(parent, height=h, bg=t.c["background"], highlightthickness=0, bd=0)
+        c.pack(fill="x")
+        if well:
+            c.create_rectangle(2 + self._well_x(), 0, 10**4, h, fill=t.c["surface1"], outline="")
+        x = 2 + px(6) + px(5)  # after the rows' 2px edge, under the heading's chevron
+        c.create_line(x, 0, x, h, fill=t.c["border_visible"], width=1)
+
+    def _well_foot(self, parent) -> None:
+        self._tree_gap(parent, 4, well=True)
+        self._tree_gap(parent, 4, well=False)
+
+    def _layer_head(self, parent, h: feed.Heading, layer: feed.Layer, shut: bool) -> None:
+        """A baseline layer's header: the top of its well. Chevron (folds it), the REF swatch
+        and silk BASELINE (the compare view's stored reference), the baseline's name, and how
+        many rows are measured against it. A click shows the baseline; rows dropped here are
+        bound to it."""
+        t = self.t
+        self._tree_gap(parent, 4, well=False)
+        step, first = px(16), px(6)
+        gutter_w = first + step + px(18)
+        high = px(28)
+        y0 = high // 2
+        bg = "surface1"
+        row = tk.Frame(parent, bg=t.c[bg], cursor="hand2")
+        row.pack(fill="x")
+        edge = tk.Frame(row, width=2, bg=t.c["background"])
+        edge.pack(side="left", fill="y")
+        gutter = tk.Canvas(row, width=gutter_w, height=high, bg=t.c["background"],
+                           highlightthickness=0, bd=0)  # fmt: skip
+        gutter.pack(side="left")
+        gutter.create_rectangle(self._well_x(), 0, gutter_w + 2, high, fill=t.c[bg], outline="",
+                                tags="well")  # fmt: skip
+        gx = first + px(5)
+        gutter.create_line(gx, 0, gx, high, fill=t.c["border_visible"], width=1)
+        cx = first + step + px(5)
+        if not shut:  # the layer's guide starts under its chevron
+            gutter.create_line(cx, y0 + px(5), cx, high, fill=t.c["ref_line"], width=1)
+        w = px(3)
+        pts = (
+            (cx - 1, y0 - w, cx + w - 1, y0, cx - 1, y0 + w)
+            if shut
+            else (cx - w, y0 - 1, cx, y0 + w - 1, cx + w, y0 - 1)
+        )
+        gutter.create_line(*pts, fill=t.c["text3"], width=max(1, px(1.5)), capstyle="projecting")
+        sw = swatch(row, t, "ref")
+        sw.pack(side="left", padx=(0, px(8)))
+        tag = silk(row, t, "Baseline", bg=bg, fg="text3")
+        tag.pack(side="left")
+        count = label(row, t, str(len(layer.setups)), font="mono_xs", fg="text4", bg=bg)
+        count.pack(side="right", padx=(0, px(11)))
+        base = layer.base
+        font = "body_sm" if base.kind in feed.TYPED else "mono_sm"
+        room = self.rail_w - px(24) - 2 - gutter_w - px(16) - tag.winfo_reqwidth() - px(48)
+        name = label(row, t, self._fit(base.name, font, room), font=font, fg="text2", bg=bg)
+        name.pack(side="left", padx=(px(8), 0), pady=px(5))
+        parts = [row, tag, count, name]
+
+        def paint(hover: bool) -> None:
+            if self.drag:
+                return
+            col = t.c["surface2" if hover else bg]
+            for wdg in parts:
+                wdg.configure(bg=col)
+            gutter.itemconfigure("well", fill=col)
+
+        def press(e) -> None:
+            if e.widget is gutter and abs(e.x - cx) <= px(9):
+                self.toggle_layer(layer.id)
+            else:
+                self.select(base.key, add=False)
+
+        for wdg in (*parts, gutter, edge, sw):
+            wdg.bind("<Button-1>", press)
+            wdg.bind("<Button-3>", lambda e, hh=h, la=layer: self._layer_menu(e, hh, la))
+            wdg.bind("<Enter>", lambda _e: paint(True), add="+")
+            wdg.bind("<Leave>", lambda _e: paint(False), add="+")
+        self.drop_targets[row] = ("baseline", layer, [tag, name])
+
+    def toggle_layer(self, layer_id: str, open_: bool | None = None) -> None:
+        """Fold a baseline layer to its header, or open it (layers start open)."""
+        shut = list(self.settings.get("collapsed_baselines") or [])
+        now = layer_id not in shut
+        if open_ is None:
+            open_ = not now
+        if open_ and not now:
+            shut.remove(layer_id)
+        elif not open_ and now:
+            shut.append(layer_id)
+        self.settings["collapsed_baselines"] = shut
+        save_settings(self.settings)
+        self.render_rail()
 
     def _chevron(self, parent, shut: bool, bg: str, color: str = "text3") -> tk.Canvas:
         """10px chevron, 1.5px stroke, square caps: right when shut, down when open."""
@@ -999,28 +1174,31 @@ class App:
             text = text[:-1]
         return text.rstrip() + "…"
 
-    def _rail_row(self, parent, h: feed.Heading, s: feed.Setup, last: bool = False) -> None:
-        """One row on one line: tree, name, ×runs, the goal's number, the change against the base.
+    def _rail_row(
+        self, parent, h: feed.Heading, s: feed.Setup, tree: list, well: bool = False
+    ) -> None:
+        """One row: tree, name, ×runs, the goal's number, the change against its base.
 
-        The tree: a heading's rows (single runs and bundles alike) sit one step in under it,
-        with a guide line under the heading's chevron; an open bundle's runs sit one more step
-        in, with a second guide under the bundle's chevron. A bundle's own chevron sits at its
-        step, under its heading's name, like a folder in a layers panel.
+        The tree, like a layers panel: a heading's rows (single runs and bundles alike) sit one
+        step in under it, with a guide line under the heading's chevron; a baseline layer's rows
+        one more step in, inside its well, with a REF guide and a tick each; an open bundle's
+        runs one more step in, with a guide under the bundle's chevron and a tick each. A
+        bundle's own chevron sits at its step, so names at one level line up.
         """
         t = self.t
         key = s.key
         child = s.parent is not None
-        level = 2 if child else 1
+        level = len(tree)
         sel = key in self.selected and not self.profile_key
-        bg = "surface2" if sel else "background"
+        base_bg = "surface1" if well else "background"
+        bg = "surface2" if sel else base_bg
         row = tk.Frame(parent, bg=t.c[bg], cursor="hand2")
         row.pack(fill="x")
         # one yellow edge: on the row the main column shows. Two compared rows both keep it
         # (A and B are both shown); in a larger selection the others get a neutral edge
         lit = sel and (len(self.selected) <= 2 or key == self.selected[-1])
-        edge = tk.Frame(
-            row, width=2, bg=t.c["accent" if lit else "border_visible" if sel else bg]
-        )
+        edge_bg = "accent" if lit else "border_visible" if sel else "background"
+        edge = tk.Frame(row, width=2, bg=t.c[edge_bg])
         edge.pack(side="left", fill="y")
         value_w, delta_w = self._rail_widths()
         widgets: list[tk.Widget] = [row]
@@ -1048,17 +1226,23 @@ class App:
                            bd=0)  # fmt: skip
         gutter.pack(side="left", anchor="n")
         widgets.append(gutter)
-        line = t.c["border_visible"]
-        for k in range(level):  # under the heading's chevron, then under the bundle's
+        if well and not sel:  # the layer's well starts under the heading's name
+            gutter.configure(bg=t.c["background"])
+            gutter.create_rectangle(self._well_x(), 0, gutter_w + 2, high, fill=t.c[base_bg],
+                                    outline="", tags="well")  # fmt: skip
+        for k, (mode, color) in enumerate(tree):  # under the heading's chevron, then deeper
             x = first + px(5) + step * k
-            gutter.create_line(x, 0, x, y0 if (k == level - 1 and last) else high,
-                               fill=line, width=1)  # fmt: skip
-        if child:  # a tick from the bundle's guide to the run
-            x = first + px(5) + step
-            gutter.create_line(x, y0, gutter_w - px(2), y0, fill=line, width=1)
-        if s.is_bundle:  # its chevron at its own step, under the heading's name
+            if mode != "none":
+                bottom = y0 if mode == "end" else high
+                gutter.create_line(x, 0, x, bottom, fill=t.c[color], width=1)
+        if level > 1:  # a tick from the guide of the level above to the row
+            mode, color = tree[-1]
+            x = first + px(5) + step * (level - 1)
+            end = gutter_w - px(2) if child else first + step * level + px(5) - px(6)
+            gutter.create_line(x, y0, end, y0, fill=t.c[color], width=1)
+        if s.is_bundle:  # its chevron at its own step, under the name of the level above
             opened = s.bundle in (self.settings.get("open_bundles") or [])
-            c, w = first + step + px(5), px(3)
+            c, w = first + step * level + px(5), px(3)
             pts = (
                 (c - 1, y0 - w, c + w - 1, y0, c - 1, y0 + w)
                 if not opened
@@ -1088,7 +1272,7 @@ class App:
             label(delta, t, "out" if out else s.change, font="mono_xs",
                   fg="text2" if out else "text3", bg=bg).pack(side="right")  # fmt: skip
             if out:
-                Lamp(delta, t, "warn").pack(side="right", padx=(0, px(5)))
+                Lamp(delta, t, "warn", bg=bg).pack(side="right", padx=(0, px(5)))
         elif s.status == "base":
             silk(delta, t, "Base", bg=bg, fg="text3").pack(side="right")
         elif s.status == "na":
@@ -1097,7 +1281,7 @@ class App:
             lamp = {"better": "ok", "worse": "warn"}.get(s.status, "idle")
             tone = "text3" if s.status == "same" else "text2"
             label(delta, t, s.change, font="mono_xs", fg=tone, bg=bg).pack(side="right")
-            Lamp(delta, t, lamp).pack(side="right", padx=(0, px(5)))
+            Lamp(delta, t, lamp, bg=bg).pack(side="right", padx=(0, px(5)))
         num, _unit = feed.metric_text(h.metric, s.value) if h.metric else ("---", "")
         value = cell(value_w, (px(4), 0))
         dim = s.value is None or child
@@ -1118,17 +1302,21 @@ class App:
         def paint(hover: bool) -> None:
             if sel or self.drag:
                 return
-            col = t.c["surface2" if hover else "background"]
+            col = t.c["surface2" if hover else base_bg]
             for wdg in widgets:
                 wdg.configure(bg=col)
                 for c in wdg.winfo_children():
                     if not isinstance(c, Lamp):
                         c.configure(bg=col)
-            edge.configure(bg=col)
+            if well:  # the gutter left of the well stays the housing's
+                gutter.configure(bg=t.c["surface2" if hover else "background"])
+                gutter.itemconfigure("well", fill=col)
+            edge.configure(bg=t.c["surface2"] if hover else t.c["background"])
 
         def press(e, k=key) -> None:
             # a bundle's chevron (in the gutter) opens it; anywhere else starts a click or drag
-            if e.widget is gutter and s.is_bundle and abs(e.x - (first + step + px(5))) <= px(9):
+            hit = first + step * level + px(5)
+            if e.widget is gutter and s.is_bundle and abs(e.x - hit) <= px(9):
                 self.drag = None
                 self.toggle_bundle(s.bundle)
                 return
@@ -1212,7 +1400,7 @@ class App:
         if target is None:
             return
         kind, thing, parts = target
-        if kind == "heading":
+        if kind in ("heading", "baseline"):
             for w in parts:
                 d["undo"].append((w, {"fg": w.cget("fg")}))
                 w.configure(fg=t.c["accent"])
@@ -1246,9 +1434,12 @@ class App:
     def drop_action(self, key: Path, target: tuple | None):
         """(what it does, do it) for dropping the row `key` on a target, or None.
 
-        On a run or a bundle of the same game: bundle them. On its own heading: take a run out
-        of its bundle. On another group's heading: move it there. On its game's heading: take it
-        out of its group. A bundle moves whole; a run dragged out of a bundle leaves it.
+        On a run or a bundle of the same game: bundle them (the runs join the target's baseline
+        layer, if it has one). On a baseline's header: bind it to that baseline (a bundle's run
+        leaves its bundle; one of the layer's own bundles' runs only leaves the bundle). On its
+        own heading: straight under the heading, out of its bundle and its baseline. On another
+        group's heading: move it there. On its game's heading: take it out of its group. A
+        bundle moves whole; a baseline with rows moves with its rows.
         """
         s = self.setups.get(key)
         if s is None or target is None:
@@ -1256,20 +1447,40 @@ class App:
         if key in self.selected and len(self.selected) > 1:
             return self._drop_many(target)
         kind, thing, _ = target
-        src = s.parent or s  # where the dragged row lives now
+        top = s.parent or s  # where the dragged row lives now
+        held = top.is_baseline and top.layer.setups and s.parent is None  # carries its layer
         if kind == "row":
             dst = thing.parent or thing
-            if dst is src or exe_of(dst) != exe_of(s):
+            if dst is top or exe_of(dst) != exe_of(s) or held:
                 return None
             return (f"Bundle with {dst.name}", lambda: self.bundle_rows(s, dst))
+        if kind == "baseline":
+            layer: feed.Layer = thing
+            if exe_of(s) != exe_of(layer.base) or held:
+                return None
+            if s.parent is not None and top.layer is layer:
+                return ("Take out of the bundle", lambda: self.unbundle_runs([s]))
+            if s.parent is None and s.layer is layer:
+                return None
+            return (f"Measure against {layer.base.name}", lambda: self.bind_rows([s], layer))
         h: feed.Heading = thing
         names = feed.game_names(self.captures)
         game = feed.game_of(s.runs[0][1], names)
-        here = s.heading == h.key
-        if here and s.parent is None:
+        if s.heading == h.key:
+            if s.parent is not None:
+                return ("Take out of the bundle", lambda: self.lift_rows([s]))
+            if s.bound:
+                return ("Take out of the baseline", lambda: self.lift_rows([s]))
             return None
-        if here:
-            return ("Take out of the bundle", lambda: self._save_user(s.folders, bundle=None))
+        if held:  # a baseline moves with the rows measured against it
+            rows = top.layer.folders
+            if h.custom:
+                return (f"Move the baseline to {h.title}",
+                        lambda: self.move_to_group(rows, h.title))  # fmt: skip
+            if h.key == f"game:{game}":
+                return (f"Baseline out of the group, under {h.title}",
+                        lambda: self.move_to_group(rows, None))  # fmt: skip
+            return None
         if h.custom:
             return (f"Move to {h.title}", lambda: self._move_rows(s, h.title))
         if h.key == f"game:{game}":
@@ -1278,10 +1489,14 @@ class App:
 
     def _drop_many(self, target: tuple):
         """Dropping several selected rows: on a run or bundle of the same game, bundle them all
-        with it; on a group's heading, move them there; on their game's heading, back under it."""
-        rows = self.selected_rows()
+        with it; on a baseline's header, bind them to it; on a group's heading, move them there;
+        on their game's heading, back under it (out of bundles and baselines)."""
+        rows = [r for r in self.selected_rows()
+                if not (r.parent is None and r.is_baseline and r.layer.setups)]  # fmt: skip
         kind, thing, _ = target
         n = len(rows)
+        if not rows:
+            return None
         if kind == "row":
             dst = thing.parent or thing
             if any(exe_of(r) != exe_of(dst) for r in rows):
@@ -1290,23 +1505,113 @@ class App:
             if not others:
                 return None
             return (f"Bundle {n} with {dst.name}", lambda: self.bundle_many([dst, *others]))
+        if kind == "baseline":
+            layer: feed.Layer = thing
+            if any(exe_of(r) != exe_of(layer.base) for r in rows):
+                return None
+            new = [r for r in rows if not (r.parent is None and r.layer is layer)]
+            if not new:
+                return None
+            return (f"Measure {len(new)} against {layer.base.name}",
+                    lambda: self.bind_rows(new, layer))  # fmt: skip
         h: feed.Heading = thing
         if h.custom and any(r.heading != h.key or r.parent is not None for r in rows):
             return (f"Move {n} to {h.title}", lambda: self.move_rows_to(rows, h.title))
         names = feed.game_names(self.captures)
         same_game = all(f"game:{feed.game_of(r.runs[0][1], names)}" == h.key for r in rows)
-        moves = any(r.heading != h.key or r.parent is not None for r in rows)
-        if same_game and moves:  # out of a group, or a picked run out of its bundle
+        moves = any(r.heading != h.key or r.parent is not None or r.bound for r in rows)
+        if same_game and moves:  # out of a group, a bundle or a baseline
             return (f"Move {n} under {h.title}", lambda: self.move_rows_to(rows, None))
         return None
 
+    # --- writing the user's organizing into result.json -------------------------------------------
+
+    def _write_user(self, changes: list[tuple[list[Path], dict]]) -> None:
+        """Several _save_user() writes, then one redraw."""
+        failed = total = 0
+        for folders, fields in changes:
+            for folder in folders:
+                total += 1
+                try:
+                    updated = capture.save_user(folder, **fields)
+                except (OSError, ValueError):
+                    failed += 1
+                    continue
+                self.captures = [(f, updated if f == folder else r) for f, r in self.captures]
+        self.render_rail()
+        self.render_main()
+        self.kick_share()
+        if failed:
+            self.show_note(f"Couldn't save {failed} of {total}.", "")
+
+    def _repoint(self, leaving: set[Path]) -> list[tuple[list[Path], dict]]:
+        """A baseline is named after one of its runs. When that run leaves the baseline's
+        bundle (taken out, bound elsewhere, deleted), the layer takes the name of a run that
+        stays, so its rows stay bound. self.renamed maps the old names to the new."""
+        out = []
+        self.renamed: dict[str, str] = {}
+        for h in self.feed:
+            for layer in h.layers:
+                ids = {f for f in layer.base.folders if f.name == layer.id}
+                if not ids & leaving:
+                    continue
+                stay = [f for f in layer.base.folders if f not in leaving]
+                if stay:  # every run of the layer; a run moving out is rewritten after this
+                    out.append((layer.folders, {"baseline": stay[0].name}))
+                    self.renamed[layer.id] = stay[0].name
+        return out
+
+    def make_baseline(self, s: feed.Setup) -> None:
+        """Make a row the reference for a session: rows bound to it sit under it."""
+        top = s.parent or s
+        self.toggle_layer(top.runs[0][0].name, True)
+        self._write_user(
+            self._repoint(set(top.folders)) + [(top.folders, {"baseline": top.runs[0][0].name})]
+        )
+        self.select(top.key, add=False)
+
+    def release_layer(self, layer: feed.Layer) -> None:
+        """No baseline any more: its rows go back to being named after the row before them."""
+        self._write_user([(layer.folders, {"baseline": None})])
+
+    def bind_rows(self, rows: list[feed.Setup], layer: feed.Layer) -> None:
+        """Measure rows against a baseline: they move into its layer (and its heading). A run
+        picked out of a bundle leaves the bundle."""
+        group = summary.group(layer.base.runs[0][1])
+        whole = [f for r in rows if r.parent is None for f in r.folders]
+        loose = [f for r in rows if r.parent is not None for f in r.folders if f not in whole]
+        changes = self._repoint(set(whole) | set(loose))
+        fields = {"baseline": self.renamed.get(layer.id, layer.id), "group": group}
+        changes += [(whole, fields)] if whole else []
+        changes += [(loose, {**fields, "bundle": None})] if loose else []
+        self.toggle_layer(layer.id, True)
+        self._write_user(changes)
+
+    def lift_rows(self, rows: list[feed.Setup]) -> None:
+        """Rows straight under their heading: out of their bundle and their baseline."""
+        folders = [f for r in rows for f in r.folders]
+        loose = [f for r in rows if r.parent is not None for f in r.folders]
+        changes = self._repoint(set(folders))
+        changes += [(folders, {"baseline": None})]
+        changes += [(loose, {"bundle": None})] if loose else []
+        self._write_user(changes)
+
+    def unbundle_runs(self, rows: list[feed.Setup]) -> None:
+        """Runs out of their bundle; inside a baseline layer they stay bound to it."""
+        folders = [f for r in rows for f in r.folders]
+        self._write_user(self._repoint(set(folders)) + [(folders, {"bundle": None})])
+
     def bundle_rows(self, s: feed.Setup, dst: feed.Setup) -> None:
-        """Put a row's runs (a run, or a whole bundle) in another row's bundle."""
+        """Put a row's runs (a run, or a whole bundle) in another row's bundle, and in its
+        baseline layer if it's in one."""
         bundle = dst.bundle or dst.runs[0][0].name
         group = summary.group(dst.runs[0][1])
         folders = [f for f in dst.folders if dst.bundle is None] + s.folders
-        self._save_user(folders, bundle=bundle, group=group)
+        changes = self._repoint(set(s.folders))
+        layer = self.renamed.get(dst.layer.id, dst.layer.id) if dst.layer else None
+        changes.append((folders, {"bundle": bundle, "group": group, "baseline": layer}))
         self.toggle_bundle(bundle, True)
+        self._write_user(changes)
         found = next(
             (r for h in self.feed for r in h.setups if r.bundle == bundle and r.is_bundle), None
         )
@@ -1314,14 +1619,21 @@ class App:
             self.select(found.key, add=False)
 
     def unbundle(self, s: feed.Setup) -> None:
-        self._save_user(s.folders, bundle=None)
+        """A bundle back to single runs (each keeps its baseline), or a run out of its bundle."""
+        if s.parent is not None:
+            self.unbundle_runs([s])
+        else:
+            self._save_user(s.folders, bundle=None)
 
     def _move_rows(self, s: feed.Setup, group: str | None) -> None:
-        """Move a row to a group (None: back under its game). A run leaves its bundle."""
+        """Move a row to a group (None: back under its game). A run leaves its bundle, and a
+        bound row its baseline (the baseline stays where it is)."""
+        fields: dict = {"group": group}
         if s.parent is not None:
-            self._save_user(s.folders, group=group, bundle=None)
-        else:
-            self._save_user(s.folders, group=group)
+            fields["bundle"] = None
+        if s.parent is not None or s.bound:
+            fields["baseline"] = None
+        self._write_user(self._repoint(set(s.folders)) + [(s.folders, fields)])
 
     def _row_menu(self, event, h: feed.Heading, s: feed.Setup) -> None:
         m = self._menu()
@@ -1358,13 +1670,19 @@ class App:
         m.add_command(
             label="Set as base",
             command=lambda: self.set_base(h, s),
-            state="disabled" if s.status == "base" else "normal",
+            state="disabled" if s.status == "base" or s.layer is not None else "normal",
         )
         mine = self._chosen_setup(h) is s
         m.add_command(
             label="Stop using as my settings" if mine else "Use as my settings",
             command=lambda: self.choose_settings(h, None if mine else s),
         )
+        m.add_separator()
+        if s.is_baseline:
+            m.add_command(label="Release the baseline", command=lambda: self.release_layer(s.layer))
+        else:
+            m.add_command(label="Make baseline", command=lambda: self.make_baseline(s))
+            m.add_cascade(label="Measure against", menu=self._baseline_menu(m, h, rows))
         m.add_separator()
         mate = self.setups.get(other[-1]) if other else None
         mate = (mate.parent or mate) if mate else None
@@ -1422,6 +1740,13 @@ class App:
             state="normal" if any(r.is_bundle or r.parent for r in rows) else "disabled",
         )
         m.add_cascade(label="Benchmark", menu=self._benchmark_menu(m, folders))
+        heads = {r.heading for r in rows}
+        here = self.heading_for(next(iter(heads))) if len(heads) == 1 else None
+        m.add_cascade(
+            label="Measure against",
+            menu=self._baseline_menu(m, here, rows) if here else self._menu(m),
+            state="normal" if here and here.layers else "disabled",
+        )
         sub = self._menu(m)
         for g in self.custom_groups():
             sub.add_command(label=g, command=lambda g=g: self.move_rows_to(rows, g))
@@ -1444,7 +1769,8 @@ class App:
             m.grab_release()
 
     def bundle_many(self, rows: list[feed.Setup]) -> None:
-        """Put every selected row's runs in one bundle: the oldest row's, if it is one."""
+        """Put every selected row's runs in one bundle: the oldest row's, if it is one. The
+        bundle sits in that row's baseline layer, if it's in one."""
         tops: list[feed.Setup] = []
         for r in rows:
             top = r.parent or r
@@ -1454,8 +1780,12 @@ class App:
         bundle = dst.bundle or dst.runs[0][0].name
         group = summary.group(dst.runs[0][1])
         folders = list(dict.fromkeys(f for r in tops for f in r.folders))
-        self._save_user(folders, bundle=bundle, group=group)
+        moving = {f for r in tops if r is not dst for f in r.folders}
+        changes = self._repoint(moving)
+        layer = self.renamed.get(dst.layer.id, dst.layer.id) if dst.layer else None
+        changes.append((folders, {"bundle": bundle, "group": group, "baseline": layer}))
         self.toggle_bundle(bundle, True)
+        self._write_user(changes)
         found = next(
             (r for h in self.feed for r in h.setups if r.bundle == bundle and r.is_bundle), None
         )
@@ -1464,13 +1794,67 @@ class App:
 
     def move_rows_to(self, rows: list[feed.Setup], group: str | None) -> None:
         """Move rows to a group (None: back under their games). A bundle moves whole; a run
-        picked out of a bundle leaves it."""
-        whole = [f for r in rows if r.parent is None for f in r.folders]
-        loose = [f for r in rows if r.parent is not None for f in r.folders if f not in whole]
-        if whole:
-            self._save_user(whole, group=group)
-        if loose:
-            self._save_user(loose, group=group, bundle=None)
+        picked out of a bundle leaves it; a bound row leaves its baseline, and a baseline takes
+        its rows along."""
+        whole: list[Path] = []
+        lifted: list[Path] = []
+        loose: list[Path] = []
+        for r in rows:
+            if r.parent is not None:
+                loose += [f for f in r.folders if f not in loose]
+            elif r.is_baseline:
+                whole += [f for f in r.layer.folders if f not in whole]
+            elif r.bound:
+                lifted += [f for f in r.folders if f not in lifted]
+            else:
+                whole += [f for f in r.folders if f not in whole]
+        whole = [f for f in whole if f not in loose and f not in lifted]
+        lifted = [f for f in lifted if f not in loose and f not in whole]
+        changes = self._repoint(set(loose))
+        changes += [(whole, {"group": group})] if whole else []
+        changes += [(lifted, {"group": group, "baseline": None})] if lifted else []
+        changes += [(loose, {"group": group, "bundle": None, "baseline": None})] if loose else []
+        self._write_user(changes)
+
+    def _baseline_menu(self, parent: tk.Menu, h: feed.Heading, rows: list[feed.Setup]) -> tk.Menu:
+        """Bind rows to one of the heading's baselines (a tick on the one they all have), or to
+        none. A baseline with rows of its own can't be bound."""
+        sub = self._menu(parent)
+        rows = [r for r in rows if not (r.parent is None and r.is_baseline and r.layer.setups)]
+        game = {exe_of(r) for r in rows}
+        have = {id((r.parent or r).layer) if r.parent is None else None for r in rows}
+        layers = [la for la in h.layers if {exe_of(la.base)} == game]
+        for la in layers:
+            on = have == {id(la)}
+            sub.add_command(
+                label=("✓ " if on else "    ") + self._fit(la.base.name, "body_sm", px(260)),
+                command=lambda la=la: self.bind_rows(rows, la),
+                state="disabled" if on or any(r is la.base for r in rows) else "normal",
+            )
+        if layers:
+            sub.add_separator()
+        sub.add_command(
+            label="No baseline",
+            command=lambda: self.lift_rows([r for r in rows if r.bound or r.parent]),
+            state="normal" if any(r.bound for r in rows) else "disabled",
+        )
+        return sub
+
+    def _layer_menu(self, event, h: feed.Heading, layer: feed.Layer) -> None:
+        m = self._menu()
+        n = len(layer.setups)
+        m.add_command(label="Show the baseline", command=lambda: self.select(layer.base.key, False))
+        m.add_command(label="Rename the baseline…",
+                      command=lambda: self.rename_capture(layer.base.key))  # fmt: skip
+        m.add_separator()
+        m.add_command(
+            label=f"Release the baseline ({n} row{'s' if n != 1 else ''} stay under {h.title})",
+            command=lambda: self.release_layer(layer),
+        )
+        try:
+            m.tk_popup(event.x_root, event.y_root)
+        finally:
+            m.grab_release()
 
     def _benchmark_menu(self, parent: tk.Menu, folders: list[Path]) -> tk.Menu:
         """Tag runs with a benchmark: an existing tag, a new one, or none. A tick marks the
@@ -1631,20 +2015,9 @@ class App:
             return None
 
     def _save_user(self, folders: list[Path], **fields) -> None:
-        """Write label/group/bundle/benchmark into each capture and refresh the list and views."""
-        failed = 0
-        for folder in folders:
-            try:
-                updated = capture.save_user(folder, **fields)
-            except (OSError, ValueError):
-                failed += 1
-                continue
-            self.captures = [(f, updated if f == folder else r) for f, r in self.captures]
-        self.render_rail()
-        self.render_main()
-        self.kick_share()
-        if failed:
-            self.show_note(f"Couldn't save {failed} of {len(folders)}.", "")
+        """Write label/group/bundle/benchmark/baseline into each capture and refresh the list
+        and views."""
+        self._write_user([(folders, fields)])
 
     def rename_capture(self, key: Path) -> None:
         s = self.setup_for(key)
@@ -1719,6 +2092,12 @@ class App:
     def delete_captures(self, folders: list[Path]) -> None:
         self.confirm = None
         root = self.captures_root or capture.DEFAULT_ROOT
+        for keep, fields in self._repoint(set(folders)):  # a baseline named after a run that goes
+            for folder in keep:
+                try:
+                    capture.save_user(folder, **fields)
+                except (OSError, ValueError):
+                    pass
         done, failed = 0, 0
         for folder in folders:
             try:
@@ -1871,7 +2250,8 @@ class App:
             self.tabs.pack(fill="x", padx=(px(24), px(24)), after=self.header)
         self.page_profile.pack_forget()
         two = len(self.selected) == 2
-        self.tabs.set_disabled("Compare", not two)
+        pair = bool(self.compare_keys())  # two rows, or one row and its baseline
+        self.tabs.set_disabled("Compare", not pair)
         self.tabs.set_disabled("Report", not result)
         self.tabs.set_disabled("System", not result)
         self.tabs.set_disabled("Game", not result)
@@ -1881,13 +2261,15 @@ class App:
             hint = f"{len(self.selected)} selected · Ctrl+G group · Del · Esc"
         elif two:
             hint = "Ctrl+click a selected capture to leave the comparison"
+        elif pair:
+            hint = "Compare: against its baseline"
         else:
             hint = "Ctrl+click a second capture to compare"
         set_silk(self.tab_hint, hint)
         self.folder_btn.set_enabled(True)
         self.copy_btn.set_enabled(bool(result))
         if self.tabs.current not in ("Summary",) and (
-            not result or (self.tabs.current == "Compare" and not two)
+            not result or (self.tabs.current == "Compare" and not pair)
         ):
             self.tabs.select("Summary", notify=False)
         self.fill_summary(result, state if busy else None)
@@ -1920,7 +2302,7 @@ class App:
         if recording:
             self.split_box.pack_forget()
         else:
-            self.split_box.pack(fill="x")
+            self.split_box.pack(fill="x", padx=px(16), pady=(0, px(16)))
 
     def fill_summary(self, result: dict | None, busy: str | None) -> None:
         t = self.t
@@ -1942,7 +2324,7 @@ class App:
             for r in self.readouts:
                 r.set(None, "", "recording" if busy == "recording" else "analyzing")
             self._fill_checks([], "Checks run when the capture ends.")
-            self._fill_details([])
+            self._fill_scope_notes(None)
             self.runs_panel.pack_forget()
             set_silk(self.scope_title, "Frame time · live")
             self.scope_scale.configure(text="")
@@ -1970,7 +2352,7 @@ class App:
                 "Play the same scene each time (a benchmark map, replay or fixed route) so "
                 "captures compare.",
             )
-            self._fill_details([])
+            self._fill_scope_notes(None)
             self.runs_panel.pack_forget()
             set_silk(self.scope_title, "Frame time")
             self.scope_scale.configure(text="")
@@ -1982,28 +2364,34 @@ class App:
         b = result["analysis"]["bottleneck"]
         if b.get("available"):
             self.split.set(b["gpu_pct"], b["cpu_pct"], b["wait_pct"])
-            for key, name, pct in (
-                ("ch2", "GPU", b["gpu_pct"]),
-                ("ch3", "CPU", b["cpu_pct"]),
-                ("text4", "Waiting", b["wait_pct"]),
-            ):
+            for key, name, pct, why in summary.split_legend(result):
                 item = frame(self.split_legend, t, "surface1")
-                item.pack(side="left", padx=(0, px(14)))
+                item.pack(side="left", padx=(0, px(24)))
                 swatch(item, t, key).pack(side="left", padx=(0, px(6)))
                 label(item, t, name, font="caption", fg="text3", bg="surface1").pack(side="left")
                 label(item, t, f"{pct:.0f}%", font="mono_xs", bg="surface1").pack(
                     side="left", padx=(px(4), 0)
                 )
+                if why:  # the median time that explains the share
+                    label(item, t, why, font="mono_xs", fg="text3", bg="surface1").pack(
+                        side="left", padx=(px(8), 0)
+                    )
         else:
             self.split.set(0, 0, 0)
             silk(self.split_legend, t, "No GPU busy data", bg="surface1", fg="text4").pack(
                 side="left"
             )
-        for r, v in zip(self.readouts, summary.readouts(result), strict=True):
+            cpu = b.get("median_cpu_busy_ms")
+            if cpu is not None:
+                label(self.split_legend, t, f"CPU busy {cpu:.2f} ms", font="mono_xs", fg="text3",
+                      bg="surface1").pack(side="left", padx=(px(16), 0))  # fmt: skip
+        values = summary.readouts(result)
+        ordered = [v for _, vs in summary.readout_groups(values) for v in vs]
+        for r, v in zip(self.readouts, ordered, strict=True):
             r.set(v.value, v.unit, v.sub, title=v.title)
-        set_silk(self.scope_title, "Frame time")
+        self._group_readouts([v.unit for v in ordered])
         self._fill_checks(result.get("checks", []), "")
-        self._fill_details(summary.details(result))
+        self._fill_scope_notes(result)
         self._fill_runs()
         set_silk(
             self.scope_title,
@@ -2041,40 +2429,21 @@ class App:
         if not checks:
             RichText(p, t, empty, fg="text3").pack(fill="x", padx=px(16), pady=(0, px(14)))
             return
+        # what to look at first, in text1; a rule; then what's fine, quieter and closer together
         order = {"warn": 0, "info": 1, "ok": 2}
-        for i, c in enumerate(sorted(checks, key=lambda c: order.get(c["level"], 3))):
-            if i:
-                rule(p, t).pack(fill="x", padx=px(16))
+        before = None
+        for c in sorted(checks, key=lambda c: order.get(c["level"], 3)):
+            warn = c["level"] == "warn"
+            if before == "warn" and not warn:
+                rule(p, t).pack(fill="x", padx=px(16), pady=px(6))
+            before = c["level"]
             r = frame(p, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=px(7))
+            r.pack(fill="x", padx=px(16), pady=px(5 if warn else 3))
             Lamp(r, t, c["level"]).pack(side="left", anchor="n", pady=(px(6), 0), padx=(0, px(10)))
-            RichText(r, t, c["text"]).pack(side="left", fill="x", expand=True)
-        frame(p, t, "surface1", height=px(8)).pack()
-
-    def _fill_details(self, rows: list[tuple[str, str]]) -> None:
-        t = self.t
-        p = self.details_panel
-        for child in p.winfo_children():
-            child.destroy()
-        head = frame(p, t, "surface1")
-        head.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
-        silk(head, t, "Details", bg="surface1").pack(side="left")
-        label(head, t, "presenting thread", font="mono_xs", fg="text3", bg="surface1").pack(
-            side="right"
-        )
-        if not rows:
-            label(p, t, "---", font="mono_sm", fg="text4", bg="surface1").pack(
-                anchor="w", padx=px(16), pady=(0, px(14))
+            RichText(r, t, c["text"], fg="text1" if warn else "text2").pack(
+                side="left", fill="x", expand=True
             )
-        for i, (k, v) in enumerate(rows):
-            if i:
-                rule(p, t).pack(fill="x", padx=px(16))
-            r = frame(p, t, "surface1")
-            r.pack(fill="x", padx=px(16), pady=px(7))
-            label(r, t, k, fg="text2", bg="surface1").pack(side="left")
-            label(
-                r, t, v, font="mono_sm", fg="text1" if v != "n/a" else "text4", bg="surface1"
-            ).pack(side="right")
+        frame(p, t, "surface1", height=px(10)).pack()
 
     def show_tab(self, name: str) -> None:
         if self.profile_key:  # the profile has no tabs
@@ -2096,7 +2465,7 @@ class App:
         elif name == "Report" and result:
             self.set_text(self.report_text(result))
             self.page_text.pack(fill="both", expand=True)
-        elif name == "Compare" and len(self.selected) == 2:
+        elif name == "Compare" and self.compare_keys():
             (fa, a), (fb, b) = self.compare_pair()
             self.fill_compare(fa, a, fb, b)
             self.page_compare.pack(fill="both", expand=True)
@@ -2110,14 +2479,34 @@ class App:
             self.page_game.pack(fill="both", expand=True)
             self.shown_text = self.report_text(result)
         self.copy_btn.set_text("Copy comparison" if name == "Compare" else "Copy report")
-        self.compare_btn.set_enabled(len(self.selected) == 2 and name != "Compare")
+        self.compare_btn.set_enabled(bool(self.compare_keys()) and name != "Compare")
+
+    def compare_keys(self) -> list[Path]:
+        """The two rows Compare shows: the two selected, or one row bound to a baseline with
+        that baseline (A). Empty when there's nothing to compare."""
+        if len(self.selected) == 2:
+            return list(self.selected)
+        if len(self.selected) != 1 or self.profile_key:
+            return []
+        s = self.setups.get(self.selected[0])
+        top = (s.parent or s) if s else None
+        if top is None or not top.bound:
+            return []
+        return [top.layer.base.key, s.key]
+
+    def against_baseline(self) -> bool:
+        """Compare shows one row against its baseline (rather than two picked rows)."""
+        return len(self.selected) == 1 and bool(self.compare_keys())
 
     def compare_pair(self) -> list[tuple[Path, dict]]:
-        """The two selected rows, older first: A is the reference, B the new run.
+        """The two compared rows: A is the reference, B the new run. Two picked rows go older
+        first; a row against its baseline has the baseline as A.
 
         Each is (the run whose trace stands for the row, the row's result, runs combined).
         """
-        pair = [(self.trace_folder(f), self.view_for(f)) for f in self.selected]
+        pair = [(self.trace_folder(f), self.view_for(f)) for f in self.compare_keys()]
+        if self.against_baseline():
+            return pair
         return sorted(pair, key=lambda fr: fr[1]["capture"].get("started", ""))
 
     def fill_compare(self, fa: Path, a: dict, fb: Path, b: dict) -> None:
@@ -2132,7 +2521,10 @@ class App:
         chips.columnconfigure(0, weight=1, uniform="chip")
         chips.columnconfigure(1, weight=1, uniform="chip")
         for col, (name, res, key, role, f) in enumerate(
-            (("A", a, "ref", "Reference", fa), ("B", b, "ch1", "New run", fb))
+            (
+                ("A", a, "ref", "Baseline" if self.against_baseline() else "Reference", fa),
+                ("B", b, "ch1", "New run", fb),
+            )
         ):
             chip = frame(chips, t, "surface1", border="border")
             chip.grid(row=0, column=col, sticky="nsew", padx=(0, px(8)) if col == 0 else 0)
@@ -2169,7 +2561,7 @@ class App:
         goal, target = report.resolve_goal(b, self.goal_key(), self.target_fps())
         head, items, notes = summary.compare_verdict(a, b, goal, target)
         v = frame(page, t, "surface1", border="border")
-        v.pack(fill="x", pady=(0, px(8)))
+        v.pack(fill="x", pady=(0, px(16)))
         self._rich(v, head, "heading", "readout", "text1", "text1").pack(
             anchor="w", padx=px(16), pady=(px(14), px(10))
         )
@@ -2198,7 +2590,7 @@ class App:
 
         # scope: REF A under CH1 B
         sp = frame(page, t, "surface1", border="border")
-        sp.pack(fill="x", pady=(0, px(8)))
+        sp.pack(fill="x", pady=(0, px(16)))
         sh = frame(sp, t, "surface1")
         sh.pack(fill="x", padx=px(16), pady=(px(12), px(10)))
         silk(sh, t, "Frame time · A vs B", bg="surface1").pack(side="left")
@@ -2225,7 +2617,7 @@ class App:
 
         # deltas
         d = frame(page, t, "surface1", border="border")
-        d.pack(fill="x", pady=(0, px(8)))
+        d.pack(fill="x", pady=(0, px(16)))
         dh = frame(d, t, "surface1")
         dh.pack(fill="x", padx=px(16), pady=(px(12), px(4)))
         silk(dh, t, "Changes from A to B", bg="surface1").pack(side="left")
@@ -2260,7 +2652,7 @@ class App:
 
         # where the frames went
         bn = frame(page, t, "surface1", border="border")
-        bn.pack(fill="x", pady=(0, px(8)))
+        bn.pack(fill="x", pady=(0, px(16)))
         silk(bn, t, "Where the frames waited", bg="surface1").pack(
             anchor="w", padx=px(16), pady=(px(12), px(10))
         )
@@ -2297,7 +2689,7 @@ class App:
 
         # system changes
         sy = frame(page, t, "surface1", border="border")
-        sy.pack(fill="x", pady=(0, px(8)))
+        sy.pack(fill="x", pady=(0, px(16)))
         silk(sy, t, "System changes", bg="surface1").pack(
             anchor="w", padx=px(16), pady=(px(12), px(8))
         )
@@ -2335,7 +2727,7 @@ class App:
         """In-game settings that differ between A and B, read from the game's config."""
         t = self.t
         box = frame(page, t, "surface1", border="border")
-        box.pack(fill="x", pady=(0, px(8)))
+        box.pack(fill="x", pady=(0, px(16)))
         silk(box, t, "In-game settings changed", bg="surface1").pack(
             anchor="w", padx=px(16), pady=(px(12), px(8))
         )
@@ -2554,7 +2946,7 @@ class App:
         """A bordered panel of key/value rows."""
         t = self.t
         box = frame(parent, t, "surface1", border="border")
-        box.pack(fill="x", pady=(0, px(8)))
+        box.pack(fill="x", pady=(0, px(16)))
         head = frame(box, t, "surface1")
         head.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
         silk(head, t, title, bg="surface1").pack(side="left")
@@ -2619,7 +3011,7 @@ class App:
 
         # the setup to play with
         box = frame(page, t, "surface1", border="border")
-        box.pack(fill="x", pady=(0, px(8)))
+        box.pack(fill="x", pady=(0, px(16)))
         head = frame(box, t, "surface1")
         head.pack(fill="x", padx=px(16), pady=(px(12), px(6)))
         silk(head, t, "Your settings" if prof.chosen else "Best measured", bg="surface1").pack(
@@ -2695,12 +3087,13 @@ class App:
 
         # each tested change, from the setup before
         p = frame(page, t, "surface1", border="border")
-        p.pack(fill="x", pady=(0, px(8)))
+        p.pack(fill="x", pady=(0, px(16)))
         ph = frame(p, t, "surface1")
         ph.pack(fill="x", padx=px(16), pady=(px(12), px(8)))
         silk(ph, t, "Changes tested", bg="surface1").pack(side="left")
         label(
-            ph, t, "against the setup before", font="mono_xs", fg="text3", bg="surface1"
+            ph, t, "against its baseline or the setup before", font="mono_xs", fg="text3",
+            bg="surface1",
         ).pack(side="right")
         if not prof.tested:
             RichText(
@@ -2769,16 +3162,19 @@ class App:
             f"mean of {used} · {s.count - used} left out" if used < s.count else f"mean of {used}"
         )
         label(head, t, note, font="mono_xs", fg="text3", bg="surface1").pack(side="right")
+        # a table across the panel: text columns left, numbers right, status last (lamp + word)
         grid = frame(p, t, "surface1")
         grid.pack(fill="x", padx=px(16), pady=(0, px(10)))
-        cols = ("", "Started", "Length", "Average", "1% low", "Hitches", "")
+        cols = ("Started", "Length", "Average", "1% low", "Hitches", "")
         for c, name in enumerate(cols):
-            grid.columnconfigure(c, weight=1 if c == 6 else 0)
+            grid.columnconfigure(c, weight=2 if c == 0 else 1 if c < 5 else 0)
             if name:
-                silk(grid, t, name, bg="surface1").grid(
-                    row=0, column=c, sticky="w" if c < 3 else "e", padx=(0, px(20)), pady=(0, px(4))
-                )
-        for i, ((folder, r), ok) in enumerate(zip(reversed(s.runs), reversed(s.used)), start=1):
+                silk(grid, t, name, bg="surface1", fg="text4").grid(
+                    row=0, column=c, sticky="w" if c == 0 else "e", pady=(0, px(6)),
+                    padx=(0, px(20) if c == 4 else 0),
+                )  # fmt: skip
+        rule(grid, t).grid(row=1, column=0, columnspan=len(cols), sticky="ew", pady=(0, px(2)))
+        for i, ((folder, r), ok) in enumerate(zip(reversed(s.runs), reversed(s.used)), start=2):
             st = r["analysis"]["stats"]
             cells = [
                 summary.when(r["capture"].get("started")),
@@ -2787,19 +3183,21 @@ class App:
                 f"{st['p1_fps']:,.1f}",
                 f"{st.get('spike_time_pct') or 0:.2f}%",
             ]
-            lamp = Lamp(grid, t, "ok" if ok else "warn")
-            lamp.grid(row=i, column=0, sticky="w", padx=(0, px(10)), pady=px(4))
-            widgets: list[tk.Widget] = [lamp]
-            for c, text in enumerate(cells, start=1):
+            widgets: list[tk.Widget] = []
+            for c, text in enumerate(cells):
                 w = label(grid, t, text, font="mono_sm", fg="text1" if ok else "text3",
                           bg="surface1")  # fmt: skip
-                w.grid(row=i, column=c, sticky="w" if c < 3 else "e", padx=(0, px(20)))
+                w.grid(row=i, column=c, sticky="w" if c == 0 else "e", pady=px(4),
+                       padx=(0, px(20) if c == 4 else 0))  # fmt: skip
                 widgets.append(w)
-            word = label(
-                grid, t, "" if ok else "left out", font="caption", fg="warning", bg="surface1"
-            )
-            word.grid(row=i, column=6, sticky="w")
-            widgets.append(word)
+            status = frame(grid, t, "surface1")
+            status.grid(row=i, column=5, sticky="w")
+            lamp = Lamp(status, t, "ok" if ok else "warn")
+            lamp.pack(side="left", padx=(0, px(6)))
+            word = silk(status, t, "Counts" if ok else "Left out", bg="surface1",
+                        fg="text3" if ok else "text2")  # fmt: skip
+            word.pack(side="left")
+            widgets += [status, lamp, word]
             for w in widgets:
                 w.bind("<Button-3>", lambda e, f=folder: self._run_menu(e, s, f))
                 w.bind("<Double-1>", lambda _e, f=folder: _open(f))
@@ -2819,7 +3217,7 @@ class App:
                 " runs are repeats of one setup.",
                 fg="warning", bg="surface1",
             ).pack(fill="x", padx=px(16), pady=(0, px(12)))  # fmt: skip
-        p.pack(fill="x", pady=(0, px(8)), before=self.low_row)
+        p.pack(fill="x", pady=(0, px(16)), before=self.scope_panel)
 
     def _run_menu(self, event, s: feed.Setup, folder: Path) -> None:
         m = self._menu()
@@ -3003,9 +3401,10 @@ class App:
         if not self.sharing():
             return
         runs: list[tuple[list[Path] | None, str | None]] = [(None, None), (None, None)]
-        if len(self.selected) == 2:
+        keys = self.compare_keys()
+        if len(keys) == 2:
             sides = []
-            for key in self.selected:  # in compare_pair()'s order: the same stable sort
+            for key in keys:  # in compare_pair()'s order
                 s = self.setup_for(key)
                 bundle = s is not None and s.parent is None and s.is_bundle
                 sides.append(
@@ -3015,7 +3414,8 @@ class App:
                         ([f for f, _ in s.used_runs], s.bundle) if bundle else (None, None),
                     )
                 )
-            sides.sort(key=lambda x: x[0])
+            if not self.against_baseline():  # the baseline is A whatever the times
+                sides.sort(key=lambda x: x[0])
             if [x[1] for x in sides] == [fa, fb]:
                 runs = [x[2] for x in sides]
         (a_runs, a_bundle), (b_runs, b_bundle) = runs

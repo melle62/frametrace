@@ -64,7 +64,8 @@ Squint test: with the screen blurred, the only bright things left must be the tr
 
 ### 2.5 Composition
 
-- Desktop windows use a left rail (about 300 px) for controls and history and a main column for the selected capture. The main column always reads top to bottom: header, verdict, screen, readouts, split bar, checks, actions.
+- Desktop windows use a left rail (about 300 px) for controls and history and a main column for the selected capture. The main column always reads top to bottom: header, verdict with its split bar, readouts (frame rate, then latency), screen with the hitches it marks, checks, actions. Every value sits next to what it explains: no grab-bag details panel.
+- The captures rail is a tree of four layers: heading (game or group), baseline, run or bundle, a bundle's runs. Layers are told apart by tone, never by a channel color: a shelf rule above each heading, and a baseline layer as a recessed `--surface1` well with a `--ref` swatch and a `--ref-line` guide (the baseline is the session's stored reference, like REF A on the scope).
 - The verdict is a sentence, not a badge: "GPU-limited. 93% of frames wait on the GPU."
 - Data tables right-align numbers and use mono. Selected rows get `--surface2` plus a 2 px `--accent` left edge.
 

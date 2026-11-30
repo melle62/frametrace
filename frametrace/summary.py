@@ -233,6 +233,36 @@ def details(result: dict) -> list[tuple[str, str]]:
     return rows
 
 
+def split_legend(result: dict) -> list[tuple[str, str, float, str | None]]:
+    """(channel, name, share %, time per frame) under the split bar: where the frames went,
+    and the median time that explains each part."""
+    b = result["analysis"]["bottleneck"]
+
+    def ms(v, what):
+        return f"{what} {v:.2f} ms" if v is not None else None
+
+    return [
+        ("ch2", "GPU", b["gpu_pct"], ms(b.get("median_gpu_busy_ms"), "busy")),
+        ("ch3", "CPU", b["cpu_pct"], ms(b.get("median_cpu_busy_ms"), "busy")),
+        ("text4", "Waiting", b["wait_pct"], ms(b.get("median_cpu_wait_ms"), "in Present")),
+    ]
+
+
+def trace_notes(result: dict) -> list[tuple[str, str, str]]:
+    """(label, value, more) under the scope: the hitches it marks, and frames never shown."""
+    s, d = result["analysis"]["stats"], result["analysis"]["display"]
+    worst = f"worst {s['worst_spikes'][0][0]:.1f} ms" if s.get("worst_spikes") else ""
+    shown = f"{d['dropped_pct']:.1f}%" if d.get("dropped_pct") is not None else "n/a"
+    return [("Hitches", str(s["spikes"]), worst), ("Not displayed", shown, "")]
+
+
+def readout_groups(values: list[ReadoutValue]) -> list[tuple[str, list[ReadoutValue]]]:
+    """The readouts in the groups the Compare view uses: frame rate (FPS), then latency (ms)."""
+    rate = [v for v in values if v.unit == "FPS"]
+    lat = [v for v in values if v.unit != "FPS"]
+    return [(name, vs) for name, vs in (("Frame rate", rate), ("Latency", lat)) if vs]
+
+
 def rail_row(result: dict) -> tuple[str, str, str, str, str]:
     """(lamp level, name, meta, fps, sub) for the captures list."""
     cap, an = result["capture"], result["analysis"]

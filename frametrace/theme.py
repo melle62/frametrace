@@ -29,7 +29,7 @@ DARK = {
     "accent_subtle": "#2B2203", "on_accent": "#141413", "trace": "#F5C518",
     "ch1": "#F5C518", "ch2": "#35C4DC", "ch3": "#E0559F",
     "screen": "#141413", "graticule": "#252522", "screen_text": "#8C8A83", "hitch": "#F0883E",
-    "ref": "#A8A59D",
+    "ref": "#A8A59D", "ref_line": "#66645E",  # a baseline layer's guide: REF, quieter
     "success": "#3FB950", "warning": "#F0883E", "error": "#F2555A",
     "success_bg": "#12381A", "warning_bg": "#4A2410", "error_bg": "#3D1113",
 }  # fmt: skip
@@ -39,6 +39,7 @@ LIGHT = {
     "border": "#DFDDD6", "border_visible": "#C8C5BC",
     "text1": "#141413", "text2": "#3A3A36", "text3": "#66645E", "text4": "#A8A59D",
     "accent": "#7F6100", "accent_hover": "#5E4800", "accent_subtle": "#FEF9E7",
+    "ref_line": "#A8A59D",
     "success": "#1F7A33", "warning": "#A9541A", "error": "#B42328",
     "success_bg": "#EAF7EC", "warning_bg": "#FDF1E8", "error_bg": "#FDECEC",
 }  # fmt: skip

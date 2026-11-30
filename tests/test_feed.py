@@ -17,12 +17,12 @@ VIDEO = [
 AVG = goals.get("avg_fps")
 LOWS = goals.get("lows")
 
-_minute = iter(range(60))
+_minute = iter(range(600))  # minutes after 13:00
 
 
 def run(
     ft=2.0, settings=None, ram=6000, label=None, named=True, n=None, seed=1, spikes=0,
-    bundle=None, group=None, settings_read=True, bench=None,
+    bundle=None, group=None, settings_read=True, bench=None, baseline=None,
 ) -> tuple[Path, dict]:  # fmt: skip
     """One saved CS2 capture; each call is a minute after the one before."""
     rows = make_rows(n=n or int(12000 / ft), ft=ft, seed=seed, spikes_every=spikes)  # ~12 s
@@ -30,7 +30,8 @@ def run(
         r["app"] = "cs2.exe"
     r = result_for(rows, ram_running_mts=ram)
     m = next(_minute)
-    r["capture"].update(app="cs2.exe", started=f"2026-11-27T13:{m:02d}:00+01:00")
+    hhmm = f"{13 + m // 60}{m % 60:02d}"
+    r["capture"].update(app="cs2.exe", started=f"2026-11-27T{hhmm[:2]}:{hhmm[2:]}:00+01:00")
     r["game"] = (CS2 if named else game.GameInfo(exe="cs2.exe")).to_dict()
     if settings_read:
         values = dict(VIDEO, **(settings or {}))
@@ -38,11 +39,14 @@ def run(
             "Source 2 video config", "cs2_video.txt", list(values.items())
         )
         r["game_settings"] = gs.to_dict()
-    fields = (("label", label), ("bundle", bundle), ("group", group), ("benchmark", bench))
+    fields = (
+        ("label", label), ("bundle", bundle), ("group", group), ("benchmark", bench),
+        ("baseline", baseline),
+    )  # fmt: skip
     user = {k: v for k, v in fields if v}
     if user:
         r["user"] = user
-    return Path(f"/captures/20261127-13{m:02d}00-cs2"), r
+    return Path(f"/captures/20261127-{hhmm}00-cs2"), r
 
 
 def newest_first(*runs):
@@ -419,3 +423,130 @@ def test_comparing_two_games_says_so():
     b["game"] = {"exe": "DayZ_x64.exe", "name": "DayZ"}
     _, _, notes = summary.compare_verdict(a, b)
     assert "Different games: A is Counter-Strike 2, B is DayZ." in notes
+
+
+def _folder(capture):
+    return capture[0].name
+
+
+def test_runs_bound_to_a_baseline_are_named_and_measured_from_it():
+    first = run(ft=2.1)  # before the session: stays a free row
+    b1 = run(ft=2.0, label="Stock", bundle="s")
+    b2 = run(ft=2.0, seed=2, bundle="s")
+    shadows = run(ft=1.8, settings={"videocfg_shadow_quality": "1"})
+    both = run(ft=1.7, settings={"videocfg_shadow_quality": "1", "msaa_samples": "2"})
+    loose = run(ft=2.2, settings={"msaa_samples": "8"})  # captured after, not bound yet
+    for c in (b1, b2, shadows, both):  # what Make baseline and binding write
+        c[1]["user"] = {**c[1].get("user", {}), "baseline": _folder(b1)}
+    [h] = feed.build(newest_first(first, b1, b2, shadows, both, loose), AVG)
+    [layer] = h.layers
+    assert layer.base.label == "Stock" and layer.base.is_baseline and layer.base.count == 2
+    assert layer.setups == [h.setup_of(both[0]), h.setup_of(shadows[0])]  # newest first
+    assert layer.rows[-1] is layer.base and layer.runs == 4
+    s, b = h.setup_of(shadows[0]), h.setup_of(both[0])
+    assert s.bound and s.base is layer.base and s.before is layer.base
+    assert s.name == "shadow_quality 2 → 1" and s.status == "better"
+    # named after the change from the baseline, not from the row before it
+    assert b.name == "msaa_samples 4 → 2 +1 more" and b.changes[0][0] == "msaa_samples"
+    assert layer.base.status == "base" and layer.base.change == "BASE"
+    # the free rows go on as before: named after the free row before them
+    lo = h.setup_of(loose[0])
+    assert lo.layer is None and lo.before is layer.base and lo.name == "msaa_samples 4 → 8"
+    assert h.items == [lo, layer, h.setup_of(first[0])]  # the layer where its newest row is
+    p = feed.profile(h, AVG)
+    assert {t.name: t.status for t in p.tested}["shadow_quality 2 → 1"] == "better"
+
+
+def test_a_baseline_alone_still_says_base_and_a_lost_one_frees_its_rows():
+    solo = run(ft=2.0)
+    solo[1]["user"] = {"baseline": _folder(solo)}  # made a baseline, nothing bound yet
+    [h] = feed.build([solo], AVG)
+    [layer] = h.layers
+    assert layer.setups == [] and h.setups[0].status == "base" and h.items == [layer]
+    gone = "20261127-1259-cs2"  # its baseline was deleted
+    a = run(ft=2.0, baseline=gone)
+    b = run(ft=1.8, settings={"msaa_samples": "2"}, baseline=gone)
+    [h] = feed.build(newest_first(a, b), AVG)
+    assert h.layers == [] and all(s.layer is None for s in h.setups)
+    assert h.oldest_first[1].name == "msaa_samples 4 → 2"
+
+
+def test_a_bound_row_of_another_scene_is_not_measured_against_its_baseline():
+    base = run(ft=2.0, bench="Mirage Benchmark")
+    base[1]["user"]["baseline"] = _folder(base)
+    other = run(ft=2.0, bench="Anubis DM", settings={"msaa_samples": "2"}, baseline=_folder(base))
+    [h] = feed.build(newest_first(base, other), AVG)
+    s = h.setup_of(other[0])
+    assert s.bound and s.name == "msaa_samples 4 → 2" and (s.status, s.change) == ("na", "n/a")
+
+
+def test_window_makes_a_baseline_binds_rows_and_compares_against_it(tk_root, tmp_path, monkeypatch):
+    runs = [
+        run(ft=2.0, label="Stock"),
+        run(ft=2.0, seed=2),
+        run(ft=1.8, settings={"videocfg_shadow_quality": "1"}),
+        run(ft=1.7, settings={"msaa_samples": "2"}),
+    ]
+    app, (s1, s2, shadows, msaa) = _window(tk_root, tmp_path, monkeypatch, runs)
+    app.bundle_rows(app.setups[s2], app.setups[s1])  # the stock runs, bundled
+    stock = feed.bundle_key(s1, s1.name)
+    app.make_baseline(app.setups[stock])
+    [layer] = app.feed[0].layers
+    assert layer.id == s1.name and layer.setups == [] and app.selected == [stock]
+    assert {feed.baseline_of(app.result_for(f)) for f in (s1, s2)} == {s1.name}
+    assert app.compare_keys() == []  # a baseline alone has nothing to compare with
+
+    # drag a run onto the baseline's header: it's measured against the baseline
+    target = ("baseline", layer, [])
+    text, do = app.drop_action(shadows, target)
+    assert text == "Measure against Stock"
+    do()
+    app.select(msaa, add=False)
+    app.select(shadows, add=True)
+    text, do = app._drop_many(("baseline", app.feed[0].layers[0], []))
+    assert text == "Measure 1 against Stock"  # shadows is already in it
+    do()
+    layer = app.feed[0].layers[0]
+    assert [s.name for s in layer.setups] == ["msaa_samples 4 → 2", "shadow_quality 2 → 1"]
+    assert app.rail_order == [msaa, shadows, stock, s2, s1]  # the layer, the baseline last
+    assert app.drop_action(stock, ("row", app.setups[msaa], [])) is None  # it carries its rows
+
+    # one bound row: Compare shows it against the baseline, the baseline as A
+    app.select(msaa, add=False)
+    assert app.compare_keys() == [stock, msaa] and app.against_baseline()
+    app.tabs.select("Compare")
+    assert app.shown == "Compare" and "msaa_samples: 4 -> 2" in app.shown_text.replace("→", "->")
+    (_, a), (fb, _) = app.compare_pair()
+    assert a["stack"]["runs"] == 2 and fb == msaa
+
+    # the baseline's named run leaves its bundle: the layer takes the other run's name
+    app.unbundle_runs([app.setups[s1]])
+    [layer] = app.feed[0].layers
+    assert layer.id == s2.name and layer.base.folders == [s2] and len(layer.setups) == 3
+    assert app.setups[s1].bound  # it stays in the layer, measured against the baseline
+
+    # back under the heading: out of the baseline
+    text, do = app.drop_action(shadows, ("heading", app.feed[0], []))
+    assert text == "Take out of the baseline"
+    do()
+    assert feed.baseline_of(app.result_for(shadows)) is None and not app.setups[shadows].layer
+    app.release_layer(app.feed[0].layers[0])
+    assert app.feed[0].layers == [] and all(
+        feed.baseline_of(r) is None for _, r in app.captures
+    )
+
+
+def test_window_keeps_a_baseline_when_its_named_run_joins_a_bound_bundle(
+    tk_root, tmp_path, monkeypatch
+):
+    runs = [run(ft=2.0), run(ft=2.0, seed=2), run(ft=1.8, settings={"msaa_samples": "2"})]
+    app, (s1, s2, msaa) = _window(tk_root, tmp_path, monkeypatch, runs)
+    app.bundle_rows(app.setups[s2], app.setups[s1])
+    app.make_baseline(app.setups[feed.bundle_key(s1, s1.name)])
+    app.bind_rows([app.setups[msaa]], app.feed[0].layers[0])
+    app.bundle_rows(app.setups[s1], app.setups[msaa])  # the named run joins the bound row
+    [layer] = app.feed[0].layers
+    assert layer.id == s2.name and layer.base.folders == [s2]
+    assert [s.folders for s in layer.setups] == [[s1, msaa]]
+    app.delete_captures([s2])  # the whole baseline goes: its rows are free again
+    assert app.feed[0].layers == [] and all(s.layer is None for s in app.feed[0].setups)

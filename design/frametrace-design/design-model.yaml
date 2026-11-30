@@ -72,6 +72,7 @@ tokens:
       screen:         "{neutral.950}"   # the scope screen
       graticule:      "{neutral.800}"
       ref:            "{neutral.400}"   # stored reference trace (compare), same in both modes
+      ref_line:       "{neutral.600}"   # a baseline layer's tree guide in the rail: REF, quieter
     light:
       background:     "{neutral.50}"
       surface1:       "{neutral.100}"
@@ -94,6 +95,7 @@ tokens:
       screen:         "{neutral.950}"   # the scope screen never turns light
       graticule:      "{neutral.800}"
       ref:            "{neutral.400}"   # stored reference trace (compare), same in both modes
+      ref_line:       "{neutral.400}"   # a baseline layer's tree guide, darker than the bundle guides
     success:    { light: "{green.700}", dark: "{green.500}" }
     warning:    { light: "{amber.700}", dark: "{amber.500}" }
     error:      { light: "{red.700}",   dark: "{red.500}" }
@@ -302,9 +304,15 @@ components:
     bar: "diverging from a 1px text4 centre line, full width at 25%; fill = status color mixed 55% into surface1 (better success, worse warning, same/changed text4)"
     status: "BETTER (success lamp), WORSE (warning lamp), SAME (idle lamp, inside run-to-run noise), CHANGED (info lamp, no better direction), N/A"
     justified_by: "The bar shows size and direction at a glance; the lamp carries the status color, the number stays exact."
+  summary_view:
+    source: "derived"
+    order: "verdict (headline, one sentence, then the split bar as its evidence: each share with the median time behind it), readouts under silk group legends (FRAME RATE for FPS, LATENCY for ms, the compare view's groups), a bundle's runs, the scope with what it marks under it (hitches, worst, not displayed), checks (warnings first in {text1}, a rule, then the rest in {text2})"
+    spacing: "16px between sections, 8px between tiles, 16px between readout groups"
+    justified_by: "A bench note reads top to bottom: the claim, its evidence, the numbers, the trace, what to look at. Every value sits next to what it explains, so there is no grab-bag details panel."
   compare_view:
     source: "derived"
     order: "capture chips A and B, verdict led by the goal (headline, deciding metrics, side effects, notes), in-game settings changed, scope with REF A and CH1 B, delta rows grouped by Frame rate / Frame times / Load per frame / Latency, two split bars, system changes"
+    against_baseline: "one selected row bound to a baseline compares on its own: A is the baseline (chip 'A · BASELINE'), B the row"
     noise: "Changes inside run-to-run noise read SAME: average and median 1%, lows and P99 3%, 0.1% low and worst second 5%, max frame time 15%, seconds at a target 3 pp."
   goal_select:
     source: "derived"
@@ -312,10 +320,18 @@ components:
     justified_by: "The goal decides what the instrument reports, so it is set before the capture, like a scope's trigger."
   capture_list:
     source: "derived"
-    group_heading: "10px chevron ({text3}, 1.5px, square caps), silk label ({text3} for a game, {text2} for a user group), mono count {text4}; click folds"
-    row_title: "the user's label, else the game"
+    tree: "four layers, one 16px step each: heading (game or group) / baseline / run or bundle / a bundle's runs"
+    group_heading: "10px chevron ({text3}, 1.5px, square caps), name in Plex Sans Medium {text1}, mono count {text4}, silk GROUP in {text4} for a user group; a 1px {border} shelf rule above every heading but the first; click folds"
+    row_title: "the user's label, else what changed from the row before, or from its baseline"
     keys: "F2 rename, Delete asks first, arrows follow the visible order"
     justified_by: "A bench log: runs filed by game or by test session, each one named for what changed."
+  baseline_layer:
+    source: "derived"
+    container: "a recessed {surface1} well from under the heading's name to the rail's edge, holding a header and the rows bound to the baseline"
+    header: "chevron, 8px {ref} swatch, silk BASELINE {text3}, the baseline's name {text2}, mono count of bound rows {text4}; click shows the baseline, rows dropped on it are bound to it"
+    guide: "1px {ref_line} under the header's chevron, a tick to each row, ending at the baseline (the last row, like a layers panel's base layer)"
+    rows: "bound rows newest first, named after what changed from the baseline and measured against it; the baseline last with silk BASE"
+    justified_by: "The baseline is the session's stored reference, so it takes the REF trace's neutral: the layer is coded by tone and a REF line, never by a channel color."
   text_dialog:
     source: "derived"
     layout: "subheading title, body-sm prompt in {text2}, one field, Cancel (ghost) then Save (primary) right-aligned"
@@ -368,11 +384,11 @@ app_screen:
   frame_params:
     title: "Frametrace"
     chrome: "windows-11"   # Frametrace is Windows-only: dark title bar, caption buttons on the right, no traffic lights
-  content_seed: "The Frametrace window after a 100 s CS2 capture (the Reflex On run from the CS2 test session). Top bar: wordmark, status lamp READY, hotkey hint, Start capture. Left rail: capture controls (goal Higher 1% lows, hotkey F10, fixed length 100 s, game auto-detect, beep) and the captures list grouped by game or test session (a 'Benchmark map' group with labelled runs such as 'Baseline' and 'Shadows medium'), one selected. Main: capture header with display-path tags, verdict (GPU-limited, 93% of frames), the scope strip with three channels and one hitch marker, five readouts (426.7 FPS, 1% low 169, CPU-side 1% low 199, PC latency 6.8 ms, P95 10.5 ms), the bottleneck split bar, the checks list, and the action row (Copy report, Open folder, Compare)."
+  content_seed: "The Frametrace window after a 100 s CS2 capture (the Reflex On run from the CS2 test session). Top bar: wordmark, status lamp READY, hotkey hint, Start capture. Left rail: capture controls (goal Higher 1% lows, hotkey F10, fixed length 100 s, game auto-detect, beep) and the captures list grouped by game or test session (a 'Benchmark map' group with labelled runs such as 'Baseline' and 'Shadows medium'), one selected. Main: capture header with display-path tags, verdict (GPU-limited, 93% of frames) with the bottleneck split bar and each part's busy time under it, five readouts under FRAME RATE and LATENCY legends (426.7 FPS, 1% low 169, CPU-side 1% low 199, PC latency 6.8 ms, P95 10.5 ms), the scope strip with three channels, one hitch marker and the hitch line under it, the checks list, and the action row (Copy report, Open folder, Compare). The 'Benchmark map' group holds a baseline layer: a recessed well with a REF swatch, the changes bound to it, and the Baseline bundle at its bottom."
   required_tokens_checklist:
     - "background, surface1, surface2, surface3, border, border_visible"
     - "text1, text2, text3, text4"
-    - "accent, accent_subtle, on_accent, ch1, ch2, ch3, screen, graticule"
+    - "accent, accent_subtle, on_accent, ch1, ch2, ch3, screen, graticule, ref, ref_line"
     - "success, warning, error and their _bg tints"
     - "mono for every number, label style for every legend"
     - "radii.control, radii.component"

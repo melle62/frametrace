@@ -24,10 +24,10 @@ to change** for a goal you pick. It is a tuning tool, not a bottleneck finder.
 Stack: Python, **stdlib only** (the tkinter window, sharing and Windows APIs included),
 wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
-## 2. Current state (2026-11-27)
+## 2. Current state (2026-11-30)
 
-- `main` has PR #25 (merged 2026-11-29). `pytest` on Linux: 153 pass, 8 skip (Tk and
-  Windows-only).
+- `main` has PR #27 (merged 2026-11-30). `pytest` on Linux: 157 pass, 10 skip (Tk and
+  Windows-only); with a display (`xvfb-run`) 166 pass, 1 skip.
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -48,6 +48,17 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 - Multiple selection: Ctrl+click selects any number of rows; Delete, Ctrl+G (group),
   right-click (bundle, benchmark, move, delete) and dragging act on all of them; Esc clears.
   Not checked on Windows yet.
+- Baselines (`user.baseline` in `result.json`, the folder name of one of the baseline's runs):
+  right-click › Make baseline turns a run or bundle into a layer of the rail's tree (heading →
+  baseline → run or bundle → a bundle's runs), shown as a recessed well with a REF swatch and
+  guide. Rows dropped on its header are bound to it: named after the change from the baseline,
+  measured against it, and one selected bound row compares against it with no second click
+  (`App.compare_keys`). Logic in `feed.bind_layers`; the window keeps a layer bound when the
+  run it's named after leaves (`App._repoint`). `tools/aggregate.py` pairs each bound row with
+  its baseline. Not checked on Windows yet.
+- The Summary page reads as one column: verdict with the split bar and each part's busy time,
+  readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
+  then the checks. The Details panel is gone (its numbers sit next to what they explain).
 - Live services: a Supabase inbox (project `frametrace`, eu-north-1) receives opt-in shared
   captures; a daily export (02:23 UTC) publishes them to `melle62/frametrace-data`; a daily
   workflow (04:53 UTC) opens a PR that updates the game skills' community-data tables.
@@ -142,8 +153,8 @@ comparisons → `summary` words the window → `gui` shows it.
 
 | Module | Job |
 |---|---|
-| `gui.py` | the window (2,850 lines, the main conflict hotspot) |
-| `feed.py` | the captures list: rows, user bundles, names, bases, and the game profile |
+| `gui.py` | the window (about 4,000 lines, the main conflict hotspot) |
+| `feed.py` | the captures list: rows, user bundles, baseline layers, names, bases, and the game profile |
 | `theme.py`, `instruments.py` | design tokens; scope, readouts, lamps, buttons (`theme.px` scales for DPI) |
 | `summary.py` | window wording, goal verdicts, settings changes, names and groups |
 | `report.py` | the report as a prompt, checks, `result.json`, compare, answer templates |

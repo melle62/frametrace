@@ -196,48 +196,59 @@ def write_capture(
 
 def demo_captures(root: Path) -> None:
     """CS2 benchmark runs as a tuning session in a "Benchmark map" group: a base run three times,
-    bundled by the user (one hitchy, left out of the bundle's numbers), then one change per run,
-    the last one run twice and bundled; a capped run of another length under the game; DayZ; a
-    short FH6."""
+    bundled by the user (one hitchy, left out of the bundle's numbers) and made the session's
+    baseline, then one change per run bound to it, the last one run twice and bundled, and a
+    newer run not bound yet; a capped run of another length under the game; DayZ; a short
+    FH6."""
     hitches = ((23.0, 9.6), (61.4, 14.8), (84.2, 11.2))
     hitchy = tuple((0.5 + i * 0.19, 9.5) for i in range(500))  # ~1.2% of frames: the 1% low
     lows = {"key": "lows"}
-    base = "20261126-2230-cs2"  # the bundle the base runs were dragged into
+    base = "20261126-2230-cs2"  # the bundle the base runs were dragged into, and the baseline
     msaa = "20261126-2246-cs2"
-    group = "Benchmark map"  # a group with two bundles and a single run
+    group = "Benchmark map"  # a group with a baseline layer and a newer run outside it
+    write_capture(
+        root, "20261126-2254-cs2", "2026-11-26T22:54:00+01:00",
+        frames(10, 100, 2.05, 0.94, 1.0, latency_ms=6.3),
+        settings=cs2_settings(videocfg_shadow_quality="1", msaa_samples="2",
+                              videocfg_ao_detail="1"),
+        goal=lows, user={"group": group},
+    )  # fmt: skip
     write_capture(
         root, "20261126-2250-cs2", "2026-11-26T22:50:00+01:00",
         frames(9, 100, 2.13, 0.94, 1.0, latency_ms=6.4),
         settings=cs2_settings(videocfg_shadow_quality="1", msaa_samples="2"), goal=lows,
-        user={"bundle": msaa, "group": group},
+        user={"bundle": msaa, "group": group, "baseline": base},
     )  # fmt: skip
     write_capture(
         root, "20261126-2246-cs2", "2026-11-26T22:46:00+01:00",
         frames(8, 100, 2.12, 0.94, 1.0, latency_ms=6.4, hitches=hitches[:1]),
         settings=cs2_settings(videocfg_shadow_quality="1", msaa_samples="2"), goal=lows,
-        user={"bundle": msaa, "group": group},
+        user={"bundle": msaa, "group": group, "baseline": base},
     )  # fmt: skip
     write_capture(
         root, "20261126-2241-cs2", "2026-11-26T22:41:00+01:00",
         frames(1, 100, 2.31, 0.94, 1.0, latency_ms=6.6, hitches=hitches),
         settings=cs2_settings(videocfg_shadow_quality="1"), goal=lows,
-        user={"group": group, "label": "Shadows medium, MSAA 4x, FSR off, Reflex on + boost"},
+        user={"group": group, "label": "Shadows medium, MSAA 4x, FSR off, Reflex on + boost",
+              "baseline": base},
     )  # fmt: skip
     write_capture(
         root, "20261126-2237-cs2", "2026-11-26T22:37:00+01:00",
         frames(7, 100, 2.28, 0.94, 1.0, latency_ms=7.0, hitches=hitchy),
-        settings=cs2_settings(), goal=lows, user={"bundle": base, "group": group},
+        settings=cs2_settings(), goal=lows,
+        user={"bundle": base, "group": group, "baseline": base},
     )  # fmt: skip
     write_capture(
         root, "20261126-2234-cs2", "2026-11-26T22:34:00+01:00",
         frames(6, 100, 2.28, 0.94, 1.0, latency_ms=7.0, hitches=hitches[2:]),
-        settings=cs2_settings(), goal=lows, user={"bundle": base, "group": group},
+        settings=cs2_settings(), goal=lows,
+        user={"bundle": base, "group": group, "baseline": base},
     )  # fmt: skip
     write_capture(
         root, "20261126-2230-cs2", "2026-11-26T22:30:00+01:00",
         frames(2, 100, 2.28, 0.94, 1.0, latency_ms=7.1, hitches=hitches[1:]),
         settings=cs2_settings(), goal=lows,
-        user={"label": "Baseline", "bundle": base, "group": group},
+        user={"label": "Baseline", "bundle": base, "group": group, "baseline": base},
     )  # fmt: skip
     write_capture(
         root, "20261126-2211-cs2", "2026-11-26T22:11:00+01:00",
@@ -362,7 +373,22 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
             grab(root, out / f"{name}-{tab.lower()}.png")
         app.tabs.select("Summary")
         rows = list(app.rail_order)  # one per setup, newest first
-        msaa, shadows, base, capped, dayz, fh6 = rows
+        newest, msaa, shadows, base, capped, dayz, fh6 = rows
+        app.select(msaa, add=False)  # bound to the baseline: Compare shows it against it
+        app.tabs.select("Compare")
+        grab(root, out / f"{name}-baseline-compare.png")
+        app.tabs.select("Summary")
+        app.select(newest, add=False)
+        layer = app.setup_for(base).layer
+        app.drag = {"key": newest, "x": 0, "y": 0, "moving": True, "lit": None}
+        target = next(v for v in app.drop_targets.values() if v[0] == "baseline")
+        app._light(target)  # dragging the newest run onto the baseline's header
+        app._show_drag_hint(app.drop_action(newest, target)[0])
+        grab(root, out / f"{name}-drag-baseline.png")
+        app.drag = None
+        app.toggle_layer(layer.id)
+        grab(root, out / f"{name}-baseline-folded.png")
+        app.toggle_layer(layer.id)
         app.select(base, add=False)
         grab(root, out / f"{name}-bundle.png")
         app.page_summary.canvas.yview_moveto(1.0)
