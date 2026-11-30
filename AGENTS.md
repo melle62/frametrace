@@ -330,7 +330,7 @@ Forza Horizon 6 with the general skill (Melvin does the runs); next engine reade
 for FH6 first: the file and its menu map are in `docs/project/fh6-config.md`); data checks
 after exports; the daily report PRs (`bots/claude.md`, section 2).
 
-**The daily chain** (since 2026-11-30): when the export has published (about 03:25 Stockholm),
+**The daily chain** (since 2026-11-30): when the export has published (about 03:25 Stockholm, 04:25 in summer),
 the inbox wakes Ari, who runs the Bots' daily work in order, each step once the one before has
 finished: Research digest, Research game run, Skills PRs, Research improvement report, Skills
 report PR. Ari's 07:30 fallback starts it with "EXPORT LATE" if no wake came

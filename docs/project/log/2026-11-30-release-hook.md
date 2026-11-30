@@ -21,7 +21,8 @@
   2026-11-30 ~20:00 UTC): the token reads both repos' workflows (200); `frametrace_dispatch`
   started an export run (204, run 46500862700 within seconds); a `test` wake through
   `frametrace_release_done` reached Ari's routine (200, `success: true`; `releases` row 3).
-- Open: merge frametrace-data PR #2 before 02:23 UTC, or the first scheduled run won't report
-  `done` and Ari's 07:30 fallback starts the chain instead; Ari moving the Bots' five morning
+- frametrace-data PR #2 merged 2026-11-30 20:00 UTC, so the 02:23 UTC run on 2026-12-01 is
+  the first scheduled one to report `done`.
+- Open: Ari moving the Bots' five morning
   routines into the chain (Melvin's message); the token expires about 2027-11-30: renew it in
   Vault (`github_actions_token`).

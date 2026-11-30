@@ -82,6 +82,8 @@ Since 2026-11-30 the morning work is one chain that starts when the data is read
 clock times (Melvin's ask: GitHub started the exports 8-11 hours late, so the Bots read the
 previous afternoon's data). How the release works: `docs/data.md`, "The daily release".
 
+Stockholm times are winter time (CET); the UTC jobs run an hour later in Stockholm in summer.
+
 | Stockholm time | Who | What |
 |---|---|---|
 | 03:23 (retry 04:23) | Supabase → GitHub (frametrace-data) | pg_cron dispatches the export (02:23 UTC); about 2 min later the data branch is current |
