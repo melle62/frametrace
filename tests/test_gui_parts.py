@@ -735,6 +735,59 @@ def test_window_shares_a_compared_bundle_as_its_runs(tk_root, tmp_path, monkeypa
     app.on_close()
 
 
+def test_a_bundle_made_in_the_window_keeps_its_change_as_its_label(tk_root, tmp_path, monkeypatch):
+    """Bundling two runs of one change saves the change as the bundle's label; a bundle the
+    user named keeps its name."""
+    from frametrace import capture, feed, gui, hotkey, presentmon, sysinfo
+
+    class Listener:
+        def __init__(self, key, cb):
+            self.hotkey = key
+
+        def start_and_wait(self):
+            return None
+
+        def is_alive(self):
+            return True
+
+        def stop(self):
+            pass
+
+    def not_found():
+        raise presentmon.PresentMonNotFound("not here")
+
+    monkeypatch.setattr(gui, "SETTINGS_PATH", tmp_path / "settings.json")
+    monkeypatch.setattr(hotkey, "HotkeyListener", Listener)
+    monkeypatch.setattr(sysinfo, "collect", fake_system)
+    monkeypatch.setattr(presentmon, "find_presentmon", not_found)
+    root = tmp_path / "captures"
+    folders = _saved_captures(root, 5, apps=("cs2.exe",) * 5)
+    for f, msaa in zip(folders, ("4", "2", "2", "8", "8")):
+        r = json.loads((f / "result.json").read_text())
+        r["game_settings"] = {
+            "reader": "Source 2 video config",
+            "source": "cs2_video.txt",
+            "settings": [["msaa_samples", msaa], ["videocfg_shadow_quality", "1"]],
+        }
+        (f / "result.json").write_text(json.dumps(r))
+    base, m1, m2, n1, n2 = folders
+    capture.save_user(n1, label="MSAA 8x")
+
+    app = gui.App(tk_root, captures_root=root)
+    monkeypatch.setattr(app, "kick_share", lambda: None)
+    tk_root.update()
+    app.bundle_rows(app.setups[m2], app.setups[m1])
+    assert {summary.label(app.result_for(f)) for f in (m1, m2)} == {"msaa_samples 4 → 2"}
+    bundle = app.setup_for(feed.bundle_key(m1, m1.name))
+    assert bundle.kind == "settings" and bundle.name == "msaa_samples 4 → 2"
+    assert app.selected == [bundle.key]
+    app.bundle_many([app.setups[n1], app.setups[n2]])
+    assert summary.label(app.result_for(n1)) == "MSAA 8x"  # the user's name stays
+    assert summary.label(app.result_for(n2)) is None
+    assert summary.label(app.result_for(base)) is None  # never bundled
+    app.on_close()
+
+
 def test_focus_rings_show_on_tabs_and_the_primary_button(tk_root):
     """Seen on Windows: Tk draws no ring on a label, and an accent ring on the yellow primary
     button is the button's own colour. Tabs ring a frame; the primary rings in text1."""

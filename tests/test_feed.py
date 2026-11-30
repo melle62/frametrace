@@ -91,6 +91,51 @@ def test_the_user_bundles_runs_and_a_bundle_opens_to_its_runs():
     assert h.setup_of(a2[0]) is bundle
 
 
+def test_a_new_bundle_is_labelled_with_its_one_change():
+    base = run(bundle="b0")
+    base2 = run(seed=2, bundle="b0")
+    msaa = run(seed=3, bundle="b1", settings={"msaa_samples": "2"})
+    msaa2 = run(seed=4, bundle="b1", settings={"msaa_samples": "2"})
+    named = run(seed=5, bundle="b2", label="Shadows medium", settings={"msaa_samples": "8"})
+    named2 = run(seed=6, bundle="b2", settings={"msaa_samples": "8"})
+    two = {"msaa_samples": "2", "videocfg_ao_detail": "2"}
+    many = run(seed=7, bundle="b3", settings=two)
+    many2 = run(seed=8, bundle="b3", settings=two)
+    lone = run(seed=9, settings={"msaa_samples": "4"})
+    mixed = run(seed=10, bundle="b4", settings={"msaa_samples": "2"})
+    mixed2 = run(seed=11, bundle="b4", settings={"msaa_samples": "8"})
+    caps = (base, base2, msaa, msaa2, named, named2, many, many2, lone, mixed, mixed2)
+    [h] = feed.build(newest_first(*caps), AVG)
+    rows = h.oldest_first
+    assert [r.name for r in rows] == [
+        summary.when(base[1]["capture"]["started"]),  # the first row: no change to name it by
+        "msaa_samples 4 → 2",
+        "Shadows medium",
+        "msaa_samples 8 → 2 +1 more",
+        "msaa_samples 2 → 4 +1 more",
+        "msaa_samples 4 → 2",
+    ]
+    assert [feed.auto_label(r) for r in rows] == [
+        None,  # the base: named after when it ran
+        "msaa_samples 4 → 2",  # one change: saved as its label
+        None,  # the user's own label stays
+        None,  # two changes
+        None,  # a single run
+        None,  # its runs differ
+    ]
+    assert all(feed.auto_label(c) is None for c in rows[1].children)
+
+
+def test_a_label_that_is_the_change_still_reads_as_the_change():
+    a = run()
+    b = run(seed=2, settings={"msaa_samples": "2"}, label="msaa_samples 4 → 2")
+    c = run(seed=3, settings={"msaa_samples": "8"}, label="msaa_samples 4 → 2")  # now stale
+    [h] = feed.build(newest_first(a, b, c), AVG)
+    _, same, stale = h.oldest_first
+    assert (same.name, same.kind, same.label) == ("msaa_samples 4 → 2", "settings", same.name)
+    assert (stale.name, stale.kind) == ("msaa_samples 4 → 2", "label")  # the user's words now
+
+
 def test_a_bundle_with_different_settings_says_so():
     a = run(bundle="b")
     b = run(seed=2, bundle="b", settings={"msaa_samples": "2"})

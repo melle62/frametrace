@@ -35,7 +35,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   heading). 125% and 150% seen through `tools/window_shots.py` on the dev PC (2026-11-30).
 - Since PR #11, runs don't stack on their own: the user drags a run onto another to bundle
   repeats (`user.bundle` in `result.json`), a bundle opens as a tree of its runs, and rows drag
-  out of bundles and between groups. Not checked on Windows yet: dragging with a real mouse
+  out of bundles and between groups. A bundle made without a label is saved with the one change
+  it is named after as its `user.label` (`feed.auto_label`), so the name travels with its runs
+  and the shared data; it still reads as a change while it matches. Not checked on Windows yet: dragging with a real mouse
   (the tree at 125% and 150% seen in `tools/window_shots.py`, 2026-11-30).
 - Since PR #13, the rail reads as a tree (heading → runs and bundles → a bundle's runs), the
   goal sits in the action row next to Copy instead of the rail, RECORDING folds, names wrap,
