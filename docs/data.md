@@ -46,7 +46,9 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   benchmark tag. A side that is a bundle is shared as the Compare view showed it, its runs
   combined: `a` / `b` is its newest run that counts, `a_runs` / `b_runs` every run that counts
   (oldest first; `null` for a single run), and the comparison's ID uses `bundle.<bundle id>`
-  for that side.
+  for that side. A pair of two scenes (another game, or another benchmark tag:
+  `summary.same_scene()`) is never sent: Compare warns about it, and the aggregate couldn't use
+  it anyway. It is checked when sending, so retagging the runs to one benchmark sends it.
 - **Sending.** `Sharer.sync()` runs on a worker thread after start, after each capture, after
   label, group, bundle and advice edits, and after a comparison is noted. For each capture and
   comparison it compares the SHA-256 of the bundle with what it sent last (`shared.json`) and

@@ -2896,12 +2896,15 @@ class App:
                 pady=(mid(t, "body_sm", t.fonts["label"].metrics("linespace")), 0),
             )
             self._rich(r, phrase, "body_sm", "mono_sm", "text2", "text1").pack(side="left")
+        scene = summary.scene_notes(a, b)  # not one scene: a warning, and it isn't shared
         for note in notes:
             r = frame(v, t, "surface1")
             r.pack(fill="x", padx=sp("md"), pady=(0, sp("sm")))
-            Lamp(r, t, "info").pack(
+            Lamp(r, t, "warn" if note in scene else "info").pack(
                 side="left", anchor="n", pady=(mid(t, "caption", px(8)), 0), padx=(0, sp("sm"))
             )
+            if note in scene and self.sharing():
+                note += " Not shared as a comparison."
             RichText(r, t, note, font="caption", mono="mono_xs", fg="text3", mono_fg="text2").pack(
                 side="left", fill="x", expand=True
             )

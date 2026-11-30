@@ -444,6 +444,47 @@ def test_runs_of_different_benchmarks_are_not_comparable():
     assert same.passed("same benchmark") and same.agreeing_baseline
 
 
+def test_a_comparison_of_two_scenes_is_never_sent(tmp_path):
+    server = FakeServer()
+    sharer = share.Sharer(tmp_path / "shared.json", "https://inbox/fn", server)
+    root = tmp_path / "caps"
+    dust = saved_capture(root, "20261130-223627-cs2", tagged(capture(), "Dust Benchmark"))
+    mirage = saved_capture(root, "20261201-005544-cs2", tagged(capture(seed=3), "Mirage Benchmark"))
+    untagged = saved_capture(root, "20261201-010000-cs2", capture(seed=4))
+    caps = [(f, json.loads((f / "result.json").read_text())) for f in (dust, mirage, untagged)]
+    sharer.note_pair(dust, mirage, "avg_fps", None)
+    sharer.note_pair(dust, untagged, "avg_fps", None)  # a tag on one side only: two scenes
+    out = sharer.sync(caps)
+    assert (out.sent, out.skipped, out.error) == (3, 2, None)  # the three captures only
+    assert not [c for c in server.calls if c[:2] == ("share", "comparison")]
+    # retagged to one benchmark, the pair is one scene and goes out at the next sync
+    caps[1][1]["user"]["benchmark"] = "dust  benchmark"
+    out = sharer.sync(caps)
+    sent = [c[2] for c in server.calls if c[:2] == ("share", "comparison")]
+    assert sent == ["20261130-223627-cs2~20261201-005544-cs2"] and out.skipped == 1
+
+
+def test_scene_notes_name_another_game_or_benchmark():
+    from frametrace import summary
+
+    a, b = tagged(capture(), "Dust Benchmark"), tagged(capture(seed=5), "dust benchmark")
+    assert summary.same_scene(a, b) and summary.scene_notes(a, b) == []
+    assert summary.same_scene(capture(), capture(seed=5))  # both untagged
+    c = tagged(capture(seed=6), "Mirage Benchmark")
+    assert summary.scene_notes(a, c) == [
+        (
+            "Different benchmarks: A is Dust Benchmark, B is Mirage Benchmark."
+            " Compare runs of the same scene."
+        )
+    ]
+    d = capture(seed=7)
+    d["capture"]["app"] = "DayZ_x64.exe"
+    d["game"] = {"exe": "DayZ_x64.exe", "name": "DayZ"}
+    notes = summary.scene_notes(capture(), d)
+    assert len(notes) == 1 and notes[0].startswith("Different games:")
+    assert not summary.same_scene(a, c) and not summary.same_scene(capture(), d)
+
+
 def test_aggregate_pairs_runs_within_a_benchmark_only(tmp_path):
     # Dust, Mirage, Dust, Mirage in time order: consecutive runs of one benchmark pair up,
     # the runs next to each other in time (different scenes) don't

@@ -293,6 +293,7 @@ class Outcome:
     sent: int = 0
     unchanged: int = 0
     failed: int = 0
+    skipped: int = 0  # comparisons of two different scenes: never sent
     total: int = 0  # everything this install has shared so far
     error: str | None = None
 
@@ -481,6 +482,9 @@ class Sharer:
             else:
                 sides.append((runs[0][1], None))
         (a, a_ids), (b, b_ids) = sides
+        if not summary.same_scene(a, b):  # another game or benchmark: nothing to learn from it
+            out.skipped += 1
+            return
         data = comparison_bundle(
             a,
             b,

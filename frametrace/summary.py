@@ -72,6 +72,26 @@ def same_benchmark(a: dict, b: dict) -> bool:
     return " ".join((ta or "").casefold().split()) == " ".join((tb or "").casefold().split())
 
 
+def scene_notes(a: dict, b: dict) -> list[str]:
+    """Why A and B aren't runs of one scene: another game, or another benchmark tag. Compare
+    shows these as warnings, and such a pair isn't shared as a comparison."""
+    notes = []
+    if (a.get("capture") or {}).get("app") != (b.get("capture") or {}).get("app"):
+        notes.append(f"Different games: A is {name(a)}, B is {name(b)}.")
+    if not same_benchmark(a, b):
+        ba, bb = benchmark(a), benchmark(b)
+        notes.append(
+            f"Different benchmarks: A is {ba or 'untagged'}, B is {bb or 'untagged'}."
+            " Compare runs of the same scene."
+        )
+    return notes
+
+
+def same_scene(a: dict, b: dict) -> bool:
+    """The same game and the same benchmark tag (both untagged counts as the same)."""
+    return not scene_notes(a, b)
+
+
 def group(result: dict) -> str | None:
     """The group the user put this run in, if any."""
     return (result.get("user") or {}).get("group") or None
@@ -530,15 +550,7 @@ def compare_verdict(
     if la != lb and "unknown" not in (la, lb):
         word = {"GPU": "the GPU", "CPU": "the CPU", "wait": "VSync or a cap", "cap": "a frame cap"}
         notes.append(f"The limit moved from {word[la]} to {word[lb]}.")
-    ca, cb = a["capture"], b["capture"]
-    if ca.get("app") != cb.get("app"):
-        notes.append(f"Different games: A is {name(a)}, B is {name(b)}.")
-    ba, bb = benchmark(a), benchmark(b)
-    if (ba or bb) and (ba or "").casefold() != (bb or "").casefold():
-        notes.append(
-            f"Different benchmarks: A is {ba or 'untagged'}, B is {bb or 'untagged'}."
-            " Compare runs of the same scene."
-        )
+    notes += scene_notes(a, b)
     da, db = a["analysis"]["stats"]["duration_s"], b["analysis"]["stats"]["duration_s"]
     if max(da, db) > 1.25 * min(da, db):
         notes.append(
