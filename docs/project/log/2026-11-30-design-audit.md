@@ -83,3 +83,28 @@
   On Windows: no.
 - Open: the 17 decisions; the Windows list in the audit's stage 5; retaking the README images
   on the dev PC.
+
+## Melvin's decisions (PR #33 review)
+
+- Why: Melvin decided the 17 open decisions on PR #33: option 1 for A (the yellow budget),
+  O (Compare's legend) and Q (the split bar in the squint test); for the rest, the option the
+  window ships, written into the model and references. He also asked for S2-12's test and one
+  name for the channel text tokens, and noted that "F1 25" got a mono F1.
+- Changed: `design-model.yaml` first (a yellow rule; `ch1_text`..`ch3_text` in both modes in
+  place of `channel_text_light`; `platforms.tk` controls, strokes and focus; components
+  `top_bar`, `wordmark`, `rail_settings`, `data_row`, `avatar`, `split_bar`, `report`; the
+  scope's real heights; neutral tabs, switch, slider, menu check, spinner), then `SKILL.md`,
+  `tokens.md`, `components.md`, `platform-mapping.md` and the four proofs. In the window the
+  tab underline, the recording line, the drop ring (now the same ring for rows, headings and
+  baseline headers) and the wordmark's glyph are `text1`, and Compare's legend is a plain key.
+  `tests/test_design_model.py` reads the model and checks `theme.py`'s colours in both modes,
+  its spacing and the top bar. `summary.number_runs` leaves an F-key followed by a number in
+  the sans. The README banner (`tools/brand.py`, regenerated) draws the wordmark's glyph in
+  `text1` and the short channel labels. The audit records each decision; `AGENTS.md` sections
+  2 and 6; `CONTRIBUTING.md`.
+- Checked: `validate.mjs` exits 0; `pytest` 176 pass, 1 skip with `xvfb-run`; `ruff check .`;
+  the new test fails when a colour or spacing step in `theme.py` is changed by hand;
+  `tools/window_shots.py shots --allow-fallback`, all 70 looked at (tabs, wordmark, recording
+  line, drop rings, Compare's key in both modes); the proofs screenshotted in both modes. On
+  Windows: see the PR.
+- Open: the Windows list, on the dev PC.

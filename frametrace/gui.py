@@ -1071,7 +1071,7 @@ class App:
             wdg.bind("<Button-1>", lambda _e, k=h.key: self.open_profile(k))
         for wdg in (*parts, chev):
             wdg.bind("<Button-3>", lambda e, hh=h: self._group_menu(e, hh))
-        self.drop_targets[head] = ("heading", h, [name])
+        self.drop_targets[head] = ("heading", h, [head, name])
 
     @staticmethod
     def _tree_geo() -> tuple[int, int, int]:
@@ -1176,7 +1176,7 @@ class App:
             wdg.bind("<Button-3>", lambda e, hh=h, la=layer: self._layer_menu(e, hh, la))
             wdg.bind("<Enter>", lambda _e: paint(True), add="+")
             wdg.bind("<Leave>", lambda _e: paint(False), add="+")
-        self.drop_targets[row] = ("baseline", layer, [tag, name])
+        self.drop_targets[row] = ("baseline", layer, [row, tag, name])
 
     def toggle_layer(self, layer_id: str, open_: bool | None = None) -> None:
         """Fold a baseline layer to its header, or open it (layers start open)."""
@@ -1547,8 +1547,9 @@ class App:
             pass
 
     def _light(self, target: tuple | None) -> None:
-        """Show (or clear) where a dragged row would land: a 1px yellow ring around a row (the
-        focus colour), or a heading's name in yellow."""
+        """Show (or clear) where a dragged row would land: a 1px text1 ring laid over its edges,
+        a row's, a heading's or a baseline header's (neutral: yellow is the trace, the primary
+        button, focus and the selected row's edge, design decision A)."""
         d, t = self.drag, self.t
         if d is None:
             return
@@ -1562,22 +1563,17 @@ class App:
         d["undo"], d["bars"], d["lit"] = [], [], None
         if target is None:
             return
-        kind, thing, parts = target
-        if kind in ("heading", "baseline"):
-            for w in parts:
-                d["undo"].append((w, {"fg": w.cget("fg")}))
-                w.configure(fg=t.c["accent"])
-        else:  # a 1px yellow ring laid over the row's edges (no layout shift, guides unbroken)
-            row = parts[0]
-            for place in (
-                {"x": 0, "y": 0, "relwidth": 1, "height": 1},
-                {"x": 0, "rely": 1, "y": -1, "relwidth": 1, "height": 1},
-                {"x": 0, "y": 0, "width": 1, "relheight": 1},
-                {"relx": 1, "x": -1, "y": 0, "width": 1, "relheight": 1},
-            ):
-                bar = tk.Frame(row, bg=t.c["accent"], bd=0, highlightthickness=0)
-                bar.place(**place)
-                d.setdefault("bars", []).append(bar)
+        _kind, thing, parts = target
+        row = parts[0]  # laid over the edges: no layout shift, guides unbroken
+        for place in (
+            {"x": 0, "y": 0, "relwidth": 1, "height": 1},
+            {"x": 0, "rely": 1, "y": -1, "relwidth": 1, "height": 1},
+            {"x": 0, "y": 0, "width": 1, "relheight": 1},
+            {"relx": 1, "x": -1, "y": 0, "width": 1, "relheight": 1},
+        ):
+            bar = tk.Frame(row, bg=t.c["text1"], bd=0, highlightthickness=0)
+            bar.place(**place)
+            d.setdefault("bars", []).append(bar)
         d["lit"] = (thing,)
 
     def _drag_end(self, e) -> None:
@@ -2921,18 +2917,12 @@ class App:
         sh.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
         sh.set_title("FPS and frame time · A vs B", "FPS and frame time")
         self.compare_head, self.compare_scale = sh, sh.scale
+        # a plain key, not chips: nothing here toggles (design decision O)
         for key, name in (("ch1", "CH1 B"), ("ref", "REF A")):
-            chip = tk.Frame(
-                sh.chips,
-                bg=t.c["surface2"],
-                highlightthickness=1,
-                highlightbackground=t.c["text3"],
-                padx=sp("sm"),
-                pady=sp("xs"),
-            )
-            chip.pack(side="right", padx=(sp("sm"), 0))
-            swatch(chip, t, key).pack(side="left", padx=(0, sp("sm")))
-            label(chip, t, name, font="mono_xs", bg="surface2").pack(side="left")
+            item = frame(sh.chips, t, "surface1")
+            item.pack(side="right", padx=(sp("md"), 0))
+            swatch(item, t, key).pack(side="left", padx=(0, sp("sm")))
+            label(item, t, name, font="mono_xs", fg="text2", bg="surface1").pack(side="left")
         self.compare_scope = Scope(spanel, t, height=184)
         self.compare_scope.channels.update(ch2=False, ch3=False)
         self.compare_scope.pack(fill="x", padx=sp("md"), pady=(0, sp("md")))
@@ -4343,7 +4333,7 @@ class App:
         if not length:  # manual: no end to measure against, so no bar
             return
         frac = min(1.0, self.recorder.elapsed() / length)
-        c.create_rectangle(0, 0, w * frac, px(2), fill=self.t.c["accent"], width=0)
+        c.create_rectangle(0, 0, w * frac, px(2), fill=self.t.c["text1"], width=0)  # neutral
 
     def save(self) -> None:
         self.settings.update(

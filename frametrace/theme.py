@@ -39,7 +39,7 @@ LIGHT = {
     "background": "#F7F6F2", "surface1": "#ECEAE4", "surface2": "#DFDDD6", "surface3": "#C8C5BC",
     "border": "#DFDDD6", "border_visible": "#C8C5BC", "border_control": "#88867F",
     "text1": "#141413", "text2": "#3A3A36", "text3": "#66645E", "text4": "#A8A59D",
-    "accent": "#7F6100", "accent_hover": "#5E4800", "accent_subtle": "#FEF9E7",  # hover: text only
+    "accent": "#7F6100", "accent_hover": "#5E4800", "accent_subtle": "#FEF9E7",  # unused (hue)
     "ch1_text": "#7F6100", "ch2_text": "#0B7385", "ch3_text": "#B02F74",
     "ref_line": "#A8A59D",
     "success": "#1F7A33", "warning": "#A9541A", "error": "#B42328",
@@ -81,8 +81,8 @@ SPACE = {
     "2xs": 2, "xs": 4, "sm": 8, "sm_plus": 12, "md": 16, "lg": 24, "xl": 32, "2xl": 48,
     "3xl": 64, "4xl": 96,
 }  # fmt: skip
-# Desktop control sizes still open (design audit S2-03, S1-22, S3-13): the model says 36px
-# buttons and fields and a 48px top bar; the window ships these. One place to change them.
+# The window's control sizes (design-model.yaml platforms.tk.controls; Melvin's decision B in
+# the design audit): the 36px buttons and fields in components.md are the web sizes.
 CONTROL = {
     "button": (14, 7),  # side, top/bottom padding of a large FlatButton: 34px tall
     "button_small": (10, 4),  # 28px tall

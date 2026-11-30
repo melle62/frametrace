@@ -427,7 +427,8 @@ class Check(tk.Frame):
         c, b, s = self.t.c, self.box, self.size - 1
         b.delete("all")
         if self.var.get():
-            # neutral, not yellow: yellow is the trace, the primary button and focus only
+            # neutral, not yellow: yellow is the trace, the primary button, focus and the
+            # selected row's edge only
             b.create_rectangle(0, 0, s, s, fill=c["text1"], outline=c["text1"])
             k = self.size / 16
             b.create_line(
@@ -1057,7 +1058,7 @@ class Tabs(tk.Frame):
                 fg=c[fg], cursor="arrow" if name in self.disabled else "hand2",
                 takefocus=0 if name in self.disabled else 1,
             )  # fmt: skip
-            bar.configure(bg=c["accent"] if on else c["background"])
+            bar.configure(bg=c["text1"] if on else c["background"])  # neutral: the label says
 
 
 class ThinScrollbar(tk.Canvas):
@@ -1228,7 +1229,8 @@ def placeholder(
 
 
 def wordmark(parent, t: Theme, bg="background", size=22) -> tk.Frame:
-    """The trace glyph plus the name."""
+    """The trace-shaped glyph plus the name, both text1: the glyph names the product, it isn't
+    the measurement, so it doesn't take the trace's yellow (design decision A)."""
     f = frame(parent, t, bg)
     size = px(size)
     glyph = tk.Canvas(
@@ -1237,7 +1239,7 @@ def wordmark(parent, t: Theme, bg="background", size=22) -> tk.Frame:
     s = size / 22
     glyph.create_line(
         0, 11 * s, 6 * s, 11 * s, 8 * s, 2 * s, 10 * s, 12 * s, 12 * s, 7 * s, 22 * s, 7 * s,
-        fill=t.c["ch1"], width=max(2, px(2)), capstyle="butt", joinstyle="miter",
+        fill=t.c["text1"], width=max(2, px(2)), capstyle="butt", joinstyle="miter",
     )  # fmt: skip
     glyph.pack(side="left", padx=(0, sp("sm")))
     label(f, t, "Frametrace", font="wordmark", bg=bg).pack(side="left")

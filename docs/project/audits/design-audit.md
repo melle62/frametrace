@@ -1233,6 +1233,9 @@ either could be right, nothing was picked: those are under "For Melvin" with bot
 
 Of 108 findings: 78 fixed; 2 fixed in part with the rest for Melvin (S2-07, S3-04); 22 for
 Melvin, in 17 decisions; 6 won't fix here (P3 code changes, outside this stage's brief).
+After Melvin's review on PR #33 all 17 decisions are applied (below, "Melvin's decisions,
+applied") and S2-12 is fixed, so 5 won't-fix findings remain (S3-07, S3-11, S4-13, S4-14,
+S4-15).
 
 | ID | Sev | Outcome | What changed |
 |---|---|---|---|
@@ -1297,7 +1300,7 @@ Melvin, in 17 decisions; 6 won't fix here (P3 code changes, outside this stage's
 | S2-09 | P3 | fixed (docs) | The arrow is a separator under S1-03's rule, named so in section 33 |
 | S2-10 | P3 | for Melvin | Decision G |
 | S2-11 | P3 | for Melvin | Decision H |
-| S2-12 | P3 | won't fix | A test comparing the model with `theme.py` is a code change; P3 code is outside this stage's brief |
+| S2-12 | P3 | fixed (after review) | Won't fix in stage 5 (P3 code); Melvin asked for it on PR #33: `tests/test_design_model.py` |
 | S2-13 | P3 | fixed (docs) | `platform-mapping.md` shows the shipped `SPACE` and `sp()`, and says there is no radius constant |
 | S2-14 | P3 | fixed (docs) | Tk block: which roles lose tracking; display reserved |
 | S3-01 | P1 | fixed | `show_note(level=)`: a failed save is an error lamp, a partial delete a warning lamp |
@@ -1369,6 +1372,32 @@ changed in either direction.
 | O. Compare's legend chips | S3-25 | A plain legend (swatch and mono label, no chip ring) | Toggles like the Summary's |
 | P. Data rows | S3-27 | Left-aligned values written into section 4 (they stay next to long keys) | Right-aligned values |
 | Q. The split bar in the squint test | S4-10 | Keep its colour and name it as the squint test's one exception | Neutral segments; colour only in the 8 px swatches |
+
+### Melvin's decisions, applied
+
+Melvin decided all 17 on PR #33 (2026-11-30): option 1 for A, O and Q; for the rest, the option that matches what the window ships, written into the model and the references with no window change. Applied model first, on the same branch.
+
+| Decision | Chosen | What changed |
+|---|---|---|
+| A | Option 1 | Yellow is the trace and the swatches that name it, the primary button, the focus ring and the selected row's edge. Principle 1, the anti-pattern, the squint test's wording, `tokens.md`, `components.md`, the model's colour rules and `AGENTS.md` section 6 say so. Neutral (`text1`) now: the tab underline, the recording line, a drop target's ring (rows, headings and baseline headers alike) and the wordmark's glyph in the window; in the proofs also the switch, radio, checked menu item, slider fill (`text2`), progress, spinner, featured and selected cards, links. `accent_subtle` and `accent_hover` stay in the model (hue requires them) but nothing draws them |
+| B | Shipped | `platforms.tk.controls`: buttons 34 px (ghost too), small 28, fields 32, tabs 33, top bar 52; a `top_bar` component (52 px) in the model; `components.md` names the 36 px controls as the web sizes |
+| C | Shipped | `platforms.tk.strokes`: CH1, FPS and REF 2 px (3 at 150%), CH2 and CH3 1 px, chevrons 2 px, the bloom a line twice the trace's width at 35% |
+| D | Shipped | `CH1 FRAME`, `CH2 GPU`, `CH3 CPU` in the model and every proof |
+| E | Shipped | No floating toast in the window: the model's `toast.desktop` and `components.md` section 22 describe the action-row note; the app-screen proof shows it there; `AGENTS.md` section 6 says "no toast popups for capture results" like `SKILL.md` |
+| F | Shipped | Principle 4 names the rail's RECORDING keys as its one exception; a `rail_settings` component |
+| G | Shipped | `mono_xs` for the scope's scale, axis and time labels, the worst hitch's label and the readout's sub-line (model, section 27, 28, proofs) |
+| H | Shipped | Compare's A value `text3` (the older run) |
+| I | Shipped | `platforms.tk.focus`: Tk's ring in place of the control's edge; a note under section 1 |
+| J | Shipped | Section 34 and `prose_numbers.pairs`: numbers one step below their words, a headline's numbers at readout size |
+| K | Shipped | The report's 20-21 px line pitch in section 3 and a `report` component |
+| L | Shipped | A 36 px header tile in section 18 and an `avatar` component |
+| M | Shipped | Gaps in the panel's ground (a cut), each segment followed by one; the Summary's empty bar and Compare's mono line without data (section 30, a `split_bar` component, the proofs) |
+| N | Shipped, neither option | Neither option is what ships: the screen is 184 px alone (one 144 px pane) and 312 px split (two 128 px panes). The model and section 28 now say that, and drop the claim that frame time keeps its size |
+| O | Option 1 | Compare's legend is a plain key (swatch and `mono_xs` `text2` label, no chip, no ring), in the window, the model and section 31 |
+| P | Shipped | Section 4's data row: the value left-aligned after a key column sized to the longest key; a `data_row` component |
+| Q | Option 1 | The squint test (`SKILL.md` 2.1 and section 4 of the workflow) names the split bar as its one exception; section 30 and the model's `split_bar.color` |
+
+Also from the review: S2-12's test (`tests/test_design_model.py`) checks `theme.py`'s colours in both modes, its spacing steps and the top bar against the model, and the channel text tokens have one name in both (`ch1_text`, `ch2_text`, `ch3_text`; the model's `channel_text_light` is gone). The F-key finder no longer sets the `F1` of a name like `F1 25` in Plex Mono.
 
 ### Not checked on Windows
 

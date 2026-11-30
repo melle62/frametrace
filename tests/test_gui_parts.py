@@ -332,6 +332,11 @@ def test_hotkeys_in_prose_are_set_like_numbers():
     found = summary.number_runs("Press F10 to stop. Ctrl+G groups, Ctrl+Shift+F12 too.")
     assert [p for p, n in found if n] == ["F10", "Ctrl+G", "Ctrl+Shift+F12"]
     assert not [p for p, n in summary.number_runs("Ctrl+click A, then P95 and F1x") if n]
+    # an F-key followed by a number is a name: the game F1 25 stays in the sans
+    assert [p for p, n in summary.number_runs("F1 25 at 144 FPS. Press F1 to stop.") if n] == [
+        "144 FPS",
+        "F1",
+    ]
 
 
 def test_numbers_in_prose_are_found_with_their_units():

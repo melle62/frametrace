@@ -26,9 +26,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #31 (merged 2026-11-30). `pytest` on Linux: 162 pass, 11 skip (Tk and
-  Windows-only); with a display (`xvfb-run`) 172 pass, 1 skip (counts with the design-audit
-  PR).
+- `main` has PR #32 (merged 2026-11-30). `pytest` on Linux: 166 pass, 11 skip (Tk and
+  Windows-only); with a display (`xvfb-run`) 176 pass, 1 skip (counts with the design-audit
+  PR, #33).
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -66,11 +66,15 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   the baseline page's table below 720 px. Light mode by eye and 125%/150% are still open.
 - The five-stage design audit (`docs/project/audits/design-audit.md`, 2026-11-30): stages 1-4
   recorded 108 findings; stage 5 fixed the P1s and P2s and the P3s that are docs lines, model
-  first. 17 decisions wait for Melvin (its "For Melvin" table). New rules from it: `text4` is
-  for disabled controls and separators only; `text3` reads `text2` on `surface2`; form controls
+  first. Melvin decided its 17 open questions on PR #33 (its "Melvin's decisions, applied"):
+  yellow is only the trace and its swatches, the primary button, focus and the selected row's
+  edge; the model records the window's shipped sizes, strokes, focus ring and labels
+  (`platforms.tk`); `tests/test_design_model.py` keeps `theme.py`'s colours, spacing and top
+  bar equal to the model. New rules from it: `text4` is for disabled controls and separators
+  only; `text3` reads `text2` on `surface2`; form controls
   draw `border_control`; the primary button's hover and press are `trace_hover` and
   `trace_pressed` (yellow in both modes); padding and gaps read `theme.sp()` steps, and the
-  control sizes Melvin is deciding sit in `theme.CONTROL`. Narrow layouts give way in order
+  window's control sizes sit in `theme.CONTROL`. Narrow layouts give way in order
   (`PanelHead`, Compare's delta grid, the capture header). Not checked on Windows yet: the
   stage's list (work area at 150%, the dialog's position, keyboard focus, light mode and both
   scales with real Plex, the README images retaken).
@@ -211,16 +215,21 @@ neighbours on each side and at least 4 ms longer. GPU-limited means GPU busy ≥
 ## 6. UI work
 
 Read `design/frametrace-design/SKILL.md` and `references/components.md` first. The essentials:
-warm graphite panels, **one yellow element per screen** (#F5C518: the trace, the primary button,
-focus), cyan is always the GPU, magenta always the CPU, warnings orange (never yellow). IBM Plex
+warm graphite panels, **yellow only for the trace and the swatches that name it, the primary
+button, the focus ring and the selected row's edge** (#F5C518; focus and the edge are brass
+#7F6100 in light mode); an active tab, a switch, a checked item, progress, a drop target and
+the wordmark's glyph are `text1`. Cyan is always the GPU, magenta always the CPU, warnings
+orange (never yellow). IBM Plex
 Sans for words, **Plex Mono for every number**. No gradients, no radius above 4 px, no shadows
-on panels, no toasts, no hype words. `text4` is for disabled controls and decorative
+on panels, no toast popups for capture results (a copy confirms in the action row's note),
+no hype words. `text4` is for disabled controls and decorative
 separators only; anything someone reads, placeholders and `---` included, is `text3` or
 stronger, and `text3` reads `text2` on `surface2` (a hovered or selected row) (WCAG AA). Form
 controls draw their edge in `border_control` (3:1). Padding and gaps read `theme.sp()` steps,
 never a pixel literal. Change the design system
 model first (`design-model.yaml`, then the references and previews), and pass hue's validator
-(`node <hue>/scripts/validate.mjs design/frametrace-design`, github.com/dominikmartn/hue).
+(`node <hue>/scripts/validate.mjs design/frametrace-design`, github.com/dominikmartn/hue);
+a colour or spacing change in `theme.py` must match the model (`tests/test_design_model.py`).
 Document a new component in `components.md`. Then run `tools/window_shots.py shots` and look
 at every view in dark and light.
 
