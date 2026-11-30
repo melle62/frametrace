@@ -23,5 +23,5 @@
   `frametrace_release_done` reached Ari's routine (200, `success: true`; `releases` row 3).
 - Open: merge frametrace-data PR #2 before 02:23 UTC, or the first scheduled run won't report
   `done` and Ari's 07:30 fallback starts the chain instead; Ari moving the Bots' five morning
-  routines into the chain (Melvin's message); the token expires 2026-12 next year: renew it in
+  routines into the chain (Melvin's message); the token expires about 2027-11-30: renew it in
   Vault (`github_actions_token`).
