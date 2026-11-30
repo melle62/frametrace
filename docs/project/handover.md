@@ -5,13 +5,11 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-11-30):** alpha. `main` = PR #27 (`6c859f4`, one time-left bar while
-recording). Open: PR #28 (baselines in the captures tree), PR #29 (CS2 skill cites `929dcc4`),
-PR #30 (the 2026-11-30 report PR). `pytest` on Linux: 153 pass, 8 skip. CI on Windows, Python
-3.10 and 3.13.
-Dataset `data` `929dcc4` (no new export since 2026-11-28): 61 captures, 20 comparisons, 1
-trusted contributor (Melvin), 3
-usable one-change pairs (CS2, Dust Benchmark).
+**Status (2026-11-30):** alpha. `main` = PR #33 (`44a6b04`, the design audit). No open PRs.
+`pytest` on Linux: 166 pass, 12 skip; with a display 177 pass, 1 skip; on the dev PC's Python
+3.15 177 pass, 1 skip. CI on Python 3.10 and 3.13.
+Dataset `data` `5844d02` (2026-11-30 15:29 UTC): 80 captures (71 CS2, 9 Forza Horizon 6), 27
+comparisons, 1 trusted contributor (Melvin), 8 usable one-change pairs (CS2, Dust Benchmark).
 
 ## Docs
 
@@ -21,6 +19,7 @@ usable one-change pairs (CS2, Dust Benchmark).
 | `docs/project/improvement-report.md` | the Research Bot's daily report and its prompt |
 | `docs/project/trial-runs.md` | how Melvin benchmarks so pairs count |
 | `docs/project/fh6-config.md` | FH6's settings file, for the ForzaTech reader |
+| `docs/project/audits/design-audit.md` | the five-stage design audit: 108 findings, their fixes, Melvin's 17 decisions, the Windows checks (evidence in `audits/shots/`) |
 | `docs/project/log/` | one entry per PR |
 | `docs/reports/` | the daily improvement reports |
 | `docs/data.md`, `docs/presentmon.md` | data pipeline; PresentMon findings and thresholds |
@@ -73,14 +72,26 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 - **PRs (2026-11-29):** every PR from Claude or a Grok Bot ends "ready for Melvin" with docs
   up to date; smaller improvements are done in the loop, not left for him; the daily
   improvement report lands as a PR that Claude works. See `docs/project/ai-team.md`.
+- **Baselines (2026-11-30, PR #28):** a tuning session is measured against a baseline the user
+  picks, as a layer in the captures tree; clicking it opens the whole session on one page.
+- **Scope (2026-11-30, PR #31):** FPS on top of frame time, each on its own round scale.
+- **Design (2026-11-30, PR #33):** yellow only for the trace and its swatches, the primary
+  button, focus and the selected row's edge; the bottleneck split bar is the squint test's one
+  named exception; Compare's legend is a plain key. Everything else the window ships today is
+  written into the design model (`platforms.tk`), and `tests/test_design_model.py` keeps
+  `theme.py` equal to it.
 
 ## What's built
 
 - **Window** (`python -m frametrace` or `Frametrace.bat`): top bar (status lamp, Start capture,
   Dark / Light); a rail with RECORDING (Benchmark tag field first, folds) and the captures list
-  as a tree (headings → runs and bundles → a bundle's runs), drag to bundle or move, Ctrl+click
-  multi-select with Delete / Ctrl+G / Esc; tabs Summary, Report, Game, System, Compare; the goal
-  in the action row next to Copy; a game profile page with the best setup and Copy profile.
+  as a tree (headings → baselines → runs and bundles → a bundle's runs), drag to bundle, move
+  or bind to a baseline, Ctrl+click multi-select with Delete / Ctrl+G / Esc; tabs Summary,
+  Report, Game, System, Compare; the Summary as one column (verdict and split bar, readouts,
+  runs, the FPS-over-frame-time scope, checks); the goal in the action row next to Copy; a game
+  profile page and a baseline page. Every control takes keyboard focus; the window follows
+  Windows' display scale and stays inside the work area. Checked on the dev PC at 100%, 125%
+  and 150% with real Plex (design audit stage 5).
 - **Analysis:** average, 1% / 0.1% lows (present-to-present and CPU-side), worst second,
   per-second FPS, hitches, GPU/CPU/waiting split, cap detection, present mode, VSync, tearing,
   PC latency (Reflex markers).
@@ -117,11 +128,13 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
   Boost: PC latency median 7.25 / 6.83 / 6.30 ms, FPS 430 / 427 / 414.
 - **Discord's Hardware Acceleration** caused the clean/hitchy split (1% low 229 FPS with
   Discord quit, 155 on defaults with hitches ~105 ms apart, 214 with it off).
-- **Measured community pairs** (Dust Benchmark, RTX 4070 Ti SUPER, 1920×1440, 1 person): High
-  Dynamic Range Quality → Performance +3.0% avg; Global Shadow Quality Medium → Low +3.2%,
-  Low → Medium −3.3%.
+- **Measured community pairs** (Dust Benchmark, RTX 4070 Ti SUPER, 2560×1440, 1 person; the
+  2026-11-30 aggregation, in the CS2 skill since PR #32), average FPS: MSAA 2X → 4X −4.9%;
+  `videocfg_particle_detail` 0 → 2 −2.5% (CPU-side 1% low −10.2%); `videocfg_ao_detail`
+  0 → 3 −2.1% (2 runs); High Dynamic Range Quality → Performance +3.0%; Global Shadow Quality
+  Low → Medium −3.3%, Medium → Low +3.2%, Medium → High −3.4%, High → Medium +3.5%.
 - **Combined change** (2026-11-26): Particle High → Low, MSAA 4X → 2X, AO → Disabled together
-  cut GPU busy 12%; each one alone is unmeasured (the 2026-11-29 report's tests 1-3).
+  cut GPU busy 12%; since 2026-11-30 each one is measured alone (above).
 - **Grok Bot window** draws ~224 frames/s: close it while benchmarking.
 - **Anubis Deathmatch** (2026-11-26): every run after Base ~30% lower on 1% lows from hitches
   on a ~105 ms rhythm, likely Discord; live play spreads wider than the benchmark map.
@@ -136,6 +149,10 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 - Cloud sessions: attach `melle62/frametrace` with push through add_repo; GraphQL is blocked,
   use REST; workflow dispatch through the API is refused (403). A Claude session can't edit a
   scheduled task Melvin created, so task prompts point at files in `bots/`.
+- Claude on the dev PC (computer use): terminals are click-only, so Melvin runs commands;
+  PowerShell blocks `.venv\Scripts\activate` (call `.venv\Scripts\python.exe`); screenshots shift
+  colours on the HDR OLED, so colours are judged from `tools/window_shots.py` images.
+- Tk on Windows draws no highlight ring on a label: a focus ring belongs to a frame.
 - GitHub schedules can run hours late (the export on 2026-11-27 and 2026-11-29).
 
 ## Open questions
@@ -149,9 +166,10 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 ## Next steps
 
-1. Trial runs from the daily report (2026-11-29: Particle, MSAA, AO one at a time on Dust;
-   Global Shadow Quality High → Medium).
-2. Windows checks of PR #11, #13, #17, #18, #19 (lists in AGENTS.md section 2).
+1. The CS2 skill's Measured costs prose still cites export `929dcc4` and three pairs, while
+   its generated table has eight: a Skills Bot item for the next report.
+2. Windows checks by hand of PR #11, #13, #17, #18, #19 and #28 (lists in AGENTS.md section 2:
+   dragging with a real mouse, multi-select, benchmark tags); light mode by Melvin's own eye.
 3. The ForzaTech settings reader for FH6, then FH6 one-change runs.
 4. Game studies: DayZ (BattlEye, no built-in benchmark) and FH6.
 5. An Unreal and a Unity game on the dev PC to check those readers.
@@ -160,6 +178,22 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 ## Latest changes
 
 Folded in from `docs/project/log/` (newest first):
+
+- 2026-11-30: PR #33 (merged), the five-stage design audit: 108 findings; the P1s, P2s and
+  docs-line P3s fixed model first (contrast to WCAG AA, every padding on the spacing scale,
+  hotkeys in Plex Mono, keyboard focus, narrow layouts, the work area, the dialog's position);
+  Melvin's 17 decisions applied (A, O, Q option 1; the rest as the window ships);
+  `tests/test_design_model.py`; README images retaken in Plex; checked on the dev PC at 100%,
+  125% and 150%, where two focus failures were found and fixed.
+- 2026-11-30: PR #32 (merged), community data: five new CS2 one-change pairs (AO, MSAA,
+  Particle, shadows Medium ↔ High), eight in all.
+- 2026-11-30: PR #31 (merged): the scope's FPS screen above frame time, each on its own round
+  scale; each pane fits only the channels that are on; label contrast (`text4` off readable
+  labels).
+- 2026-11-30: PR #29 (merged): the CS2 skill cites export `929dcc4`; community-data rows are
+  measured costs, not advice.
+- 2026-11-30: PR #28 (merged): baselines in the captures tree (bound rows named after and
+  measured against their baseline), the baseline page, and the Summary as one column.
 
 - 2026-11-30: PR #30 (this report's PR): `bots/claude.md` no longer counts a Claude
   session's unprefixed comment (it ends with the Claude Code footer) as Melvin's, and

@@ -36,6 +36,10 @@ off as advice candidates.
 - 2026-11-27: 0 usable pairs (that day's runs changed Discord, not in-game settings).
 - 2026-11-28: the first 3 usable pairs, Dust Benchmark (High Dynamic Range Quality →
   Performance +3.0% avg; Global Shadow Quality Medium → Low +3.2%, Low → Medium −3.3%).
+- 2026-11-30: 8 usable pairs, Dust Benchmark: Particle, MSAA and AO one at a time and Global
+  Shadow Quality Medium ↔ High added (MSAA 2X → 4X −4.9% avg; `videocfg_particle_detail` 0 → 2
+  −2.5%, CPU-side 1% low −10.2%; `videocfg_ao_detail` 0 → 3 −2.1%; Medium → High −3.4%, High →
+  Medium +3.5%). In the CS2 skill's community table since PR #32.
 - The skill's old run plan (Particle, MSAA, AO, Global Shadow Quality, Model/Texture, Shader,
   Texture Filtering, HDR/FSR) is in `skills/frametrace-cs2/SKILL.md` under "Not measured yet";
   the report picks from it.

@@ -145,6 +145,11 @@ delete what you shared at any time from the left rail. Details: [PRIVACY.md](PRI
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | open the capture's folder |
 | <kbd>F2</kbd> | rename the selected row (every run in it) |
 | <kbd>Delete</kbd> | delete the selected row's runs (asks first, they go to the Recycle Bin) |
+| <kbd>Ctrl</kbd>+click, <kbd>Ctrl</kbd>+<kbd>G</kbd>, <kbd>Esc</kbd> | add a row to the selection, group the selected rows, clear the selection |
+| <kbd>Tab</kbd>, <kbd>←</kbd> <kbd>→</kbd>, <kbd>Space</kbd> | move between controls (a 1 px ring shows where you are), switch tabs, flip a scope chip |
+
+The window follows Windows' display scale (checked at 100%, 125% and 150%) and opens inside
+the screen, above the taskbar.
 
 Command line: `python -m frametrace report capture.csv` analyzes an existing PresentMon CSV,
 and `python -m frametrace compare before after` compares two saved captures. Both take
@@ -182,8 +187,9 @@ design/              the Frametrace design system (hue skill: tokens, components
 skills/              AI skills: a general one, one per tested game (CS2), the template
 tools/               setup, probe, icon and README image scripts; aggregate.py (dataset → skills)
 server/              the data inbox (Supabase migrations and edge functions)
-tests/               pytest suite and fixtures
-docs/                design notes, findings, README images (docs/brand)
+tests/               pytest suite and fixtures (the window's tokens are checked against the design model)
+docs/                PresentMon findings, the data pipeline, README images (docs/images, docs/brand),
+                     the team's docs, PR logs and the design audit (docs/project)
 bin/                 PresentMon goes here (not committed)
 ```
 
@@ -194,6 +200,8 @@ bin/                 PresentMon goes here (not committed)
 - [x] Window with hotkey capture, fixed or manual length
 - [x] Stats, bottleneck detection, system info, checks, report, compare
 - [x] Brand and window redesign ([design system](design/frametrace-design/SKILL.md))
+- [x] Design audit: WCAG AA contrast, keyboard focus, 125% and 150% display scaling
+  ([audit](docs/project/audits/design-audit.md))
 - [x] Goal-driven reports: goal picker, game name, in-game settings, follow-up comparisons
 - [ ] Check the settings readers on real installs (CS2, an Unreal game, a Unity game)
 - [ ] More engine readers (Frostbite, RE Engine, id Tech, Creation Engine)
@@ -208,11 +216,15 @@ bin/                 PresentMon goes here (not committed)
 ## Design
 
 Frametrace looks like a bench instrument: warm graphite panels, one yellow trace, cyan for the
-GPU, magenta for the CPU, IBM Plex Sans for words and IBM Plex Mono for every number. The design
+GPU, magenta for the CPU, IBM Plex Sans for words and IBM Plex Mono for every number. Yellow
+marks only the trace, the one primary button, keyboard focus and the selected row; everything
+else that shows a state is neutral. Text meets WCAG AA contrast in dark and light. The design
 system lives in [design/frametrace-design](design/frametrace-design/SKILL.md), generated with the
-[hue](https://github.com/dominikmartn/hue) skill from one `design-model.yaml`. Open
-`preview.html`, `component-library.html`, `landing-page.html` or `app-screen.html` there to see
-it in both modes.
+[hue](https://github.com/dominikmartn/hue) skill from one `design-model.yaml`, and the window's
+colours and spacing are tested against that model. Open `preview.html`,
+`component-library.html`, `landing-page.html` or `app-screen.html` there to see it in both modes.
+The [design audit](docs/project/audits/design-audit.md) records how the window was checked
+against it.
 
 ## Contributing
 
