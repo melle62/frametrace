@@ -40,7 +40,7 @@ Lineage: bench oscilloscopes (graticule screens, CH1/CH2/CH3 channel colors, squ
 | **Housing** | Page background, title bar, rails | `--background`, no border |
 | **Panel** | Groups of controls, readout tiles, lists | `--surface1`, 1 px `--border`, radius 4 |
 | **Control** | Inputs, segmented controls, secondary buttons | `--surface2` or `--background` well, 1 px `--border-visible`, radius 2 |
-| **Screen** | The scope: frame-time trace on a graticule | `--screen`, graticule `--graticule`, never light |
+| **Screen** | The scope: FPS over frame time, two panes on one graticule time axis | `--screen`, graticule `--graticule`, never light |
 | **Signal** | Trace, channel swatches, the one primary button | `--accent` / `--ch2` / `--ch3` only |
 
 Squint test: with the screen blurred, the only bright things left must be the trace and the primary button. If a third thing glows, remove its color.

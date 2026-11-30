@@ -159,7 +159,7 @@ frametrace/          core package, game-agnostic (no game-specific code, ever)
   goals.py           tuning goals: what each one measures and asks the AI for
   game.py            which game: Steam manifest, exe version info, engine
   gamesettings.py    current in-game settings from engine configs, personal data filtered
-  trace.py           compact frame-time trace for the scope (trace.json)
+  trace.py           compact FPS and frame-time trace for the scope (trace.json)
   capture.py         recording controller: PresentMon start/stop, game pick, saving
   hotkey.py          global hotkey (RegisterHotKey)
   analyze.py         frame stats + CPU/GPU bottleneck

@@ -3,11 +3,13 @@
 A 100 s capture at 400 FPS has 40,000 frames; drawing them one by one would be slow and
 would turn the screen into a wall of spikes. Instead the capture is cut into a fixed
 number of time buckets, and each bucket keeps the 5th, 50th and 95th percentile frame
-time, the median GPU busy and the median CPU busy (of the presenting thread). Hitches
-are kept separately, so they stay visible however wide the bucket is.
+time, the frame rate (frames in the bucket over the time they took, so it averages the way
+the Average readout does), the median GPU busy and the median CPU busy (of the presenting
+thread). Hitches are kept separately, so they stay visible however wide the bucket is.
 
 The trace is saved next to result.json as trace.json. Captures made before trace.json
-existed are rebuilt from presentmon.csv on demand.
+existed are rebuilt from presentmon.csv on demand, and so are format-1 traces (no frame
+rate yet); a format-1 trace without its CSV still opens, its frame rate read off the median.
 """
 
 from __future__ import annotations
@@ -19,7 +21,8 @@ from pathlib import Path
 from frametrace import analyze, columns
 
 TRACE_FILE = "trace.json"
-TRACE_FORMAT = 1
+TRACE_FORMAT = 2  # 2 added fps
+READABLE_FORMATS = (1, 2)
 BUCKETS = 720
 MAX_HITCHES = 40
 
@@ -33,6 +36,7 @@ class Trace:
     gpu: list[float | None]  # median GPU busy, ms
     cpu: list[float | None]  # median CPU busy of the presenting thread, ms
     hitches: list[tuple[float, float]] = field(default_factory=list)  # (time_s, ms)
+    fps: list[float | None] = field(default_factory=list)  # frames / seconds per bucket
     format: int = TRACE_FORMAT
 
     @property
@@ -50,6 +54,21 @@ class Trace:
             return 0.0
         robust = band[min(len(band) - 1, int(len(band) * 0.99))]
         return max(robust, max((v for v in self.p50 if v is not None), default=0.0))
+
+    def fps_line(self) -> list[float | None]:
+        """Frames per second in each bucket. A format-1 trace has none saved: its median frame
+        time stands in (1000 / median), close to it except in hitchy buckets."""
+        if any(v is not None for v in self.fps):
+            return self.fps
+        return [round(1000.0 / v, 2) if v else None for v in self.p50]
+
+    def peak_fps(self) -> float:
+        """What the FPS screen has to show: the frame rate without its top 1% of buckets, so
+        a menu or loading screen at 1000 FPS can't flatten the run into the bottom."""
+        line = sorted(v for v in self.fps_line() if v is not None)
+        if not line:
+            return 0.0
+        return line[min(len(line) - 1, int(len(line) * 0.99))]
 
 
 def _pct(values: list[float], q: float) -> float:
@@ -75,7 +94,7 @@ def build(
     t0, t1 = frames[0]["time_s"], frames[-1]["time_s"]
     span = max(t1 - t0, 1e-6)
     n = max(1, min(buckets, len(frames)))
-    ft: list[list[float]] = [[] for _ in range(n)]
+    ft: list[list[float]] = [[] for _ in range(n)]  # a bucket's sum is the time its frames took
     gpu: list[list[float]] = [[] for _ in range(n)]
     cpu: list[list[float]] = [[] for _ in range(n)]
     for r in frames:
@@ -95,6 +114,7 @@ def build(
         gpu=[round(m, 3) if (m := _median(b)) is not None else None for b in gpu],
         cpu=[round(m, 3) if (m := _median(b)) is not None else None for b in cpu],
         hitches=sorted((round(t, 3), round(ms, 2)) for ms, t in spikes),
+        fps=[round(len(b) * 1000.0 / sum(b), 2) if b else None for b in ft],
     )
 
 
@@ -105,7 +125,7 @@ def save(trace: Trace, folder: Path) -> None:
 def load(folder: Path) -> Trace | None:
     try:
         d = json.loads((folder / TRACE_FILE).read_text("utf-8"))
-        if d.get("format") != TRACE_FORMAT:
+        if d.get("format") not in READABLE_FORMATS:
             return None
         d["hitches"] = [tuple(h) for h in d.get("hitches", [])]
         return Trace(**d)
@@ -133,11 +153,15 @@ def from_csv(folder: Path, result: dict) -> Trace | None:
 
 
 def get(folder: Path, result: dict) -> Trace | None:
-    """trace.json if present, otherwise rebuilt from the CSV (and saved for next time)."""
+    """trace.json if it's current, otherwise rebuilt from the CSV (and saved for next time).
+
+    An older trace.json without its CSV is still better than nothing: it's returned as is.
+    """
     trace = load(folder)
-    if trace is None:
-        trace = from_csv(folder, result)
-        if trace is not None:
+    if trace is None or trace.format < TRACE_FORMAT:
+        rebuilt = from_csv(folder, result)
+        if rebuilt is not None:
+            trace = rebuilt
             try:
                 save(trace, folder)
             except OSError:

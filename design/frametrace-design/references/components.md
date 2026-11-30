@@ -657,14 +657,17 @@ Used for the System block and the raw notes in the report view.
 | Property | Value |
 |----------|-------|
 | Background | `--screen` in both modes |
-| Graticule | 1px `--graticule`; 4 major divisions down. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line. Minor ticks (five per division) on the horizontal centre line |
+| Split screen | Two panes over one time axis, each on its own scale so both read: FPS on top, frame time under it, 14px of screen between them (the FPS pane's `0` and the frame-time pane's top label never touch). Both panes 4 divisions and the same height; the FPS pane adds 126px to the screen (184 → 310) so frame time keeps its size. The `FPS` chip hides the pane and the screen returns to 184px of frame time |
+| Graticule | 1px `--graticule`; 4 major divisions down each pane. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line. Minor ticks (five per division) on each pane's horizontal centre line |
+| FPS pane | Frames per second in each moment (a trace bucket's frames over the time they took, so it averages like the Average readout): one 1.5px line in `--ch1`, because it is CH1's signal as a rate. No band, no bloom: the frame-time trace stays the one with phosphor. Scale from 0, 4 divisions with round labels (`nice_fps_div`: 50, 100, 200, 400 FPS a division, never 175), sized to the run without its top 1% of moments. The top label carries the unit: `800 FPS` |
 | Traces | CH1 frame time `--ch1`, CH2 GPU busy `--ch2`, CH3 CPU busy `--ch3`; 1.5px, butt caps |
 | Phosphor bloom | CH1 only: a 4px blur copy at 35% opacity under the trace |
-| Hitch marker | Every hitch: a 1px dashed `--warning` line down the screen while there are 20 or fewer; above that a 6px `--warning` tick on the screen's top edge instead (a rug), so a hitchy run reads as an orange strip, not hatching over the trace |
-| Hitch tick | The worst 20 hitches only (`instruments.HITCH_TICKS`): a 1px tick from the median at its moment up to its value, CH1 mixed 50% into `--screen`; the worst one full CH1 with a mono label: `14.8 ms @ 61.4 s`. A hitch above the screen's top ends in a 6px caret on the top edge |
-| Layers | bottom to top: hitch markers, CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (the busy channels sit above the band so they never hide under it) |
-| Legend | Top-left, `CH1 FRAME TIME` style labels with 8px swatches in `--text3` on the screen |
-| Scale | Mono `--caption` beside the panel legend: `1 ms/div · 10 s/div · 99.0 s`; axis values on the screen in `--text3`. The channel chips have the header's space first: when the scale doesn't fit beside the title and the chips, it steps aside (a clipped scale reads wrong) |
+| Hitch marker | Every hitch: a 1px dashed `--warning` line down the whole screen (both panes, so a dip in FPS lines up with its spike) while there are 20 or fewer; above that a 6px `--warning` tick on the screen's top edge instead (a rug), so a hitchy run reads as an orange strip, not hatching over the trace |
+| Hitch tick | Frame-time pane only. The worst 20 hitches (`instruments.HITCH_TICKS`): a 1px tick from the median at its moment up to its value, CH1 mixed 50% into `--screen`; the worst one full CH1 with a mono label: `14.8 ms @ 61.4 s`. A hitch above the pane's top ends in a 6px caret on its top edge |
+| Layers | bottom to top: hitch markers, FPS pane (REF, then the FPS line), CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (the busy channels sit above the band so they never hide under it) |
+| Legend | Chips in the panel head, left to right `FPS`, `CH1 FRAME`, `CH2 GPU`, `CH3 CPU`, each with an 8px swatch (FPS takes CH1's yellow: same signal). Title `FPS AND FRAME TIME`, or `FRAME TIME` with the FPS pane hidden |
+| Axis | Each pane's values on its left, mono `--caption` in `--text3`; the left margin grows to the widest label (`1600 FPS`), never below 46px. Time values once, under the bottom pane |
+| Scale | Mono `--caption` beside the panel legend: `200 FPS/div · 1 ms/div · 10 s/div · 99.0 s` (no FPS part with the pane hidden). The channel chips have the header's space first: when the scale doesn't fit beside the title and the chips, it steps aside (a clipped scale reads wrong) |
 | Radius | 4px |
 
 ## 29. LAMP (instrument part)
@@ -690,7 +693,7 @@ Used for the System block and the raw notes in the report view.
 
 | Property | Value |
 |----------|-------|
-| Use | Compare view: capture A as the stored reference (REF A) under capture B |
+| Use | Compare view: capture A as the stored reference (REF A) under capture B, in both panes: A's FPS line under B's, A's frame-time median under B's. A and B share each pane's scale |
 | Color | `--ref` `#A8A59D`, both modes (it sits on the dark screen) |
 | Line | 1.5px median, butt caps, no band, no bloom |
 | Legend | `REF A` with a neutral 8px swatch, then `CH1 B` with the yellow swatch |

@@ -116,6 +116,7 @@ class Menu(tk.Menu):
 
 GOAL_LABELS = {g.label: g.key for g in goals.GOALS.values()}
 NOTE_MS = 2000  # how long a confirmation stays up
+CHANNEL_COLOR = {"fps": "ch1"}  # the FPS pane is CH1's signal as a rate: same swatch
 
 
 def load_settings() -> dict:
@@ -794,9 +795,12 @@ class App:
         self.scope_head = sh
         # the chips pack first so a narrow panel never clips them; the scale steps aside
         self.channel_chips: dict[str, tuple] = {}
-        for key, name in (("ch3", "CH3 CPU"), ("ch2", "CH2 GPU"), ("ch1", "CH1 FRAME")):
+        for key, name in (
+            ("ch3", "CH3 CPU"), ("ch2", "CH2 GPU"), ("ch1", "CH1 FRAME"), ("fps", "FPS"),
+        ):  # fmt: skip
             self._channel_toggle(sh, key, name).pack(side="right", padx=(px(6), 0))
-        self.scope_title = silk(sh, t, "Frame time", bg="surface1")
+        self.scope_suffix = ""
+        self.scope_title = silk(sh, t, "FPS and frame time", bg="surface1")
         self.scope_title.pack(side="left")
         self.scope_scale = label(sh, t, "", font="mono_xs", fg="text3", bg="surface1")
         self.scope_scale.pack(side="left", padx=(px(12), 0))
@@ -854,10 +858,17 @@ class App:
                     side="left", padx=(px(8), 0)
                 )
 
+    def _set_scope_title(self, suffix: str | None = None) -> None:
+        """The scope's title names what it shows: FPS only while the FPS pane is on."""
+        if suffix is not None:
+            self.scope_suffix = suffix
+        name = "FPS and frame time" if self.scope.split else "Frame time"
+        set_silk(self.scope_title, f"{name} · {self.scope_suffix}" if self.scope_suffix else name)
+
     def _channel_toggle(self, parent, key: str, name: str) -> tk.Frame:
         t = self.t
         f = tk.Frame(parent, highlightthickness=1, cursor="hand2", padx=px(7), pady=px(3))
-        sw = swatch(f, t, key)
+        sw = swatch(f, t, CHANNEL_COLOR.get(key, key))
         sw.pack(side="left", padx=(0, px(6)))
         lab = label(f, t, name, font="mono_xs", bg="surface2")
         lab.pack(side="left")
@@ -867,6 +878,9 @@ class App:
             if self.scope.has(key):
                 self.scope.toggle(key)
                 self._paint_channels()
+                if key == "fps":  # the title and the scale name the FPS pane
+                    self._set_scope_title()
+                    self._set_scale(self.scope.scale_text())
 
         for w in (f, sw, lab):
             w.bind("<Button-1>", flip)
@@ -885,7 +899,8 @@ class App:
                 cursor="hand2" if has else "arrow",
             )
             lab.configure(bg=bg, fg=c["text1" if on else "text3" if has else "text4"])
-            sw.configure(bg=c[key] if on else c["text4" if has else "surface3"])
+            lit = c[CHANNEL_COLOR.get(key, key)]
+            sw.configure(bg=lit if on else c["text4" if has else "surface3"])
 
     # --- rendering ----------------------------------------------------------------------------
 
@@ -2402,7 +2417,7 @@ class App:
             self._fill_checks([], "Checks run when the capture ends.")
             self._fill_scope_notes(None)
             self.runs_panel.pack_forget()
-            set_silk(self.scope_title, "Frame time · live")
+            self._set_scope_title("live")
             self._set_scale("")
             self._paint_channels()
             return
@@ -2430,7 +2445,7 @@ class App:
             )
             self._fill_scope_notes(None)
             self.runs_panel.pack_forget()
-            set_silk(self.scope_title, "Frame time")
+            self._set_scope_title("")
             self._set_scale("")
             self._paint_channels()
             return
@@ -2471,10 +2486,7 @@ class App:
         self._fill_checks(result.get("checks", []), "")
         self._fill_scope_notes(result)
         self._fill_runs()
-        set_silk(
-            self.scope_title,
-            "Frame time · newest run that counts" if result.get("stack") else "Frame time",
-        )
+        self._set_scope_title("newest run that counts" if result.get("stack") else "")
         self.load_trace()
 
     def update_recording(self) -> None:
@@ -2742,12 +2754,12 @@ class App:
         # what changed in the game between A and B
         self._fill_settings_changes(page, a, b, fb)
 
-        # scope: REF A under CH1 B
+        # scope: REF A under CH1 B, FPS over frame time
         sp = frame(page, t, "surface1", border="border")
         sp.pack(fill="x", pady=(0, px(16)))
         sh = frame(sp, t, "surface1")
         sh.pack(fill="x", padx=px(16), pady=(px(12), px(10)))
-        silk(sh, t, "Frame time · A vs B", bg="surface1").pack(side="left")
+        silk(sh, t, "FPS and frame time · A vs B", bg="surface1").pack(side="left")
         self.compare_scale = label(sh, t, "", font="mono_xs", fg="text3", bg="surface1")
         self.compare_scale.pack(side="left", padx=(px(12), 0))
         for key, name in (("ch1", "CH1 B"), ("ref", "REF A")):

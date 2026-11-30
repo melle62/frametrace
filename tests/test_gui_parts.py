@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,25 @@ def test_trace_buckets_and_hitches():
     assert all(ms == pytest.approx(12.0) for _, ms in tr.hitches)
     assert tr.duration_s == pytest.approx(10.95, abs=0.2)  # 12 s of frames minus the first second
     assert tr.peak_ms() >= 2.0
+    # frames per second in each bucket: 2 ms frames run at 500, a bucket with a hitch dips
+    assert all(v is not None for v in tr.fps)
+    assert sorted(tr.fps)[len(tr.fps) // 2] == pytest.approx(500, rel=0.03)
+    for t_s, _ms in tr.hitches:
+        i = min(tr.buckets - 1, int(t_s / tr.duration_s * tr.buckets))
+        assert tr.fps[i] < tr.peak_fps()
+    assert tr.fps_line() is tr.fps
+
+
+def test_trace_format_1_still_opens(tmp_path):
+    """A trace.json from before the FPS screen: no fps saved. With no CSV beside it, it opens
+    as it is and its FPS line comes from the median frame time."""
+    tr = trace.build(make_rows(n=2000), buckets=50)
+    old = {k: v for k, v in asdict(tr).items() if k != "fps"} | {"format": 1}
+    (tmp_path / trace.TRACE_FILE).write_text(json.dumps(old))
+    back = trace.get(tmp_path, {"capture": {"pid": 7}})
+    assert back is not None and back.format == 1 and back.fps == []
+    assert back.fps_line() == [pytest.approx(1000 / v, rel=1e-3) for v in back.p50]
+    assert back.peak_fps() > 0
 
 
 def test_trace_save_load_roundtrip(tmp_path):
@@ -57,6 +77,12 @@ def test_trace_rebuilt_from_csv_for_old_captures(tmp_path):
     assert tr is not None and tr.buckets == trace.BUCKETS
     assert (tmp_path / trace.TRACE_FILE).is_file()  # cached for next time
     assert trace.get(tmp_path / "missing", result) is None
+    # a format-1 trace.json with its CSV beside it is rebuilt once, with its frame rate
+    old = {k: v for k, v in asdict(tr).items() if k != "fps"} | {"format": 1}
+    (tmp_path / trace.TRACE_FILE).write_text(json.dumps(old))
+    again = trace.get(tmp_path, result)
+    assert again is not None and again.format == trace.TRACE_FORMAT and again.fps == tr.fps
+    assert trace.load(tmp_path).format == trace.TRACE_FORMAT  # saved for next time
 
 
 @pytest.mark.parametrize(
@@ -190,6 +216,12 @@ def test_scope_scales():
     assert instruments.nice_div(17.0) == 5
     assert instruments.nice_time_step(100) == 20
     assert instruments.nice_time_step(30) == 5
+    # FPS screens: round labels, the same headroom as the frame-time screen
+    assert instruments.nice_fps_div(60) == 20  # 0 to 80 FPS
+    assert instruments.nice_fps_div(144) == 50  # a 144 FPS cap on a 200 FPS screen
+    assert instruments.nice_fps_div(280) == 100
+    assert instruments.nice_fps_div(540) == 200  # 800, not 700 with 175 FPS labels
+    assert instruments.nice_fps_div(1200) == 400
 
 
 def test_window_smoke(tk_root, tmp_path, monkeypatch):
@@ -235,6 +267,15 @@ def test_window_smoke(tk_root, tmp_path, monkeypatch):
     app.handle("trace", {"folder": app.selected[0], "trace": trace.load(app.selected[0])})
     tk_root.update()
     assert app.scope.find_all()  # something was drawn
+    assert theme.untrack(app.scope_title.cget("text")).startswith("FPS AND FRAME TIME")
+    assert "FPS/div" in app.scope_scale.cget("text")
+    fps_chip = app.channel_chips["fps"][0]
+    fps_chip.event_generate("<Button-1>")  # hide the FPS pane: title and scale follow
+    assert not app.scope.split
+    assert theme.untrack(app.scope_title.cget("text")) == "FRAME TIME"
+    assert "FPS/div" not in app.scope_scale.cget("text")
+    fps_chip.event_generate("<Button-1>")
+    assert app.scope.split and "FPS/div" in app.scope_scale.cget("text")
     app.tabs.select("Report")
     assert app.shown_text == report.render(app.current_result())
     app.select(app.captures[1][0], add=True)
@@ -356,6 +397,7 @@ def test_instruments_on_tk(tk_root):
     scope = Scope(box, t)
     scope.show(trace.build(rows, buckets=100))
     assert scope.scale_text().endswith(" s") and "ms/div" in scope.scale_text()
+    assert scope.scale_text().startswith("150 FPS/div · ")  # FPS pane on: 500 FPS, 600 screen
     assert scope.has("ch1") and scope.has("ch2")
     for r in rows:
         r["ms_gpu_busy"] = None
@@ -380,6 +422,31 @@ def test_instruments_on_tk(tk_root):
     scope.show(many)
     assert len(many.hitches) > instruments.HITCH_TICKS
     assert markers() == (0, len(many.hitches))
+
+    # the split screen: FPS on top, frame time under it, one hitch marker down both
+    def texts():
+        return [scope.itemcget(i, "text") for i in scope.find_all() if scope.type(i) == "text"]
+
+    scope.show(few)
+    tk_root.update()
+    assert "600 FPS" in texts() and "4 ms" in texts() and markers() == (len(few.hitches), 0)
+    (fps_top, fps_bottom), (ft_top, ft_bottom) = scope.panes(scope.T, 300 - scope.B)
+    assert fps_bottom < ft_top and ft_bottom - ft_top == pytest.approx(fps_bottom - fps_top)
+    split_height = int(scope.cget("height"))
+    # hiding FPS gives frame time the whole screen back, at the height it had before
+    assert scope.toggle("fps") is False
+    scope.place(x=0, y=0, width=800, height=int(scope.cget("height")))
+    tk_root.update()
+    assert int(scope.cget("height")) < split_height
+    assert "FPS/div" not in scope.scale_text() and not any("FPS" in s for s in texts())
+    assert scope.panes(0, 100) == (None, (0, 100)) and markers() == (len(few.hitches), 0)
+    scope.toggle("fps")
+    # every axis label stays on the screen, "1600 FPS" included
+    scope.place(x=0, y=0, width=800, height=split_height)
+    scope.show(trace.build(make_rows(n=60000, ft=0.83), buckets=100))
+    tk_root.update()
+    assert "1600 FPS" in texts()
+    assert all(scope.bbox(i)[0] >= 0 for i in scope.find_all() if scope.type(i) == "text")
 
 
 def test_menu_dims_disabled_entries(tk_root):
