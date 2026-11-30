@@ -211,8 +211,8 @@ One primary button per screen. In the desktop app it is **Start capture** (it be
 - Below: one sentence in `--text2` ("Start a game, press F10, play for 30 seconds.") and the primary button
 
 ### Loading
-- Recording: the scope shows an empty graticule with a static message, the status lamp is `--error` with `REC`, and the top bar alone shows elapsed / length in mono with its 2px `--accent` line
-- Analysis: a determinate bar labelled `ANALYZING 312,400 FRAMES`; never a shimmer
+- Recording: the scope shows an empty graticule with a static message, the status lamp is `--error` with `REC`, and the top bar alone shows elapsed / length in mono; a fixed-length capture also fills its 2px `--accent` line (a manual one has no end, so no line)
+- Analysis: the status lamp is `--info` with `ANALYZING`, and the scope shows the static message `ANALYZING · READING THE FRAMES`; never a shimmer
 
 ### Error
 - Alert banner in `--error-bg` with an error lamp, a one-line cause and one fix button ("Download PresentMon", "Restart as administrator")
@@ -573,7 +573,7 @@ Capture results never use a toast. They open in the main column.
 
 | Context | Fill |
 |---------|------|
-| Recording / analyzing | `--accent` |
+| Recording (the top bar's 2px line) | `--accent` |
 | Download complete | `--success` |
 | Download failed | `--error` |
 | Bottleneck split | Segments in `--ch2` (GPU), `--ch3` (CPU), `--text4` (waiting) |

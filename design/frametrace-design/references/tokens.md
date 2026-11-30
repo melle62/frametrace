@@ -258,7 +258,7 @@ Traces are 1.5 px, rules are 1 px, and every bar, gauge and trace ends with a bu
 
 ### Personality
 
-Mechanical. Click, not swoosh. No overshoot, no spring, no stagger. The only continuous motion in the product is the trace sweep while recording, which is linear.
+Mechanical. Click, not swoosh. No overshoot, no spring, no stagger. The only continuous motion in the product is the top bar's 2px line while recording, which is linear.
 
 ### Timing
 
