@@ -425,9 +425,16 @@ def plain(text: str) -> str:
 
 
 # A number in running text, with its unit: "426.7 FPS", "2.25 ms", "93%", "6000 MT/s".
-# Not digits inside names: 7800X3D, DDR5, P95, SHA-256, 2x.
+# Not digits inside names: 7800X3D, DDR5, P95, SHA-256, 2x, F1 25.
+# Hotkeys count as numbers (Plex Mono): F1 to F24 alone, and chords such as Ctrl+G or
+# Ctrl+Shift+F10. "Ctrl+click" isn't a key, and a lone capital letter is a word.
+_FKEY = r"F(?:2[0-4]|1\d|[1-9])"
 _NUMBER = re.compile(
-    r"(?<![\w.~-])[-+~]?\d+(?:,\d{3})*(?:\.\d+)?"
+    r"(?<![\w+])(?:(?:Ctrl|Shift|Alt|Win)\+)+(?:" + _FKEY + r"|[A-Z0-9]|Esc|Del|Tab|Enter)"
+    r"(?![\w])"
+    # a lone F-key; followed by a number it is a name, not a key: the F1 of "F1 25" (the game)
+    r"|(?<![\w+])" + _FKEY + r"(?![\w])(?!\s\d)"
+    r"|(?<![\w.~-])(?<!F\d\s)(?<!F\d\d\s)[-+~]?\d+(?:,\d{3})*(?:\.\d+)?"
     r"(?:\s?(?:FPS|ms|MT/s|Hz|GB|pp|s|%)(?![\w/])|%)?"
     r"(?![\w])"
 )

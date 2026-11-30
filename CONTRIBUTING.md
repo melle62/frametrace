@@ -58,8 +58,10 @@ Ground rules:
 - Frametrace is **stdlib-only**, the window included (plain tkinter, fonts bundled). Ask in an
   issue before adding a dependency.
 - UI changes follow the design system in `design/frametrace-design`: tokens in
-  `frametrace/theme.py`, instrument widgets in `frametrace/instruments.py`. One yellow element
-  per screen, numbers in IBM Plex Mono, cyan for the GPU and magenta for the CPU.
+  `frametrace/theme.py`, instrument widgets in `frametrace/instruments.py`. Yellow only for
+  the trace, the primary button, the focus ring and the selected row's edge; numbers in IBM
+  Plex Mono, cyan for the GPU and magenta for the CPU. `theme.py` must match the model
+  (`tests/test_design_model.py`).
 - Run `pytest` and `ruff check .` before opening a PR.
 
 Setup:
@@ -80,6 +82,10 @@ pip install pillow
 python tools/window_shots.py shots            # every view, dark and light
 python tools/window_shots.py docs\images --readme
 ```
+
+The tool registers the bundled IBM Plex first and stops if a type role falls back to another
+font, so published images always show the design. On Linux, Tk can't load Plex Medium and
+SemiBold: add `--allow-fallback` for a layout check there, and take README images on Windows.
 
 ## Reporting bugs
 

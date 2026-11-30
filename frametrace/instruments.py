@@ -14,12 +14,22 @@ import tkinter.font as tkfont
 from collections.abc import Callable
 
 from frametrace.summary import number_runs
-from frametrace.theme import Theme, mix, px, track
+from frametrace.theme import CONTROL, Theme, mix, px, sp, track
 from frametrace.trace import Trace
 
 NBSP = "\u00a0"
 LAMP = {"ok": "success", "warn": "warning", "error": "error", "info": "text3", "idle": "text4"}
 HITCH_TICKS = 20  # the scope ticks the worst hitches only: a hitchy run stays readable
+
+
+def mid(t: Theme, font: str, height: int) -> int:
+    """Top padding that centres something `height` px tall on the first line of `font`."""
+    return max(0, (t.fonts[font].metrics("linespace") - height) // 2)
+
+
+def baseline_gap(t: Theme, big: str, small: str) -> int:
+    """Bottom padding that sets `small` text on the baseline of `big` text beside it."""
+    return max(0, t.fonts[big].metrics("descent") - t.fonts[small].metrics("descent"))
 
 
 def label(parent, t: Theme, text="", font="body_sm", fg="text1", bg="background", **kw) -> tk.Label:
@@ -56,6 +66,93 @@ def swatch(parent, t: Theme, key: str) -> tk.Frame:
     return tk.Frame(parent, width=px(8), height=px(8), bg=t.c[key], bd=0, highlightthickness=0)
 
 
+class SilkHint(tk.Frame):
+    """A silk-screen hint whose counts and keys are Plex Mono: 3 SELECTED · CTRL+G GROUP.
+    Mark keys the number finder doesn't know with ticks: "`Del` · `Esc`"."""
+
+    def __init__(self, parent, t: Theme, bg="background", fg="text3"):
+        super().__init__(parent, bg=t.c[bg])
+        self.t, self.bgkey, self.fgkey, self.text = t, bg, fg, ""
+
+    def set(self, text: str) -> None:
+        self.text = text
+        for w in self.winfo_children():
+            w.destroy()
+        for part, is_num in number_runs(text):
+            if is_num:
+                label(self, self.t, part.upper(), font="mono_xs", fg=self.fgkey, bg=self.bgkey)
+            else:
+                silk(self, self.t, part, bg=self.bgkey, fg=self.fgkey)
+        for w in self.winfo_children():
+            w.pack(side="left")
+
+
+class PanelHead(tk.Frame):
+    """A panel's head: silk title, a mono scale and chips on the right.
+
+    When it's narrow the scale steps aside first (a clipped scale reads wrong), then the title
+    drops its suffix, then the chips take a line of their own under the title: a chip or a
+    word is never cut (design audit S4-05, S4-06). Put the chips in .chips.
+    """
+
+    def __init__(self, parent, t: Theme, bg="surface1"):
+        super().__init__(parent, bg=t.c[bg])
+        self.t = t
+        self.line = frame(self, t, bg)
+        self.line.pack(fill="x")
+        self.title = silk(self.line, t, "", bg=bg)
+        self.title.pack(side="left")
+        self.scale = label(self.line, t, "", font="mono_xs", fg="text3", bg=bg)
+        self.chips = frame(self, t, bg)
+        self.chips.pack(in_=self.line, side="right")
+        self.names = ("", "")
+        self.state: tuple | None = None
+        self.bind("<Configure>", lambda _e: self.fit(), add="+")
+
+    def set_title(self, full: str, short: str | None = None) -> None:
+        self.names = (full, short or full)
+        self.state = None
+        self.fit()
+
+    def set_scale(self, text: str) -> None:
+        self.scale.configure(text=text)
+        self.state = None
+        self.fit()
+
+    def fit(self) -> None:
+        full, short = self.names
+        width = self.winfo_width()
+        f, gap = self.t.fonts["label"], sp("sm_plus")
+
+        def tw(s: str) -> int:
+            return f.measure(track(s.upper()))
+
+        chips = self.chips.winfo_reqwidth()
+        scale = self.scale.winfo_reqwidth() + gap if self.scale.cget("text") else None
+        if width <= 1 or (scale is not None and tw(full) + scale + gap + chips <= width):
+            state = (full, scale is not None, False)
+        elif tw(full) + gap + chips <= width:
+            state = (full, False, False)
+        elif tw(short) + gap + chips <= width:
+            state = (short, False, False)
+        else:
+            state = (full if tw(full) <= width else short, False, True)
+        if state == self.state:
+            return
+        self.state = state
+        name, show_scale, own_line = state
+        set_silk(self.title, name)
+        if show_scale:
+            self.scale.pack(in_=self.line, side="left", padx=(gap, 0), after=self.title)
+        else:
+            self.scale.pack_forget()
+        self.chips.pack_forget()
+        if own_line:
+            self.chips.pack(in_=self, side="top", anchor="w", pady=(sp("xs"), 0))
+        else:
+            self.chips.pack(in_=self.line, side="right")
+
+
 class Lamp(tk.Frame):
     """An 8 px square indicator. Always paired with a word."""
 
@@ -80,7 +177,8 @@ class KeyCap(tk.Label):
         else:
             fg, bg, edge = t.c["text1"], t.c["surface2"], t.c["border_visible"]
         super().__init__(
-            parent, text=text, font=t.fonts["mono_xs"], fg=fg, bg=bg, padx=px(5), pady=px(1),
+            parent, text=text, font=t.fonts["mono_xs"], fg=fg, bg=bg, padx=sp("xs"),
+            pady=(px(20) - 2 - t.fonts["mono_xs"].metrics("linespace")) // 2,
             bd=0, highlightthickness=1, highlightbackground=edge, highlightcolor=edge,
         )  # fmt: skip
 
@@ -102,11 +200,15 @@ class FlatButton(tk.Frame):
         self.enabled, self.hover, self.pressed = True, False, False
         self.parent_bg = parent.cget("bg")
         c = t.c
+        # focus: Tk's ring in place of the edge. On the primary it is text1: accent is the
+        # button's own fill in dark mode, so an accent ring wouldn't show (seen on Windows)
+        ring = c["text1"] if variant == "primary" else c["accent"]
         super().__init__(
             parent, bg=self._bg(), bd=0, highlightthickness=1, highlightbackground=self._edge(),
-            highlightcolor=c["accent"], takefocus=1, cursor="hand2",
+            highlightcolor=ring, takefocus=1, cursor="hand2",
         )  # fmt: skip
-        pad = (px(10), px(4)) if small else (px(14), px(7))
+        side, top = CONTROL["button_small" if small else "button"]
+        pad = (px(side), px(top))
         self.text = tk.Label(
             self, text=text, font=t.fonts["button"], bg=self._bg(), fg=self._fg(), bd=0,
             padx=pad[0], pady=pad[1],
@@ -115,7 +217,7 @@ class FlatButton(tk.Frame):
         self.key = None
         if key:
             self.key = KeyCap(self, t, key, on_accent=variant == "primary")
-            self.key.pack(side="left", padx=(0, px(10)))
+            self.key.pack(side="left", padx=(0, sp("sm")))
         for w in (self, self.text, *([self.key] if self.key else [])):
             w.bind("<Enter>", lambda _e: self._hover(True))
             w.bind("<Leave>", lambda _e: self._hover(False))
@@ -130,9 +232,9 @@ class FlatButton(tk.Frame):
             return c["surface1"] if v != "ghost" else self.parent_bg
         if v == "primary":
             return (
-                c["accent_pressed"]
+                c["trace_pressed"]
                 if self.pressed
-                else c["accent_hover"]
+                else c["trace_hover"]
                 if self.hover
                 else c["trace"]
             )
@@ -220,16 +322,27 @@ class Segmented(tk.Frame):
             bg=t.c["background"],
             highlightthickness=1,
             highlightbackground=t.c["border_visible"],
-            padx=px(2),
-            pady=px(2),
+            highlightcolor=t.c["accent"],  # focus: the well's edge turns accent
+            takefocus=1,
+            padx=sp("2xs"),
+            pady=sp("2xs"),
         )
         self.t, self.var, self.command, self.items = t, variable, command, []
         self.hover = None
+        self.bind("<Left>", lambda _e: self._step(-1))
+        self.bind("<Right>", lambda _e: self._step(1))
+        self.bind("<space>", lambda _e: self._step(1))
         for text, value in options:
             item = tk.Label(
-                self, text=text, font=t.fonts[font], bd=0, padx=px(10), pady=px(4), cursor="hand2"
+                self,
+                text=text,
+                font=t.fonts[font],
+                bd=0,
+                padx=sp("sm_plus"),
+                pady=sp("xs"),
+                cursor="hand2",
             )
-            item.pack(side="left", padx=(0, px(2)) if len(self.items) < len(options) - 1 else 0)
+            item.pack(side="left", padx=(0, sp("2xs")) if len(self.items) < len(options) - 1 else 0)
             item.bind("<Button-1>", lambda _e, v=value: self._pick(v))
             item.bind("<Enter>", lambda _e, v=value: self._hover(v))
             item.bind("<Leave>", lambda _e: self._hover(None))
@@ -244,6 +357,12 @@ class Segmented(tk.Frame):
                 self.var.trace_remove("write", self._trace)
             except tk.TclError:
                 pass
+
+    def _step(self, step: int) -> str:
+        values = [v for _item, v in self.items]
+        now = values.index(self.var.get()) if self.var.get() in values else 0
+        self._pick(values[(now + step) % len(values)])
+        return "break"
 
     def _pick(self, value) -> None:
         if self.var.get() == value:
@@ -281,7 +400,7 @@ class Check(tk.Frame):
         )
         self.box.pack(side="left")
         lab = label(self, t, text, bg=bg)
-        lab.pack(side="left", padx=(px(8), 0))
+        lab.pack(side="left", padx=(sp("sm"), 0))
         for w in (self, self.box, lab):
             w.bind("<Button-1>", lambda _e: self.toggle())
             w.bind("<Enter>", lambda _e: self._set_hover(True))
@@ -311,7 +430,8 @@ class Check(tk.Frame):
         c, b, s = self.t.c, self.box, self.size - 1
         b.delete("all")
         if self.var.get():
-            # neutral, not yellow: yellow is the trace, the primary button and focus only
+            # neutral, not yellow: yellow is the trace, the primary button, focus and the
+            # selected row's edge only
             b.create_rectangle(0, 0, s, s, fill=c["text1"], outline=c["text1"])
             k = self.size / 16
             b.create_line(
@@ -319,7 +439,7 @@ class Check(tk.Frame):
                 fill=c["background"], width=max(2, px(2)), capstyle="butt", joinstyle="miter",
             )  # fmt: skip
         else:
-            edge = c["text3"] if self.hover else c["border_visible"]
+            edge = c["text3"] if self.hover else c["border_control"]
             b.create_rectangle(0, 0, s, s, fill=c["background"], outline=edge)
 
 
@@ -332,8 +452,8 @@ class Readout(tk.Frame):
             bg=t.c["surface1"],
             highlightthickness=1,
             highlightbackground=t.c["border"],
-            padx=px(16),
-            pady=px(12),
+            padx=sp("md"),
+            pady=sp("sm_plus"),
         )
         self.t = t
         head = frame(self, t, "surface1")
@@ -341,25 +461,30 @@ class Readout(tk.Frame):
         self.swatch = None
         if swatch_key:
             self.swatch = swatch(head, t, swatch_key)
-            self.swatch.pack(side="left", padx=(0, px(6)))
+            self.swatch.pack(side="left", padx=(0, sp("sm")))
         self.title = silk(head, t, title, bg="surface1", anchor="w", justify="left")
         self.title.pack(side="left")
         row = frame(self, t, "surface1")
-        row.pack(fill="x", pady=(px(10), 0))
-        self.value = label(row, t, "---", font="readout", fg="text4", bg="surface1")
+        row.pack(fill="x", pady=(sp("sm"), 0))
+        self.value = label(row, t, "---", font="readout", fg="text3", bg="surface1")
         self.value.pack(side="left")
         self.unit = label(row, t, "", font="mono_sm", fg="text3", bg="surface1")
-        self.unit.pack(side="left", padx=(px(4), 0), anchor="s", pady=(0, px(3)))
+        self.unit.pack(
+            side="left",
+            padx=(sp("xs"), 0),
+            anchor="s",
+            pady=(0, baseline_gap(t, "readout", "mono_sm")),
+        )
         self.sub = label(
             self, t, "", font="mono_xs", fg="text3", bg="surface1", anchor="w", justify="left"
         )
-        self.sub.pack(fill="x", pady=(px(8), 0))
+        self.sub.pack(fill="x", pady=(sp("sm"), 0))
         self.bind("<Configure>", self._wrap)
 
     def _wrap(self, e) -> None:
-        room = max(60, e.width - px(34))
+        room = max(60, e.width - 2 * sp("md") - 2)
         self.sub.configure(wraplength=room)
-        self.title.configure(wraplength=room - (px(14) if self.swatch else 0))
+        self.title.configure(wraplength=room - (px(8) + sp("sm") if self.swatch else 0))
         self._fit(e.width)
 
     def _fit(self, width: int | None = None) -> None:
@@ -368,9 +493,9 @@ class Readout(tk.Frame):
         width = width or self.winfo_width()
         if width <= 1:
             return
-        room = width - 2 * px(16) - 2
+        room = width - 2 * sp("md") - 2
         text, unit = self.value.cget("text"), self.unit.cget("text")
-        need = f["readout"].measure(text) + px(4) + f["mono_sm"].measure(unit)
+        need = f["readout"].measure(text) + sp("xs") + f["mono_sm"].measure(unit)
         self.value.configure(font=f["readout"] if need <= room else f["readout_sm"])
 
     def set(
@@ -380,9 +505,11 @@ class Readout(tk.Frame):
             set_silk(self.title, title)
         empty = value is None
         self.value.configure(
-            text="---" if empty else value, fg=self.t.c["text4" if empty else "text1"]
+            text="---" if empty else value, fg=self.t.c["text3" if empty else "text1"]
         )
-        self.unit.configure(text=unit, fg=self.t.c["text4" if empty else "text3"])
+        self.unit.configure(text=unit, fg=self.t.c["text3"])
+        # a number and its unit never wrap apart: "median 2.08 ms" (design audit S4-07)
+        sub = "".join(p.replace(" ", NBSP) if num else p for p, num in number_runs(sub))
         self.sub.configure(text=sub)
         self._fit()
 
@@ -407,9 +534,9 @@ class RichText(tk.Text):
         super().__init__(
             parent, height=1, width=1, wrap="word", bd=0, padx=0, pady=0, relief="flat",
             highlightthickness=0, bg=t.c[bg], fg=t.c[fg], font=t.fonts[font], cursor="arrow",
-            takefocus=0, spacing1=0, spacing2=px(3), spacing3=0, exportselection=False,
-            selectbackground=t.c["accent_subtle"], selectforeground=t.c["text1"],
-            inactiveselectbackground=t.c["accent_subtle"], insertwidth=0,
+            takefocus=0, spacing1=0, spacing2=sp("2xs"), spacing3=0, exportselection=False,
+            selectbackground=t.c["surface2"], selectforeground=t.c["text1"],
+            inactiveselectbackground=t.c["surface2"], insertwidth=0,
         )  # fmt: skip
         self.tag_configure("num", font=t.fonts[mono], foreground=t.c[mono_fg])
         self.bind("<Configure>", lambda _e: self._fit())
@@ -470,41 +597,6 @@ class SplitBar(tk.Canvas):
             if seg >= 0.5:
                 self.create_rectangle(x, 0, x + seg - 1, self.h, fill=self.t.c[key], width=0)
             x += seg
-
-
-class Progress(tk.Frame):
-    """A determinate 4 px bar with elapsed on the left and remaining on the right."""
-
-    def __init__(self, parent, t: Theme, bg="surface1"):
-        super().__init__(parent, bg=t.c[bg])
-        self.t, self.frac = t, 0.0
-        self.bar = tk.Canvas(
-            self, width=1, height=px(4), bg=t.c["surface2"], highlightthickness=0, bd=0
-        )
-        self.bar.pack(fill="x")
-        row = frame(self, t, bg)
-        row.pack(fill="x", pady=(px(8), 0))
-        self.left = label(row, t, "", font="mono_xs", fg="text2", bg=bg)
-        self.left.pack(side="left")
-        self.right = label(row, t, "", font="mono_xs", fg="text3", bg=bg)
-        self.right.pack(side="right")
-        self.bar.bind("<Configure>", lambda _e: self._draw())
-
-    def set(self, frac: float | None, left: str, right: str) -> None:
-        self.frac = frac
-        self.left.configure(text=left)
-        self.right.configure(text=right)
-        self._draw()
-
-    def _draw(self) -> None:
-        b = self.bar
-        b.delete("all")
-        if self.frac is None:
-            return
-        w = b.winfo_width()
-        b.create_rectangle(
-            0, 0, w * max(0.0, min(1.0, self.frac)), px(4), fill=self.t.c["accent"], width=0
-        )
 
 
 class DeltaBar(tk.Canvas):
@@ -621,7 +713,8 @@ class Scope(tk.Canvas):
     def __init__(self, parent, t: Theme, height=200):
         super().__init__(parent, height=px(height), bg=t.c["screen"], highlightthickness=0, bd=0)
         self.t = t
-        self.L, self.R, self.T, self.B = px(46), px(12), px(14), px(26)  # plot margins
+        # plot margins: the left grows to the widest label, never under 46 px (components.md 28)
+        self.L, self.R, self.T, self.B = px(46), sp("sm_plus"), sp("md"), sp("lg")
         self.trace: Trace | None = None
         self.ref: Trace | None = None
         self.channels = {"fps": True, "ch1": True, "ch2": True, "ch3": True}
@@ -735,7 +828,7 @@ class Scope(tk.Canvas):
         tr, ref = self.trace, self.ref
         fps_labels, ms_labels = self._axis_labels() if tr else ([], [])
         widest = max((f["mono_xs"].measure(s) for s in fps_labels + ms_labels), default=0)
-        left = max(self.L, widest + px(12))  # "1000 FPS" is wider than "250 ms"
+        left = max(self.L, widest + sp("sm_plus"))  # "1000 FPS" is wider than "250 ms"
         x0, x1, y0, y1 = left, w - self.R, self.T, h - self.B
         pw = x1 - x0
         fpane, (ft0, ft1) = self.panes(y0, y1)
@@ -762,7 +855,7 @@ class Scope(tk.Canvas):
                 bx = self.bbox(tid)
                 if bx:
                     bg = self.create_rectangle(
-                        bx[0] - px(8), bx[1] - px(3), bx[2] + px(8), bx[3] + px(3),
+                        bx[0] - sp("sm"), bx[1] - sp("xs"), bx[2] + sp("sm"), bx[3] + sp("xs"),
                         fill=c["screen"], width=0,
                     )  # fmt: skip
                     self.tag_lower(bg, tid)
@@ -775,7 +868,7 @@ class Scope(tk.Canvas):
             top, bottom = pane
             for j, text in enumerate(labels):
                 self.create_text(
-                    x0 - px(6), top + (bottom - top) * j / 4, text=text, anchor="e",
+                    x0 - sp("sm"), top + (bottom - top) * j / 4, text=text, anchor="e",
                     fill=c["screen_text"], font=f["mono_xs"],
                 )  # fmt: skip
         step = tdiv * 2
@@ -784,7 +877,7 @@ class Scope(tk.Canvas):
             x = x0 + pw * (k * step) / dur
             if k == 0 or x < x1 - px(18):
                 self.create_text(
-                    x, y1 + px(7), text=_fmt_num(k * step) + (" s" if k == 0 else ""),
+                    x, y1 + sp("sm"), text=_fmt_num(k * step) + (" s" if k == 0 else ""),
                     anchor="n" if k else "nw", fill=c["screen_text"], font=f["mono_xs"],
                 )  # fmt: skip
             k += 1
@@ -824,7 +917,7 @@ class Scope(tk.Canvas):
                 if rug:
                     self.create_line(x, y0, x, y0 + px(6), fill=c["hitch"], width=1)
                 else:
-                    self.create_line(x, y0, x, y1, fill=dash, dash=(3, 3))
+                    self.create_line(x, y0, x, y1, fill=dash, dash=(px(3), px(3)))
         if fpane is not None:
             top, bottom = fpane
             ffull = self.fps_div() * 4
@@ -873,14 +966,14 @@ class Scope(tk.Canvas):
                 x = x0 + pw * min(t_s, dur) / dur
                 right = x < x1 - px(140)
                 tid = self.create_text(
-                    x + px(6) if right else x - px(6), ft0 + px(2),
+                    x + sp("sm") if right else x - sp("sm"), ft0 + sp("2xs"),
                     text=f"{ms:.1f} ms @ {t_s:.1f} s", anchor="nw" if right else "ne",
                     fill=c["hitch"], font=f["mono_xs"],
                 )  # fmt: skip
                 bx = self.bbox(tid)
                 if bx:
                     bg = self.create_rectangle(
-                        bx[0] - px(3), bx[1], bx[2] + px(3), bx[3], fill=c["screen"], width=0
+                        bx[0] - sp("xs"), bx[1], bx[2] + sp("xs"), bx[3], fill=c["screen"], width=0
                     )
                     self.tag_lower(bg, tid)
 
@@ -891,21 +984,41 @@ class Tabs(tk.Frame):
     def __init__(self, parent, t: Theme, names: list[str], command: Callable[[str], None]):
         super().__init__(parent, bg=t.c["background"])
         self.t, self.command, self.tabs, self.disabled = t, command, {}, set()
+        self.rings: dict[str, tk.Frame] = {}
         self.current, self.hover = names[0], None
         self.names = names
         row = frame(self, t)
         row.pack(fill="x")
+        above, under = CONTROL["tab"]
         for name in names:
             cell = frame(row, t)
-            cell.pack(side="left", padx=(0, px(24)))
-            lab = silk(cell, t, name, cursor="hand2")
-            lab.pack(pady=(px(8), px(8)))
-            bar = tk.Frame(cell, height=2, bg=t.c["background"])
+            cell.pack(side="left", padx=(0, sp("lg")))
+            # a tab takes focus (Tab), shown by a 1 px accent ring that replaces 1 px of padding.
+            # The ring is a frame's: Tk on Windows doesn't draw a label's highlight ring
+            ring = tk.Frame(
+                cell,
+                bg=t.c["background"],
+                cursor="hand2",
+                takefocus=1,
+                highlightthickness=1,
+                highlightbackground=t.c["background"],
+                highlightcolor=t.c["accent"],
+            )
+            ring.pack(pady=(px(above) - 1, px(under) - 1))
+            lab = silk(ring, t, name, cursor="hand2")
+            lab.pack()
+            bar = tk.Frame(cell, height=px(2), bg=t.c["background"])
             bar.pack(fill="x")
-            lab.bind("<Button-1>", lambda _e, n=name: self.select(n))
-            lab.bind("<Enter>", lambda _e, n=name: self._hover(n))
-            lab.bind("<Leave>", lambda _e: self._hover(None))
+            for w in (ring, lab):
+                w.bind("<Button-1>", lambda _e, n=name: self.select(n))
+                w.bind("<Enter>", lambda _e, n=name: self._hover(n))
+                w.bind("<Leave>", lambda _e: self._hover(None))
+            ring.bind("<Left>", lambda _e: self._key(-1))
+            ring.bind("<Right>", lambda _e: self._key(1))
+            ring.bind("<space>", lambda _e, n=name: self.select(n))
+            ring.bind("<Return>", lambda _e, n=name: self.select(n))
             self.tabs[name] = (lab, bar)
+            self.rings[name] = ring
         self.extra = frame(row, t)
         self.extra.pack(side="right")
         rule(self, t).pack(fill="x")
@@ -925,6 +1038,12 @@ class Tabs(tk.Frame):
         if self.current in names:
             self.select(names[(names.index(self.current) + step) % len(names)])
 
+    def _key(self, step: int) -> str:
+        """← and → on a focused tab: select the next enabled tab and keep focus on it."""
+        self.cycle(step)
+        self.rings[self.current].focus_set()
+        return "break"
+
     def set_disabled(self, name: str, disabled: bool) -> None:
         (self.disabled.add if disabled else self.disabled.discard)(name)
         self._paint()
@@ -943,8 +1062,10 @@ class Tabs(tk.Frame):
                 fg = "text4"
             else:
                 fg = "text2" if name == self.hover else "text3"
-            lab.configure(fg=c[fg], cursor="arrow" if name in self.disabled else "hand2")
-            bar.configure(bg=c["accent"] if on else c["background"])
+            cursor = "arrow" if name in self.disabled else "hand2"
+            lab.configure(fg=c[fg], cursor=cursor)
+            self.rings[name].configure(cursor=cursor, takefocus=0 if name in self.disabled else 1)
+            bar.configure(bg=c["text1"] if on else c["background"])  # neutral: the label says
 
 
 class ThinScrollbar(tk.Canvas):
@@ -1038,7 +1159,7 @@ class ScrollFrame(tk.Frame):
         self.inner = tk.Frame(self.canvas, bg=t.c[bg])
         self.window = self.canvas.create_window(0, 0, window=self.inner, anchor="nw")
         self.canvas.configure(yscrollcommand=self.bar.set)
-        self.bar.pack(side="right", fill="y", padx=(px(8), 0))
+        self.bar.pack(side="right", fill="y", padx=(sp("sm"), 0))
         self.canvas.pack(side="left", fill="both", expand=True)
         self.inner.bind("<Configure>", lambda _e: self._resize())
         self.canvas.bind(
@@ -1080,7 +1201,7 @@ def placeholder(
     """Quiet hint text inside an empty entry; it hides while the entry has focus or a value.
     Its font matches the field's: mono for names and numbers, Sans for the user's words."""
     hint = tk.Label(
-        entry, text=text, font=t.fonts[font], fg=t.c["text4"], bg=t.c[bg], bd=0,
+        entry, text=text, font=t.fonts[font], fg=t.c["text3"], bg=t.c[bg], bd=0,
         padx=0, pady=0, cursor="xterm",
     )  # fmt: skip
 
@@ -1092,7 +1213,7 @@ def placeholder(
         if variable.get() or focused:
             hint.place_forget()
         else:
-            hint.place(x=px(9), rely=0.5, anchor="w")
+            hint.place(x=px(CONTROL["field"][0]) + 1, rely=0.5, anchor="w")  # where text starts
 
     def focus(_e=None) -> None:
         entry.focus_set()
@@ -1115,7 +1236,8 @@ def placeholder(
 
 
 def wordmark(parent, t: Theme, bg="background", size=22) -> tk.Frame:
-    """The trace glyph plus the name."""
+    """The trace-shaped glyph plus the name, both text1: the glyph names the product, it isn't
+    the measurement, so it doesn't take the trace's yellow (design decision A)."""
     f = frame(parent, t, bg)
     size = px(size)
     glyph = tk.Canvas(
@@ -1124,8 +1246,8 @@ def wordmark(parent, t: Theme, bg="background", size=22) -> tk.Frame:
     s = size / 22
     glyph.create_line(
         0, 11 * s, 6 * s, 11 * s, 8 * s, 2 * s, 10 * s, 12 * s, 12 * s, 7 * s, 22 * s, 7 * s,
-        fill=t.c["ch1"], width=max(2, px(2)), capstyle="butt", joinstyle="miter",
+        fill=t.c["text1"], width=max(2, px(2)), capstyle="butt", joinstyle="miter",
     )  # fmt: skip
-    glyph.pack(side="left", padx=(0, px(8)))
+    glyph.pack(side="left", padx=(0, sp("sm")))
     label(f, t, "Frametrace", font="wordmark", bg=bg).pack(side="left")
     return f

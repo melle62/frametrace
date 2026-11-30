@@ -5,12 +5,17 @@ benchmark map with Reflex off and on, a 200 FPS cap, a CPU-limited game, a short
 without GPU columns), opens the real window on it with PresentMon and the hotkey stubbed
 out, and saves one PNG per view. Nothing on your PC is read or changed.
 
-    # Linux (ImageMagick's `import` grabs the screen; -dpi 144 renders at 150 %)
-    xvfb-run -s "-screen 0 1600x1000x24" python tools/window_shots.py docs/images --readme
-    xvfb-run -s "-screen 0 1600x1000x24" python tools/window_shots.py shots           # every view
-
-    # Windows (needs `pip install pillow` for the screen grab)
+    # Windows (needs `pip install pillow` for the screen grab): the README images come from here
     python tools/window_shots.py shots
+    python tools/window_shots.py docs/images --readme
+
+    # Linux (ImageMagick's `import` grabs the screen; -dpi 144 renders at 150 %). Linux Tk can't
+    # load Plex Medium and SemiBold, so those roles fall back: fine for a layout check, not for
+    # images anyone publishes
+    xvfb-run -s "-screen 0 1600x1000x24" python tools/window_shots.py shots --allow-fallback
+
+It registers the bundled IBM Plex first, as `python -m frametrace` does, prints the face each
+type role resolves to, and stops when a role falls back (unless --allow-fallback).
 """
 
 from __future__ import annotations
@@ -348,11 +353,13 @@ def open_window(
 
 
 def _shoot_and_close(root: tk.Tk, path: Path) -> None:
-    """Screenshot an open dialog, then close it with Escape."""
+    """Screenshot an open dialog, then close it: its toplevel is destroyed, which cancels it.
+    (An Escape sent to the focused widget didn't always reach the dialog, so the run waited
+    for a hand to close it: design audit S4-16.)"""
     grab(root, path)
-    focus = root.focus_get()
-    if focus:
-        focus.event_generate("<Escape>")
+    for w in root.winfo_children():
+        if isinstance(w, tk.Toplevel):
+            w.destroy()
 
 
 def shots(out: Path, themes: list[str], readme: bool) -> None:
@@ -504,7 +511,28 @@ def main() -> None:
         "--readme", action="store_true", help="only window-dark.png and window-light.png"
     )
     p.add_argument("--theme", choices=["dark", "light"], help="one theme only")
+    p.add_argument(
+        "--allow-fallback",
+        action="store_true",
+        help="shoot even when a type role falls back from IBM Plex (Linux Tk)",
+    )
     a = p.parse_args()
+    # the window registers its fonts in gui.main(); the shots must too, or every shot renders
+    # Segoe UI and Consolas (design audit S4-01)
+    theme.load_fonts()
+    probe = tk.Tk()
+    probe.withdraw()
+    faces = theme.font_families(probe)
+    probe.destroy()
+    for role, (face, ok) in faces.items():
+        print(f"  {role:<11} {face}{'' if ok else '   <- fallback'}")
+    off = [role for role, (_face, ok) in faces.items() if not ok]
+    if off and not a.allow_fallback:
+        sys.exit(
+            f"{len(off)} type roles fall back from IBM Plex ({', '.join(off)}), so the shots "
+            "wouldn't show the design. On Windows check frametrace/assets/fonts; on Linux pass "
+            "--allow-fallback for a layout check."
+        )
     shots(a.out, [a.theme] if a.theme else ["dark", "light"], a.readme)
 
 

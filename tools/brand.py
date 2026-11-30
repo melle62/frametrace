@@ -242,7 +242,7 @@ def banner() -> str:
         body.append(line(cx - 3, y, cx + 3, y, SIG["graticule"]))
 
     # header
-    body.append(glyph_mark(56, 52, 30, SIG["ch1"]))
+    body.append(glyph_mark(56, 52, 30, c["text1"]))  # neutral: it names the product (decision A)
     body.append(SANS_SEMI.path("Frametrace", 26, 98, 72, c["text1"]))
     body.append(label("Open source · MIT · Windows 10 and 11", W - 56, 70, c["text3"], 12, "end"))
 
@@ -266,7 +266,7 @@ def banner() -> str:
     body.append(trace_svg(capture(), 0, 276, W, 132, 7.5))
     body.append(rect(0, 408, W, 32, SIG["screen"]))
     lx = 56
-    for key, name in (("ch1", "CH1 frame time"), ("ch2", "CH2 GPU busy"), ("ch3", "CH3 CPU busy")):
+    for key, name in (("ch1", "CH1 frame"), ("ch2", "CH2 GPU"), ("ch3", "CH3 CPU")):
         body.append(rect(lx, 418, 8, 8, SIG[key], 1))
         body.append(label(name, lx + 14, 426, c["text3"]))
         lx += 14 + SANS_MED.width(name.upper(), 11, 0.08) + 28
