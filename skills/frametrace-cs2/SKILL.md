@@ -185,8 +185,10 @@ opponents, not by how the game looks.
 - **Global Shadow Quality:** guide: at Low, player shadows are drawn over a shorter distance.
   Never suggest Low: the shorter player-shadow distance isn't worth Medium → Low's +3.2% avg and
   −3.4% PC latency (community, 1 person; see Measured costs). Medium is the lowest to suggest.
-  Guides disagree: A and P1 say Low shows the same player shadows when Dynamic Shadows is All;
-  pros mostly run High (guide P2: 68.4%; P3: 66%; P4: 67.7%).
+  Medium → High costs −3.4% avg and +3.8% GPU busy (community, 1 person; see Measured costs);
+  High → Medium is +3.5% avg and −3.3% GPU busy. Guides disagree: A and P1 say Low
+  shows the same player shadows when Dynamic Shadows is All; pros mostly run High
+  (guide P2: 68.4%; P3: 66%; P4: 67.7%).
 - **Anti-aliasing:** less AA makes thin and distant edges shimmer. Guide A: without MSAA,
   players behind grates (Vertigo catwalk) are hard to see. CMAA2 is cheap (guide A −1.1%) but
   is not MSAA: the grate problem applies to it too. Guide A recommends 2X MSAA.
@@ -225,7 +227,7 @@ matched to the menu; the rest of each range follows the menu's order and is unve
 | `r_texturefilteringquality` | Texture Filtering Mode | seen 3 = Anisotropic 4X; 0 Bilinear, 1 Trilinear, 2 2X, 4 8X, 5 16X |
 | `shaderquality` | Shader Detail | seen 1 = High; 0 Low |
 | `videocfg_particle_detail` | Particle Detail | seen 0 = Low; 2 was the default (High) |
-| `videocfg_ao_detail` | Ambient Occlusion | seen 0 = Disabled; 2 was the default (likely High, 1 Medium) |
+| `videocfg_ao_detail` | Ambient Occlusion | seen 0 = Disabled; seen 3 = High (run labelled "Ambient Occlusion High", bundle `20261130-012246-cs2`); 2 was the default, 1 and 2 unverified |
 | `videocfg_parallax_detail` | Parallax Occlusion Mapping | seen 1 = Enabled; 0 Disabled |
 | `videocfg_hdr_detail` | High Dynamic Range | seen -1 = Quality; 3 Performance |
 | `videocfg_fsr_detail` | FidelityFX Super Resolution | seen 0 = Disabled (Highest Quality); 1 Ultra Quality … 4 Performance |
@@ -272,16 +274,20 @@ once (1920 × 1440, GPU-limited, fixed 79 s captures started by hand; goal "High
   14:27) the change gave about +12% on the average and the 1% low.
 - Open: the only "before" run was hitchy, so how much of the jump to a ~213 FPS 1% low the
   settings bought needs a clean "before" run. Don't quote +46% as the settings' effect.
-- Which of the three did the work is unknown: they were changed together.
+- Which of the three did the work was unknown in these runs: they were changed together.
+  One-change community pairs on "Dust Benchmark" later split them; see the community
+  measurements below.
 
 **Frame cap:** `fps_max 200` holds the rate exactly per second but paces single frames unevenly
 (a repeating 7.2 / 3.0 / 4.8 ms pattern). Frametrace reports it as "capped at ~200 FPS".
 
 **Frametrace itself:** 512.7 FPS with Frametrace capturing vs. 515.3 without (VProf): no cost.
 
-**High Dynamic Range and Global Shadow Quality**, one change each, measured (community,
-`aggregate.py`): "Dust Benchmark" (FPSfrequency map), 89 s, bundle vs bundle, RTX 4070 Ti
-SUPER, display 2560×1440 (game 1920 × 1440), 1 person. Median change A → B:
+**High Dynamic Range, Global Shadow Quality, MSAA, Particle Detail, and Ambient Occlusion**,
+one change each, measured (community, `aggregate.py`): "Dust Benchmark" (FPSfrequency map),
+bundle vs bundle, RTX 4070 Ti SUPER, display 2560×1440 (game 1920 × 1440), 1 person.
+Median change A → B. The first three pairs are from export `929dcc4` and unchanged on
+`dc72777`; the rest are new on export `dc72777` (as of 2026-11-30):
 - High Dynamic Range Quality → Performance: +3.0% avg, 1% low +0.9%, CPU-side 1% low
   −0.8%, GPU busy −3.9%, PC latency −4.4%. A `20261127-214028-cs2` "Claude OFF" → B
   `20261127-214630-cs2`.
@@ -289,15 +295,31 @@ SUPER, display 2560×1440 (game 1920 × 1440), 1 person. Median change A → B:
   GPU busy −3.2%, PC latency −3.4%. A `20261127-214630-cs2` → B `20261127-215757-cs2`.
 - Global Shadow Quality Low → Medium: −3.3% avg, 1% low −2.4%, CPU-side 1% low −3.4%,
   GPU busy +3.3%, PC latency +3.1%. A `20261127-215757-cs2` → B `20261127-220240-cs2`.
-Present-to-present 1% lows are inside the 3% noise band on all three pairs. Don't suggest
-Shadow Low for this gain (see Visual cost). Don't suggest Dynamic Shadows "Sun Only"; keep
-Boost Player Contrast on.
+- Ambient Occlusion Off → High (`videocfg_ao_detail` 0 → 3), 2 runs: −2.1% avg, 1% low
+  −0.1%, CPU-side 1% low +0.7%, GPU busy +3.0%, PC latency +3.2%. A `20261130-010823-cs2`
+  "Base" → B `20261130-012246-cs2` "Ambient Occlusion High", and "Base" →
+  `20261130-013606-cs2` (unlabelled).
+- Multisampling Anti-Aliasing Mode 2X → 4X (`msaa_samples` 2 → 4): −4.9% avg, 1% low
+  −0.1%, CPU-side 1% low +3.0%, GPU busy +7.9%, PC latency +8.3%. A `20261130-010823-cs2`
+  "Base" → B `20261130-011645-cs2` "msaa_samples 4".
+- Particle Detail Low → High (`videocfg_particle_detail` 0 → 2): −2.5% avg, 1% low −3.3%,
+  CPU-side 1% low −10.2%, GPU busy +1.1%, PC latency +1.4%. A `20261130-010823-cs2`
+  "Base" → B `20261130-010514-cs2` (unlabelled).
+- Global Shadow Quality Medium → High: −3.4% avg, 1% low −1.9%, CPU-side 1% low −1.1%,
+  GPU busy +3.8%, PC latency +4.2%. A `20261130-012246-cs2` → B `20261130-013150-cs2`.
+- Global Shadow Quality High → Medium: +3.5% avg, 1% low +2.0%, CPU-side 1% low +0.6%,
+  GPU busy −3.3%, PC latency −2.8%. A `20261130-013150-cs2` → B `20261130-013606-cs2`.
+Particle Detail Low → High stands out on CPU-side 1% low (−10.2%), not GPU busy (+1.1%).
+Don't suggest Shadow Low for the Medium ↔ Low gain (see Visual cost). Medium is the lowest
+Global Shadow Quality to suggest; Medium ↔ High is the step the skill may advise. Don't
+suggest Dynamic Shadows "Sun Only"; keep Boost Player Contrast on.
 
-On all four runs Model / Texture Detail and Shader Detail were Low (`videocfg_texture_detail` 0,
-`shaderquality` 0), so these pairs say nothing about either one. Run A of the HDR pair is
-labelled "Claude OFF"; the pair passed `aggregate.py`'s one-change check, but other running apps
-may differ between A and B. These numbers are copied from export `929dcc4`; update this block by
-hand when the Community data table below changes.
+On the November 27 pairs, Model / Texture Detail and Shader Detail were Low
+(`videocfg_texture_detail` 0, `shaderquality` 0), so these pairs say nothing about either
+one. Run A of the HDR pair is labelled "Claude OFF"; the pair passed `aggregate.py`'s
+one-change check, but other running apps may differ between A and B. These numbers are
+copied from export `dc72777`; update this block by hand when the Community data table
+below changes.
 
 <!-- frametrace:community-data (generated by tools/aggregate.py from the Frametrace dataset; don't edit by hand) -->
 **Community data** from the [Frametrace dataset](https://github.com/melle62/frametrace-data): one-change comparisons by trusted contributors (same system, same scene, both runs clean), median change from A to B; each person's runs count once. As of 2026-11-30: 9 comparisons from 1 person.
@@ -321,9 +343,10 @@ Two independent one-setting guides, both at 1280 × 960 on a ~980 FPS benchmark 
 FPS Benchmark map). B: https://bo3.gg/news/high-shadows-and-msaa-smoothing-reduce-your-fps-in-cs2
 (9800X3D + RTX 5070, Dust2 Benchmark map). That scene is partly CPU-bound: percentage costs
 are larger when GPU-limited (as on the reference PC at 1920 × 1440). These remain guide
-figures. Community one-change measurements for High Dynamic Range Quality → Performance
-and Global Shadow Quality Medium ↔ Low are in Measured costs (`aggregate.py`: 3 usable
-pairs, Dust Benchmark, 1 person).
+figures. Community one-change measurements for High Dynamic Range Quality → Performance,
+Global Shadow Quality Medium ↔ Low and Medium ↔ High, Multisampling Anti-Aliasing Mode
+2X → 4X, Particle Detail Low → High, and Ambient Occlusion Off → High are in Measured
+costs (`aggregate.py`: 9 usable pairs, Dust Benchmark, 1 person, export `dc72777`).
 
 | Setting | Change | A / B, average FPS |
 |---|---|---|
@@ -344,24 +367,29 @@ pairs, Dust Benchmark, 1 person).
 
 ## By goal
 - **Higher average FPS** (GPU-limited, as on the reference PC): MSAA one step down while
-  above 2X (8X → 4X, then 4X → 2X). At 2X already, as on the reference PC, Ambient Occlusion
-  Disabled and Particle Detail Low come before CMAA2 or None; say CMAA2 or None costs
-  visibility behind grates (guide A). MSAA one step, Ambient Occlusion and Particle Detail
-  together measured −12% GPU time; each one alone is unmeasured. Then High Dynamic Range
-  Quality → Performance (community, 1 person: +3.0% avg, −3.9% GPU busy; see Measured
-  costs). Then Model / Texture Detail, Shader Detail. Then Global Shadow Quality one
-  step, never below Medium. Medium → Low gave +3.2% avg and −3.4% PC latency (community, 1
-  person; see Measured costs), which isn't worth the visibility cost at Low (see Visual
-  cost). Then resolution or FSR. Guide percentages (and these settings at 1280 × 960) are
-  in Guide costs. The MSAA rows there are from None, not one step (one step is smaller:
-  guide A about +1.8% and +6.8%, guide B about +2.5% and +7.0%). Don't touch Boost Player
-  Contrast or Dynamic Shadows; keep both on. Anisotropic 16X is near free — don't cut it.
+  above 2X (8X → 4X, then 4X → 2X). MSAA 2X → 4X costs −4.9% avg and +7.9% GPU busy
+  (community, 1 person) — the largest GPU cost of MSAA, Ambient Occlusion and Particle Detail.
+  At 2X already, Ambient Occlusion Disabled and Particle Detail Low come before CMAA2 or None;
+  say CMAA2 or None costs visibility behind grates (guide A). Ambient Occlusion Off → High
+  (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and +3.0% GPU busy. Particle Detail Low → High
+  costs −2.5% avg and only +1.1% GPU busy but −10.2% CPU-side 1% low. Cut together on the
+  reference PC, the three measured −12% GPU time. Then High Dynamic Range Quality →
+  Performance (+3.0% avg, −3.9% GPU busy). Then Model / Texture Detail, Shader Detail.
+  Then Global Shadow Quality one step, never below Medium: Medium → High −3.4% avg / +3.8%
+  GPU busy, High → Medium +3.5% / −3.3%. Medium → Low gave +3.2% avg and −3.4% PC latency,
+  not worth the visibility cost at Low (see Visual cost). Then resolution or FSR.
+  Guide percentages (and these settings at 1280 × 960) are in Guide costs. The MSAA
+  rows there are from None, not one step (one step is smaller: guide A about +1.8%
+  and +6.8%, guide B about +2.5% and +7.0%). Don't touch Boost Player Contrast
+  or Dynamic Shadows; keep both on. Anisotropic 16X is near free — don't cut it.
   When CPU-limited, video settings barely move it; say so rather than cutting visuals.
 - **Higher 1% lows:** first check the run is clean. Two runs with the same settings came out
   hitchy (3–4% of the time in hitches, worst frames 15–20 ms) or clean (~0%); a hitchy "before"
   makes any change look great. Ask for a repeat when only one run is hitchy. Then the GPU-heavy
-  changes above. Guide A, one run: Particle Detail High or Very High lowers 0.1% lows
-  in heavy utility (249.3 → 229.0 / 227.9). Trilinear: see Texture Filtering above.
+  changes above. Community one-change (1 person, Dust Benchmark): Particle Detail Low → High
+  costs −10.2% CPU-side 1% low and −3.3% present-to-present 1% low, with only +1.1% GPU
+  busy. Guide A, one run: Particle Detail High or Very High lowers 0.1% lows in heavy
+  utility (249.3 → 229.0 / 227.9). Trilinear: see Texture Filtering above.
   Reflex Off gave the highest present-to-present lows (202 vs 154 with Boost);
   CPU-side lows moved less (205 vs 191). Don't suggest `fps_max` to even out pacing: it paces
   single frames unevenly. An external limiter is unmeasured.
@@ -378,11 +406,15 @@ pairs, Dust Benchmark, 1 person).
 - **Hit a target FPS:** the target defaults to the monitor's refresh rate. When it's met with
   room, raise visibility-relevant settings first: Global Shadow Quality, then MSAA. Keep
   Dynamic Shadows All and Boost Player Contrast on. Shadow Low → Medium costs −3.3% avg
-  and +3.3% GPU busy (community, 1 person; see Measured costs). Then cheap looks:
-  Anisotropic 16X, Ambient Occlusion, Shader Detail High (each 0.8–5.4% avg in guides
-  A / B at 1280 × 960, more when GPU-limited). High Dynamic Range Performance → Quality
-  is not measured; Quality → Performance gave +3.0% avg (community, 1 person). Then
-  Particle Detail. When it isn't met, use the average-FPS order above.
+  and +3.3% GPU busy (community, 1 person; see Measured costs); Medium → High costs −3.4%
+  avg and +3.8% GPU busy (community, 1 person; see Measured costs). Never go below Medium.
+  MSAA 2X → 4X costs −4.9% avg and +7.9% GPU busy (community, 1 person).
+  Then cheap looks: Anisotropic 16X; Ambient Occlusion (Off → High −2.1% avg,
+  +3.0% GPU busy; community, 1 person); Shader Detail High (guide only:
+  0.8–5.4% avg in guides A / B at 1280 × 960, more when GPU-limited).
+  High Dynamic Range Performance → Quality is not measured; Quality → Performance gave +3.0% avg
+  (community, 1 person). Then Particle Detail (Low → High: −2.5% avg, −10.2% CPU-side 1% low;
+  community, 1 person). When it isn't met, use the average-FPS order above.
 
 ## Benchmark scene
 - FPSfrequency's FPS Benchmark workshop map: a fly-through of about 2 minutes. CS2 prints its own
@@ -416,17 +448,17 @@ start/end cue, throw away the first pass after loading):
 - Two baseline runs with the current settings (expect no change). If one is hitchy, repeat
   until two agree.
 - One change per run, back to baseline after each, in this order:
-  1. Particle Detail Low → High (separates the combined −12% GPU-time change)
-  2. Multisampling Anti-Aliasing Mode 2X → 4X MSAA (and 2X → CMAA2)
-  3. Ambient Occlusion Disabled → High
-  4. Global Shadow Quality High → Medium (and → Very High). Medium ↔ Low average and
-     GPU busy are measured (community, aggregate.py; see Measured costs).
-  5. Model / Texture Detail High → Medium
-  6. Shader Detail High → Low
-  7. Texture Filtering Mode Anisotropic 4X → 16X, and one Trilinear run to check guide A's
+  1. Multisampling Anti-Aliasing Mode 2X → CMAA2 (2X → 4X measured; see Measured costs)
+  2. Global Shadow Quality Medium or High → Very High (Medium ↔ High and Medium ↔ Low
+     measured)
+  3. Model / Texture Detail High → Medium
+  4. Shader Detail High → Low
+  5. Texture Filtering Mode Anisotropic 4X → 16X, and one Trilinear run to check guide A's
      1% low (284.7 → 266.1)
-  8. FidelityFX Super Resolution Disabled → Quality. High Dynamic Range Quality →
-     Performance is measured (community, aggregate.py; see Measured costs)
+  6. FidelityFX Super Resolution Disabled → Quality
+- High Dynamic Range Quality → Performance, Particle Detail Low → High and Ambient Occlusion
+  Off → High (`videocfg_ao_detail` 0 → 3) are measured (community, aggregate.py; see Measured
+  costs).
 - An external frame limiter (driver or RTSS) vs `fps_max`.
 - What makes a run hitchy (candidates: the first pass after loading the map, where the
   capture starts).
@@ -438,11 +470,20 @@ start/end cue, throw away the first pass after loading):
 - Frametrace captures and VProf output on the maintainer's PC, 2026-11-26 (`docs/presentmon.md`,
   section 6).
 - Community one-change pairs in the [Frametrace dataset](https://github.com/melle62/frametrace-data),
-  counted by `tools/aggregate.py` (export `929dcc4`, as of 2026-11-27): Dust Benchmark bundles
+  counted by `tools/aggregate.py` (export `dc72777`, as of 2026-11-30): Dust Benchmark bundles
   `20261127-214028-cs2` "Claude OFF" → `20261127-214630-cs2` (HDR Quality → Performance);
   `20261127-214630-cs2` → `20261127-215757-cs2` (Global Shadow Quality Medium → Low);
-  `20261127-215757-cs2` → `20261127-220240-cs2` (Low → Medium). RTX 4070 Ti SUPER, display
-  2560×1440, game 1920 × 1440, 89 s, 1 person.
+  `20261127-215757-cs2` → `20261127-220240-cs2` (Low → Medium);
+  `20261130-010823-cs2` "Base" → `20261130-012246-cs2` "Ambient Occlusion High" and
+  `20261130-010823-cs2` "Base" → `20261130-013606-cs2` (unlabelled) (Ambient Occlusion Off →
+  High, `videocfg_ao_detail` 0 → 3);
+  `20261130-010823-cs2` "Base" → `20261130-011645-cs2` "msaa_samples 4" (Multisampling
+  Anti-Aliasing Mode 2X → 4X, `msaa_samples` 2 → 4);
+  `20261130-010823-cs2` "Base" → `20261130-010514-cs2` (unlabelled) (Particle Detail Low →
+  High, `videocfg_particle_detail` 0 → 2);
+  `20261130-012246-cs2` → `20261130-013150-cs2` (Global Shadow Quality Medium → High);
+  `20261130-013150-cs2` → `20261130-013606-cs2` (High → Medium). RTX 4070 Ti SUPER, display
+  2560×1440, game 1920 × 1440, 1 person.
 - Guides (claims marked "guide"), all new links read 2026-11-27:
   - A: https://github.com/9Erza/CS2-Optimization-Guide (README tables; 7800X3D + RX 9070 XT,
     1280 × 960)
