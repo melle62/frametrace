@@ -79,7 +79,7 @@ def test_verdict_for_cap_and_missing_gpu_data():
     assert summary.verdict(result_for(rows))[0] == "No bottleneck data."
 
 
-def test_readouts_details_and_rail_row():
+def test_readouts_split_legend_and_rail_row():
     r = result_for(make_rows(n=8000, gpu_frac=(0.95, 0.99)))
     ro = summary.readouts(r)
     assert [x.title for x in ro] == [
@@ -100,8 +100,19 @@ def test_readouts_details_and_rail_row():
     ro = summary.readouts(r)
     assert ro[3].value == "6.8" and ro[4].title == "P95 latency" and ro[4].value == "10.5"
     assert "REFLEX" in summary.tags(r)
-    labels = [k for k, _ in summary.details(r)]
-    assert labels[0] == "GPU busy, median" and "Hitches" in labels
+    legend = summary.split_legend(r)  # the Details panel's numbers, next to what they explain
+    assert [(k, n) for k, n, _, _ in legend] == [
+        ("ch2", "GPU"),
+        ("ch3", "CPU"),
+        ("text4", "Waiting"),
+    ]
+    assert legend[0][3].startswith("busy ") and legend[0][3].endswith(" ms")
+    assert legend[2][3] is None or legend[2][3].startswith("in Present ")
+    notes = summary.trace_notes(r)
+    assert [n[0] for n in notes] == ["Hitches", "Not displayed"] and notes[0][1].isdigit()
+    groups = summary.readout_groups(ro)
+    assert [g for g, _ in groups] == ["Frame rate", "Latency"]
+    assert all(v.unit == "FPS" for v in groups[0][1]) and ro[3] in groups[1][1]
     level, name, meta, fps, sub = summary.rail_row(r)
     assert name == "game.exe" and level == "ok" and "s" in meta and float(fps) > 0
     assert sub.startswith(("GPU", "CPU"))
@@ -318,6 +329,7 @@ def test_system_sections_split_settings():
 
 
 def test_instruments_on_tk(tk_root):
+    from frametrace import instruments
     from frametrace.instruments import RichText, Scope, ThinScrollbar
 
     t = theme.apply(tk_root, "dark")
@@ -349,6 +361,41 @@ def test_instruments_on_tk(tk_root):
         r["ms_gpu_busy"] = None
     scope.show(trace.build(rows, buckets=100))
     assert not scope.has("ch2")
+
+    # hitch markers: a dashed line per hitch while there are few, a rug on the top edge when
+    # there are many, so a hitchy run doesn't hatch the trace
+    def markers():
+        lines = [i for i in scope.find_all() if scope.type(i) == "line"]
+        dashed = [i for i in lines if scope.itemcget(i, "dash")]
+        rug = [i for i in lines if scope.itemcget(i, "fill").lower() == t.c["hitch"].lower()]
+        return len(dashed), len(rug)
+
+    scope.place(x=0, y=0, width=800, height=300)
+    tk_root.update()
+    few = trace.build(make_rows(n=6000, ft=2.0, spikes_every=1500), buckets=100)
+    scope.show(few)
+    assert 0 < len(few.hitches) <= instruments.HITCH_TICKS
+    assert markers() == (len(few.hitches), 0)
+    many = trace.build(make_rows(n=6000, ft=2.0, spikes_every=100), buckets=100)
+    scope.show(many)
+    assert len(many.hitches) > instruments.HITCH_TICKS
+    assert markers() == (0, len(many.hitches))
+
+
+def test_menu_dims_disabled_entries(tk_root):
+    from frametrace import gui
+
+    m = gui.Menu(tk_root, quiet="#66645e", tearoff=0)
+    sub = gui.Menu(m, quiet="#66645e", tearoff=0)
+    m.add_command(label="Bundle", state="disabled")
+    m.add_command(label="Rename")
+    m.add_separator()
+    m.add_cascade(label="Move to", menu=sub)
+    sub.add_command(label="Benchmark map", state="disabled")
+    m.dim()  # what opening it does
+    assert str(m.entrycget(0, "foreground")) == "#66645e"
+    assert str(m.entrycget(1, "foreground")) == ""  # enabled entries keep the menu's colour
+    assert str(sub.entrycget(0, "foreground")) == "#66645e"
 
 
 def _saved_captures(root, n=3, apps=("cs2.exe", "cs2.exe", "DayZ_x64.exe")):

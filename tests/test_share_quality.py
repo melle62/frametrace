@@ -94,6 +94,7 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     r["game"]["window_title"] = "Counter-Strike 2 - Melvin's server"
     r["game"]["path"] = r"C:\Users\Melvin\Games\cs2.exe"
     r["system"]["errors"] = [r"probe failed in C:\Users\Melvin"]
+    r["user"]["baseline"] = "20261126-223000-cs2"  # the run it's measured against
     before = copy.deepcopy(r)
     b = share.capture_bundle(r)
     text = json.dumps(b)
@@ -101,6 +102,7 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     assert b["capture"]["other_presenters"] == 2 and b["capture"]["foreground_is_game"] is True
     assert "window_title" not in b["game"] and b["system"]["errors"] == 1
     assert b["user"]["label"] == "Baseline"
+    assert b["user"]["baseline"] == "20261126-223000-cs2"  # PRIVACY.md: what you arranged
     assert b["analysis"] == json.loads(json.dumps(before["analysis"]))  # numbers untouched
     assert r == before  # the saved result is untouched
 
@@ -477,6 +479,24 @@ def test_aggregate_combines_bundles_and_pairs_the_runs_inside_them(tmp_path):
     assert len(aggregate.rows_for({"cs2.exe"}, judged, people)) == 1
     report = aggregate.report(judged, people)
     assert "| cs2.exe | Dust Benchmark | 3 | 1 | 3 | 2 (2) | 1 | 1 |" in report
+
+
+def test_aggregate_pairs_each_bound_row_with_its_baseline(tmp_path):
+    # a baseline, then two changes bound to it: each change pairs with the baseline as well as
+    # with the row before it
+    caps = runs("14:00", HIGH, LOW, [("msaa_samples", "4"), ("shadows", "0")])
+    ids = [c for c, _ in caps]
+    for _, r in caps:
+        tagged(r, "Dust Benchmark")["user"]["baseline"] = ids[0]
+    write_dataset(tmp_path, "aaaaaaaaaaaaaaaa", caps)
+    ds = aggregate.load(tmp_path)
+    rows = aggregate.setups(ds, "aaaaaaaaaaaaaaaa", ids)
+    assert aggregate.baseline_pairs(ds, "aaaaaaaaaaaaaaaa", rows) == [
+        ((ids[0],), (ids[1],)),
+        ((ids[0],), (ids[2],)),
+    ]
+    pairs = {(a, b) for _, a, b in aggregate.candidate_pairs(ds)}
+    assert ((ids[0],), (ids[2],)) in pairs  # not consecutive: only the baseline pairs them
 
 
 def test_a_bundle_whose_runs_differ_counts_as_single_runs(tmp_path):

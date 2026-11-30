@@ -17,12 +17,12 @@ VIDEO = [
 AVG = goals.get("avg_fps")
 LOWS = goals.get("lows")
 
-_minute = iter(range(60))
+_minute = iter(range(600))  # minutes after 13:00
 
 
 def run(
     ft=2.0, settings=None, ram=6000, label=None, named=True, n=None, seed=1, spikes=0,
-    bundle=None, group=None, settings_read=True, bench=None,
+    bundle=None, group=None, settings_read=True, bench=None, baseline=None,
 ) -> tuple[Path, dict]:  # fmt: skip
     """One saved CS2 capture; each call is a minute after the one before."""
     rows = make_rows(n=n or int(12000 / ft), ft=ft, seed=seed, spikes_every=spikes)  # ~12 s
@@ -30,7 +30,8 @@ def run(
         r["app"] = "cs2.exe"
     r = result_for(rows, ram_running_mts=ram)
     m = next(_minute)
-    r["capture"].update(app="cs2.exe", started=f"2026-11-27T13:{m:02d}:00+01:00")
+    hhmm = f"{13 + m // 60}{m % 60:02d}"
+    r["capture"].update(app="cs2.exe", started=f"2026-11-27T{hhmm[:2]}:{hhmm[2:]}:00+01:00")
     r["game"] = (CS2 if named else game.GameInfo(exe="cs2.exe")).to_dict()
     if settings_read:
         values = dict(VIDEO, **(settings or {}))
@@ -38,11 +39,14 @@ def run(
             "Source 2 video config", "cs2_video.txt", list(values.items())
         )
         r["game_settings"] = gs.to_dict()
-    fields = (("label", label), ("bundle", bundle), ("group", group), ("benchmark", bench))
+    fields = (
+        ("label", label), ("bundle", bundle), ("group", group), ("benchmark", bench),
+        ("baseline", baseline),
+    )  # fmt: skip
     user = {k: v for k, v in fields if v}
     if user:
         r["user"] = user
-    return Path(f"/captures/20261127-13{m:02d}00-cs2"), r
+    return Path(f"/captures/20261127-{hhmm}00-cs2"), r
 
 
 def newest_first(*runs):
@@ -419,3 +423,232 @@ def test_comparing_two_games_says_so():
     b["game"] = {"exe": "DayZ_x64.exe", "name": "DayZ"}
     _, _, notes = summary.compare_verdict(a, b)
     assert "Different games: A is Counter-Strike 2, B is DayZ." in notes
+
+
+def _folder(capture):
+    return capture[0].name
+
+
+def test_runs_bound_to_a_baseline_are_named_and_measured_from_it():
+    first = run(ft=2.1)  # before the session: stays a free row
+    b1 = run(ft=2.0, label="Stock", bundle="s")
+    b2 = run(ft=2.0, seed=2, bundle="s")
+    shadows = run(ft=1.8, settings={"videocfg_shadow_quality": "1"})
+    both = run(ft=1.7, settings={"videocfg_shadow_quality": "1", "msaa_samples": "2"})
+    loose = run(ft=2.2, settings={"msaa_samples": "8"})  # captured after, not bound yet
+    for c in (b1, b2, shadows, both):  # what Make baseline and binding write
+        c[1]["user"] = {**c[1].get("user", {}), "baseline": _folder(b1)}
+    [h] = feed.build(newest_first(first, b1, b2, shadows, both, loose), AVG)
+    [layer] = h.layers
+    assert layer.base.label == "Stock" and layer.base.is_baseline and layer.base.count == 2
+    assert layer.setups == [h.setup_of(both[0]), h.setup_of(shadows[0])]  # newest first
+    assert layer.rows[-1] is layer.base and layer.runs == 4
+    s, b = h.setup_of(shadows[0]), h.setup_of(both[0])
+    assert s.bound and s.base is layer.base and s.before is layer.base
+    assert s.name == "shadow_quality 2 → 1" and s.status == "better"
+    # named after the change from the baseline, not from the row before it
+    assert b.name == "msaa_samples 4 → 2 +1 more" and b.changes[0][0] == "msaa_samples"
+    assert layer.base.status == "base" and layer.base.change == "BASE"
+    # the free rows go on as before: named after the free row before them
+    lo = h.setup_of(loose[0])
+    assert lo.layer is None and lo.before is layer.base and lo.name == "msaa_samples 4 → 8"
+    assert h.items == [lo, layer, h.setup_of(first[0])]  # the layer where its newest row is
+    p = feed.profile(h, AVG)
+    assert {t.name: t.status for t in p.tested}["shadow_quality 2 → 1"] == "better"
+
+
+def test_a_baseline_page_ranks_its_rows_against_it_for_the_goal():
+    b1 = run(ft=2.0, label="Stock", bundle="s")
+    b2 = run(ft=2.0, seed=2, bundle="s")
+    msaa8 = run(ft=2.3, settings={"msaa_samples": "8"})
+    best = run(ft=1.6, settings={"msaa_samples": "2", "videocfg_shadow_quality": "1"})
+    ao = run(ft=2.0, seed=3, settings={"videocfg_ao_detail": "1"})
+    anubis = run(ft=1.5, bench="Anubis DM", settings={"msaa_samples": "2"})
+    for c in (b1, b2, msaa8, best, ao, anubis):
+        c[1]["user"] = {**c[1].get("user", {}), "baseline": _folder(b1)}
+    [h] = feed.build(newest_first(b1, b2, msaa8, best, ao, anubis), AVG)
+    [layer] = h.layers
+    ls = feed.layer_summary(h, layer, AVG)
+    order = [h.setup_of(c[0]) for c in (best, ao, msaa8, anubis)]
+    assert [r.setup for r in ls.rows] == order  # best first, the other scene last
+    assert [r.status for r in ls.rows] == ["better", "same", "worse", "na"]
+    assert ls.metrics == ["Average", "1% low"] and ls.decides == "Average"
+    assert ls.rows[0].changes == ["msaa_samples 4 → 2", "shadow_quality 2 → 1"]
+    assert ls.rows[0].change_text.startswith("+") and ls.rows[0].gain > ls.rows[1].gain
+    assert ls.rows[3].values[0] is not None and ls.rows[3].change_text == "n/a"
+    assert ls.base_values[0] == pytest.approx(500, rel=0.02)
+    head, sentence = feed.layer_verdict(ls)
+    assert head == "1 of 4 changes beats the baseline."
+    assert sentence.startswith("Best for a higher average FPS: `msaa_samples 4 → 2 +1 more`, `+")
+    assert sentence.endswith("1 worse, 1 inside run-to-run noise, 1 not comparable.")
+    text = feed.layer_text(ls)
+    assert 'Baseline: "Stock", 2 runs: Average 500' in text
+    assert "| Setup | Runs | Average (FPS) | 1% low (FPS) | vs baseline |" in text
+    assert "| msaa_samples 4 → 2; shadow_quality 2 → 1 |" in text
+    # a goal decided by another metric gets that metric as a column, and ranks by it
+    stutter = goals.get("stutter")
+    [h] = feed.build(newest_first(b1, b2, msaa8, best, ao, anubis), stutter)
+    ls = feed.layer_summary(h, h.layers[0], stutter)
+    assert ls.metrics == ["Average", "1% low", "Time in hitches"]
+    assert ls.decides == "Time in hitches"
+
+
+def test_a_baseline_page_with_nothing_bound_says_how_to_bind():
+    solo = run(ft=2.0)
+    solo[1]["user"] = {"baseline": _folder(solo)}
+    [h] = feed.build([solo], AVG)
+    ls = feed.layer_summary(h, h.layers[0], AVG)
+    assert ls.rows == [] and feed.layer_verdict(ls)[0] == "Nothing is measured against it yet."
+    assert "Each setup against the baseline" not in feed.layer_text(ls)
+
+
+def test_a_baseline_alone_still_says_base_and_a_lost_one_frees_its_rows():
+    solo = run(ft=2.0)
+    solo[1]["user"] = {"baseline": _folder(solo)}  # made a baseline, nothing bound yet
+    [h] = feed.build([solo], AVG)
+    [layer] = h.layers
+    assert layer.setups == [] and h.setups[0].status == "base" and h.items == [layer]
+    gone = "20261127-1259-cs2"  # its baseline was deleted
+    a = run(ft=2.0, baseline=gone)
+    b = run(ft=1.8, settings={"msaa_samples": "2"}, baseline=gone)
+    [h] = feed.build(newest_first(a, b), AVG)
+    assert h.layers == [] and all(s.layer is None for s in h.setups)
+    assert h.oldest_first[1].name == "msaa_samples 4 → 2"
+
+
+def test_a_bound_row_of_another_scene_is_not_measured_against_its_baseline():
+    base = run(ft=2.0, bench="Mirage Benchmark")
+    base[1]["user"]["baseline"] = _folder(base)
+    other = run(ft=2.0, bench="Anubis DM", settings={"msaa_samples": "2"}, baseline=_folder(base))
+    [h] = feed.build(newest_first(base, other), AVG)
+    s = h.setup_of(other[0])
+    assert s.bound and s.name == "msaa_samples 4 → 2" and (s.status, s.change) == ("na", "n/a")
+
+
+def test_window_makes_a_baseline_binds_rows_and_compares_against_it(tk_root, tmp_path, monkeypatch):
+    runs = [
+        run(ft=2.0, label="Stock"),
+        run(ft=2.0, seed=2),
+        run(ft=1.8, settings={"videocfg_shadow_quality": "1"}),
+        run(ft=1.7, settings={"msaa_samples": "2"}),
+    ]
+    app, (s1, s2, shadows, msaa) = _window(tk_root, tmp_path, monkeypatch, runs)
+    app.bundle_rows(app.setups[s2], app.setups[s1])  # the stock runs, bundled
+    stock = feed.bundle_key(s1, s1.name)
+    app.make_baseline(app.setups[stock])
+    [layer] = app.feed[0].layers
+    assert layer.id == s1.name and layer.setups == [] and app.selected == [stock]
+    assert {feed.baseline_of(app.result_for(f)) for f in (s1, s2)} == {s1.name}
+    assert app.compare_keys() == []  # a baseline alone has nothing to compare with
+
+    # drag a run onto the baseline's header: it's measured against the baseline
+    target = ("baseline", layer, [])
+    text, do = app.drop_action(shadows, target)
+    assert text == "Measure against Stock"
+    do()
+    app.select(msaa, add=False)
+    app.select(shadows, add=True)
+    text, do = app._drop_many(("baseline", app.feed[0].layers[0], []))
+    assert text == "Measure 1 against Stock"  # shadows is already in it
+    do()
+    layer = app.feed[0].layers[0]
+    assert [s.name for s in layer.setups] == ["msaa_samples 4 → 2", "shadow_quality 2 → 1"]
+    assert app.rail_order == [msaa, shadows, stock, s2, s1]  # the layer, the baseline last
+    assert app.drop_action(stock, ("row", app.setups[msaa], [])) is None  # it carries its rows
+
+    # one bound row: Compare shows it against the baseline, the baseline as A
+    app.select(msaa, add=False)
+    assert app.compare_keys() == [stock, msaa] and app.against_baseline()
+    app.tabs.select("Compare")
+    assert app.shown == "Compare" and "msaa_samples: 4 -> 2" in app.shown_text.replace("→", "->")
+    (_, a), (fb, _) = app.compare_pair()
+    assert a["stack"]["runs"] == 2 and fb == msaa
+
+    # the baseline's named run leaves its bundle: the layer takes the other run's name
+    app.unbundle_runs([app.setups[s1]])
+    [layer] = app.feed[0].layers
+    assert layer.id == s2.name and layer.base.folders == [s2] and len(layer.setups) == 3
+    assert app.setups[s1].bound  # it stays in the layer, measured against the baseline
+
+    # back under the heading: out of the baseline
+    text, do = app.drop_action(shadows, ("heading", app.feed[0], []))
+    assert text == "Take out of the baseline"
+    do()
+    assert feed.baseline_of(app.result_for(shadows)) is None and not app.setups[shadows].layer
+    app.release_layer(app.feed[0].layers[0])
+    assert app.feed[0].layers == [] and all(
+        feed.baseline_of(r) is None for _, r in app.captures
+    )
+
+
+def test_window_keeps_a_baseline_when_its_named_run_joins_a_bound_bundle(
+    tk_root, tmp_path, monkeypatch
+):
+    runs = [run(ft=2.0), run(ft=2.0, seed=2), run(ft=1.8, settings={"msaa_samples": "2"})]
+    app, (s1, s2, msaa) = _window(tk_root, tmp_path, monkeypatch, runs)
+    app.bundle_rows(app.setups[s2], app.setups[s1])
+    app.make_baseline(app.setups[feed.bundle_key(s1, s1.name)])
+    app.bind_rows([app.setups[msaa]], app.feed[0].layers[0])
+    app.bundle_rows(app.setups[s1], app.setups[msaa])  # the named run joins the bound row
+    [layer] = app.feed[0].layers
+    assert layer.id == s2.name and layer.base.folders == [s2]
+    assert [s.folders for s in layer.setups] == [[s1, msaa]]
+    app.delete_captures([s2])  # the whole baseline goes: its rows are free again
+    assert app.feed[0].layers == [] and all(s.layer is None for s in app.feed[0].setups)
+
+
+def test_window_opens_a_baselines_page_from_its_header(tk_root, tmp_path, monkeypatch):
+    from frametrace import gui
+
+    runs = [
+        run(ft=2.0, label="Stock"),
+        run(ft=1.8, settings={"msaa_samples": "2"}),
+        run(ft=2.2, settings={"videocfg_shadow_quality": "3"},
+            label="Shadows high, and a long note on what else stayed as the baseline had it"),
+        run(ft=1.9, bench="Anubis DM"),  # another scene: never measured against this baseline
+    ]
+    app, (stock, msaa, shadows, anubis) = _window(tk_root, tmp_path, monkeypatch, runs)
+    app.make_baseline(app.setups[stock])
+    h, layer = app.feed[0], app.feed[0].layers[0]
+    rest = app._unbound(h, layer)  # the header's "Measure the rest … against it"
+    assert [s.key for s in rest] == [shadows, msaa] and app.setups[anubis].layer is None
+    app.bind_rows(rest, layer)
+    page = gui.LAYER_PAGE + stock.name
+    app.open_profile(page)  # what a click on the header does
+    assert app.shown == "Baseline" and app.copy_btn.text.cget("text") == "Copy baseline"
+    assert app.shown_text.startswith("Frametrace baseline · Stock (Counter-Strike 2)")
+    assert "1 of 2 changes beats the baseline." in app.shown_text
+    assert "| msaa_samples 4 → 2 | 1 |" in app.shown_text
+
+    # one grid for the table: each number column lines up down the page, wide or narrow
+    import tkinter as tk
+
+    def right_edges(col: int) -> set[int]:
+        edges, todo = set(), [app.page_profile.inner]
+        while todo:
+            w = todo.pop()
+            todo += w.winfo_children()
+            grid = isinstance(w, tk.Label) and w.winfo_manager() == "grid"
+            if grid and int(w.grid_info()["column"]) == col and w.cget("text")[:1] in "+-0123456789":
+                edges.add(w.winfo_rootx() + w.winfo_width())
+        return edges
+
+    tk_root.geometry("1600x900")  # a CI screen may be smaller: each layout is forced below
+    for wide in (True, False):
+        app._layer_wide = lambda _ls, _w, wide=wide: wide
+        app.open_profile(page)
+        for _ in range(4):
+            tk_root.update()
+        assert app._layer_view[1] is wide
+        cols = (1, 2, 3) if wide else (1,)  # runs, average, 1% low; narrow: the change
+        assert all(len(right_edges(c)) == 1 for c in cols), wide
+    del app._layer_wide
+    app.toggle_layer(stock.name)  # the list redraws; the page stays
+    app.toggle_layer(stock.name)
+    app.refresh_history()
+    assert app.profile_key == page and app.shown == "Baseline"
+    app.select(msaa, add=False)  # a row of the page (or the list) opens it
+    assert app.profile_key is None and app.shown == "Summary"
+    app.open_profile(page)
+    app.release_layer(app.feed[0].layers[0])  # its baseline gone: the page goes too
+    assert app.profile_key is None

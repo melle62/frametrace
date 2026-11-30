@@ -38,6 +38,7 @@
       --trace: var(--brand-500); --on-accent: var(--neutral-950);
       --ch1: var(--brand-500); --ch2: var(--cyan-400); --ch3: var(--magenta-400);
       --screen: var(--neutral-950); --graticule: var(--neutral-800);
+      --ref: var(--neutral-400);   /* the stored reference: REF A on the scope, a baseline in the rail */
       --accent-pressed: var(--brand-600);
     }
 
@@ -50,6 +51,7 @@
       --accent: var(--brand-500); --accent-hover: var(--brand-400); --accent-subtle: var(--brand-950);
       --success: var(--green-500); --warning: var(--amber-500); --error: var(--red-500);
       --success-bg: var(--green-900); --warning-bg: var(--amber-900); --error-bg: var(--red-900);
+      --ref-line: var(--neutral-600);
       --shadow-1: none;
       --shadow-2: 0 0 0 1px var(--neutral-700);
       --shadow-3: 0 0 0 1px var(--neutral-700), 0 12px 32px rgba(0,0,0,0.45);
@@ -65,6 +67,7 @@
       --accent: var(--brand-700); --accent-hover: var(--brand-800); --accent-subtle: var(--brand-50);
       --success: var(--green-700); --warning: var(--amber-700); --error: var(--red-700);
       --success-bg: var(--green-50); --warning-bg: var(--amber-50); --error-bg: var(--red-50);
+      --ref-line: var(--neutral-400);
       --shadow-1: none;
       --shadow-2: 0 0 0 1px var(--neutral-300);
       --shadow-3: 0 0 0 1px var(--neutral-300), 0 12px 32px rgba(20,20,19,0.14);
@@ -117,7 +120,6 @@
     .lamp { display: inline-block; width: 8px; height: 8px; border-radius: 1px; flex-shrink: 0; }
     .lamp-ok { background: var(--success); }
     .lamp-warn { background: var(--warning); }
-    .lamp-info { background: var(--text3); }
     .sw { display: inline-block; width: 8px; height: 8px; border-radius: 1px; }
 
     .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 16px; border-radius: var(--radius-control); font-family: var(--font-body); font-size: var(--text-body-sm); font-weight: 600; border: 1px solid transparent; background: transparent; color: var(--text1); cursor: pointer; white-space: nowrap; }
@@ -125,12 +127,11 @@
     .btn-primary { background: var(--trace); color: var(--on-accent); }
     .btn-secondary { background: var(--surface2); border-color: var(--border-visible); }
     .btn-ghost { color: var(--text2); }
-    .btn-ghost.is-disabled { color: var(--text4); }
     .key { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border: 1px solid var(--border-visible); border-bottom-width: 2px; border-radius: var(--radius-element); font-family: var(--font-mono); font-size: var(--text-label); font-weight: 400; color: var(--text1); background: var(--surface2); line-height: 1; }
     .btn-primary .key { background: transparent; border-color: rgba(20,20,19,0.35); color: var(--on-accent); }
     .icon-btn { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-control); color: var(--text2); font-size: 16px; }
 
-    .body { display: grid; grid-template-columns: 296px 1fr; min-height: 760px; }
+    .body { display: grid; grid-template-columns: 320px 1fr; min-height: 760px; }
 
     /* Left rail */
     .rail { border-right: 1px solid var(--border); display: flex; flex-direction: column; min-width: 0; }
@@ -139,59 +140,70 @@
     .label { font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); line-height: 1.2; }
     .rail-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
     .count { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); }
-    .field { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; margin-bottom: 8px; }
+    .field { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 8px; }
     .field-name { font-size: var(--text-body-sm); color: var(--text2); }
-    .input { height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px; background: var(--background); border: 1px solid var(--border-visible); border-radius: var(--radius-control); font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text1); min-width: 0; }
-    .input.placeholder { color: var(--text4); }
+    .input { height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 10px; background: var(--background); border: 1px solid var(--border-visible); border-radius: var(--radius-control); font-family: var(--font-body); font-size: var(--text-body-sm); color: var(--text1); min-width: 0; }
     .input i { color: var(--text3); font-size: 14px; }
-    .len-row { display: flex; gap: 6px; min-width: 0; }
-    .len-row .input { width: 84px; white-space: nowrap; flex-shrink: 0; }
-    .seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--background); border: 1px solid var(--border-visible); border-radius: var(--radius-control); flex: 1; }
-    .seg-item { flex: 1; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 1px; font-size: var(--text-caption); color: var(--text3); }
-    .seg-item.is-selected { background: var(--surface3); color: var(--text1); }
-    .opt { display: flex; align-items: center; gap: 8px; font-size: var(--text-body-sm); color: var(--text1); margin-top: 4px; }
-    .check-box { width: 16px; height: 16px; border-radius: var(--radius-element); background: var(--text1); position: relative; flex-shrink: 0; }
-    .check-box::after { content: ""; position: absolute; left: 4px; top: 3px; width: 7px; height: 4px; border-left: 2px solid var(--background); border-bottom: 2px solid var(--background); transform: rotate(-45deg); }
+    .fold { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+    .fold .count { margin-left: auto; }
+    .chev { font-size: 12px; color: var(--text3); width: 12px; }
 
-    .caps { flex: 1; padding: 16px 8px 8px; overflow: hidden; }
-    .caps .rail-head { padding: 0 8px; }
-    .cap { position: relative; display: grid; grid-template-columns: 8px 1fr auto; align-items: center; gap: 10px; padding: 8px 8px 8px 10px; border-radius: var(--radius-element); }
-    .cap + .cap { margin-top: 1px; }
-    .cap-name { font-size: var(--text-body-sm); color: var(--text1); line-height: 1.3; }
-    .cap-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
-    .cap-fps { font-family: var(--font-mono); font-size: var(--text-body-sm); color: var(--text1); text-align: right; line-height: 1.3; }
-    .cap-fps small { display: block; font-size: 11px; color: var(--text3); }
-    .cap.is-selected { background: var(--surface2); box-shadow: inset 2px 0 0 var(--accent); }
-    .cap.is-hover { background: var(--surface1); }
+    /* Captures: a tree of four layers (heading / baseline / run or bundle / a bundle's runs) */
+    .tree { flex: 1; padding: 16px 8px 8px; overflow: hidden; }
+    .tree .rail-head { padding: 0 10px 0 8px; margin-bottom: 8px; }
+    .cols { display: flex; gap: 14px; }
+    .cols .label { color: var(--text4); }
+    .shelf { height: 1px; background: var(--border); margin: 12px 2px 4px 0; }
+    .heading { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 6px; font-size: var(--text-body-sm); font-weight: 500; color: var(--text1); }
+    .heading .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+    .heading .label { color: var(--text4); }
+    .branch { position: relative; }
+    .branch::before { content: ""; position: absolute; left: 11px; top: 0; bottom: 0; width: 1px; background: var(--border-visible); }
+    .row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 52px 66px; align-items: center; column-gap: 6px; min-height: 28px; padding: 4px 10px 4px 40px; }
+    .row.is-selected { background: var(--surface2); box-shadow: inset 2px 0 0 var(--accent); }
+    .name { font-family: var(--font-mono); font-size: 12px; color: var(--text1); line-height: 1.35; min-width: 0; }
+    .name.typed { font-family: var(--font-body); font-size: var(--text-body-sm); }
+    .name.time { color: var(--text2); }
+    .name small { font-family: var(--font-mono); font-size: 11px; color: var(--text3); margin-left: 6px; }
+    .val { font-family: var(--font-mono); font-size: 12px; color: var(--text1); text-align: right; }
+    .chg { display: flex; align-items: center; justify-content: flex-end; gap: 5px; font-family: var(--font-mono); font-size: 11px; color: var(--text2); }
+    .chg.same { color: var(--text3); }
+    .chg .label { color: var(--text3); }
+    .well { position: relative; margin: 4px 0 4px 19px; padding-bottom: 4px; background: var(--surface1); }
+    .well::before { content: ""; position: absolute; left: 8px; top: 20px; bottom: 18px; width: 1px; background: var(--ref-line); }
+    .layer-head { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 10px 0 2px; }
+    .layer-head .name { font-family: var(--font-body); font-size: var(--text-body-sm); color: var(--text2); }
+    .layer-head .count { margin-left: auto; color: var(--text4); }
+    .well .row { padding-left: 37px; }
+    .well .row::before { content: ""; position: absolute; left: 8px; top: 18px; width: 11px; height: 1px; background: var(--ref-line); }
     .rail-foot { border-top: 1px solid var(--border); padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; font-size: var(--text-caption); color: var(--text2); }
     .rail-foot span { display: flex; align-items: center; gap: 8px; }
     .rail-foot b { margin-left: auto; font-family: var(--font-mono); font-weight: 400; color: var(--text3); }
 
     /* Main column */
-    .main { padding: 20px 24px 24px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+    .main { padding: 20px 24px 24px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
     .cap-header { display: flex; align-items: center; gap: 12px; }
     .avatar { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-element); background: var(--surface2); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 13px; color: var(--text2); }
     .cap-title { font-size: var(--text-subheading); font-weight: 600; line-height: 1.2; }
     .cap-sub { font-family: var(--font-mono); font-size: var(--text-caption); color: var(--text3); }
     .tags { display: flex; gap: 6px; margin-left: auto; }
-    .tag { display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: var(--radius-element); background: var(--surface2); color: var(--text2); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.02em; line-height: 1; }
+    .tag { white-space: nowrap; display: inline-flex; align-items: center; height: 22px; padding: 0 7px; border-radius: var(--radius-element); background: var(--surface2); color: var(--text2); font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.02em; line-height: 1; }
     .tabs { display: flex; gap: 24px; border-bottom: 1px solid var(--border); }
     .tab { height: 34px; display: flex; align-items: center; font-size: var(--text-label); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); border-bottom: 2px solid transparent; margin-bottom: -1px; }
     .tab.is-active { color: var(--text1); border-bottom-color: var(--accent); }
-    .tab.is-disabled { color: var(--text4); }
     .tabs-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 
     .panel { background: var(--surface1); border: 1px solid var(--border); border-radius: var(--radius-component); padding: 14px 16px; min-width: 0; }
     .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .verdict-row { display: grid; grid-template-columns: 1fr 360px; gap: 24px; align-items: end; }
     .verdict { font-family: var(--font-display); font-size: var(--text-heading); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
     .verdict-sub { font-size: var(--text-body-sm); color: var(--text2); margin-top: 4px; }
-    .split { display: flex; gap: 1px; height: 8px; background: var(--background); }
+    .split { display: flex; gap: 1px; height: 8px; margin-top: 14px; background: var(--background); }
     .split span { display: block; height: 100%; }
     .seg-gpu { background: var(--ch2); }
     .seg-cpu { background: var(--ch3); }
     .seg-wait { background: var(--text4); }
-    .split-legend { display: flex; gap: 14px; margin-top: 8px; font-size: var(--text-caption); color: var(--text3); }
+    .split-legend { display: flex; gap: 24px; margin-top: 8px; font-size: var(--text-caption); color: var(--text3); }
+    .split-legend small, .scope-notes small { font-family: var(--font-mono); font-size: 11px; color: var(--text3); margin-left: 8px; }
     .split-legend .sw { margin-right: 6px; }
     .split-legend b { font-family: var(--font-mono); font-weight: 400; color: var(--text1); margin-left: 4px; }
 
@@ -206,26 +218,32 @@
     .x-ticks { position: absolute; left: 44px; right: 12px; bottom: 6px; display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10px; color: var(--neutral-500); }
     .scope-mark { position: absolute; top: 16px; font-family: var(--font-mono); font-size: 10px; color: var(--amber-500); background: var(--screen); padding: 0 4px; }
     .phosphor { filter: blur(3px); opacity: 0.35; }
+    .scope-notes { display: flex; align-items: baseline; gap: 24px; margin-top: 10px; }
+    .scope-notes b { font-family: var(--font-mono); font-weight: 400; font-size: 12px; color: var(--text1); margin-left: 8px; }
 
     .readouts { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .ro-legend { display: flex; align-items: center; gap: 10px; grid-column: span 3; }
+    .ro-legend + .ro-legend { grid-column: span 2; margin-left: 8px; }
+    .ro-legend::after { content: ""; flex: 1; height: 1px; background: var(--border-visible); }
+    .ro.group-start { margin-left: 8px; }
     .ro { background: var(--surface1); border: 1px solid var(--border); border-radius: var(--radius-component); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
     .ro .label { display: flex; align-items: center; gap: 6px; }
     .ro-value { font-family: var(--font-mono); font-weight: 500; font-size: var(--text-readout); line-height: 1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
     .ro-unit { font-size: var(--text-caption); color: var(--text3); margin-left: 4px; font-weight: 400; letter-spacing: 0; }
     .ro-sub { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
 
-    .lower { display: grid; grid-template-columns: 1.35fr 1fr; gap: 8px; }
-    .check { display: flex; gap: 10px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); font-size: var(--text-body-sm); color: var(--text2); line-height: 1.45; }
-    .check:first-of-type { border-top: none; padding-top: 0; }
+    .check { display: flex; gap: 10px; align-items: baseline; padding: 3px 0; font-size: var(--text-body-sm); color: var(--text2); line-height: 1.45; }
+    .check.is-warn { color: var(--text1); padding: 5px 0; }
     .check .lamp { transform: translateY(-1px); }
     .check em { font-style: normal; font-family: var(--font-mono); color: var(--text1); }
-    .kv { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--border); font-size: var(--text-body-sm); color: var(--text2); }
-    .kv:first-of-type { border-top: none; padding-top: 0; }
-    .kv b { font-family: var(--font-mono); font-weight: 400; color: var(--text1); white-space: nowrap; }
+    .checks-rule { height: 1px; background: var(--border); margin: 6px 0; }
+    .lamp-idle { background: var(--text4); }
 
     .actions { display: flex; align-items: center; gap: 8px; }
+    .actions .input { width: 200px; }
+    .v-rule { width: 1px; height: 24px; background: var(--border); margin: 0 8px; }
 
-    .toast { position: absolute; right: 20px; bottom: 20px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface1); box-shadow: var(--shadow-2); border-radius: var(--radius-container); font-size: var(--text-body-sm); }
+    .toast { position: absolute; right: 20px; bottom: 76px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--surface1); box-shadow: var(--shadow-2); border-radius: var(--radius-container); font-size: var(--text-body-sm); }
     .toast small { font-family: var(--font-mono); font-size: 11px; color: var(--text3); }
     .cursor { position: absolute; width: 18px; height: 18px; pointer-events: none; z-index: 20; }
   </style>
@@ -252,23 +270,30 @@
     <div class="body">
       <aside class="rail">
         <div class="rail-section">
-          <div class="rail-head"><span class="label">Capture</span></div>
-          <div class="field"><span class="field-name">Hotkey</span><span class="input">F10<i class="ti ti-chevron-down"></i></span></div>
-          <div class="field"><span class="field-name">Length</span><span class="len-row"><span class="seg"><span class="seg-item is-selected">Fixed</span><span class="seg-item">Manual</span></span><span class="input">100 s<i class="ti ti-chevron-down"></i></span></span></div>
-          <div class="field"><span class="field-name">Game</span><span class="input placeholder">empty = auto-detect</span></div>
-          <label class="opt"><span class="check-box"></span>Beep on start and stop</label>
+          <div class="fold"><i class="ti ti-chevron-right chev"></i><span class="label">Recording</span><span class="count">F10 · 100 s · auto</span></div>
+          <div class="field"><span class="field-name">Benchmark</span><span class="input">Mirage Benchmark<i class="ti ti-chevron-down"></i></span></div>
         </div>
 
-        <div class="caps">
-          <div class="rail-head"><span class="label">Captures</span><span class="count">8</span></div>
-          <div class="cap"><i class="lamp lamp-ok"></i><span><span class="cap-name">cs2.exe</span><br><span class="cap-meta">25 Nov 22:41 · 100 s</span></span><span class="cap-fps">414.1<small>GPU 88%</small></span></div>
-          <div class="cap is-selected"><i class="lamp lamp-ok"></i><span><span class="cap-name">cs2.exe</span><br><span class="cap-meta">25 Nov 22:34 · 100 s</span></span><span class="cap-fps">426.7<small>GPU 93%</small></span></div>
-          <div class="cap is-hover"><i class="lamp lamp-ok"></i><span><span class="cap-name">cs2.exe</span><br><span class="cap-meta">25 Nov 22:27 · 100 s</span></span><span class="cap-fps">430.4<small>GPU 95%</small></span></div>
-          <div class="cap"><i class="lamp lamp-info"></i><span><span class="cap-name">cs2.exe</span><br><span class="cap-meta">25 Nov 22:11 · 60 s</span></span><span class="cap-fps">200.0<small>cap 200</small></span></div>
-          <div class="cap"><i class="lamp lamp-info"></i><span><span class="cap-name">cs2.exe</span><br><span class="cap-meta">25 Nov 22:05 · 60 s</span></span><span class="cap-fps">199.9<small>cap 200</small></span></div>
-          <div class="cap"><i class="lamp lamp-ok"></i><span><span class="cap-name">cs2.exe</span><br><span class="cap-meta">25 Nov 21:48 · 100 s</span></span><span class="cap-fps">441.2<small>GPU 96%</small></span></div>
-          <div class="cap"><i class="lamp lamp-ok"></i><span><span class="cap-name">cs2.exe</span><br><span class="cap-meta">25 Nov 21:39 · 100 s</span></span><span class="cap-fps">440.3<small>GPU 96%</small></span></div>
-          <div class="cap"><i class="lamp lamp-warn"></i><span><span class="cap-name">cs2.exe</span><br><span class="cap-meta">25 Nov 21:20 · 30 s</span></span><span class="cap-fps">452.6<small>short</small></span></div>
+        <div class="tree">
+          <div class="rail-head"><span class="label">Captures <span class="count">9</span></span><span class="cols"><span class="label">1% low FPS</span><span class="label">vs base</span></span></div>
+          <div class="heading"><i class="ti ti-chevron-down chev"></i>Benchmark map<span class="right"><span class="label">Group</span><span class="count">4</span></span></div>
+          <div class="branch">
+            <div class="row"><span class="name">ao_detail 0&nbsp;→&nbsp;1</span><span class="val">172.4</span><span class="chg"><i class="lamp lamp-ok"></i>+6.4%</span></div>
+            <div class="well">
+              <div class="layer-head"><i class="ti ti-chevron-down chev"></i><i class="sw" style="background:var(--ref)"></i><span class="label">Baseline</span><span class="name">Reflex On</span><span class="count">2</span></div>
+              <div class="row is-selected"><span class="name">shadow_quality 2&nbsp;→&nbsp;1</span><span class="val">169.0</span><span class="chg"><i class="lamp lamp-ok"></i>+4.3%</span></div>
+              <div class="row"><span class="name">msaa_samples 4&nbsp;→&nbsp;2<small>×2</small></span><span class="val">163.1</span><span class="chg same"><i class="lamp lamp-idle"></i>SAME</span></div>
+              <div class="row"><span class="name typed">Reflex On<small>×3</small></span><span class="val">162.0</span><span class="chg"><span class="label">Base</span></span></div>
+            </div>
+          </div>
+          <div class="shelf"></div>
+          <div class="heading"><i class="ti ti-chevron-down chev"></i>Counter-Strike 2<span class="right"><span class="count">2</span></span></div>
+          <div class="branch">
+            <div class="row"><span class="name time">25 Nov 22:11</span><span class="val">178.2</span><span class="chg"></span></div>
+            <div class="row"><span class="name time">25 Nov 22:05</span><span class="val">177.6</span><span class="chg same"><i class="lamp lamp-idle"></i>SAME</span></div>
+          </div>
+          <div class="shelf"></div>
+          <div class="heading"><i class="ti ti-chevron-right chev"></i>DayZ<span class="right"><span class="count">3</span></span></div>
         </div>
 
         <div class="rail-foot">
@@ -280,24 +305,29 @@
       <section class="main">
         <div class="cap-header">
           <span class="avatar">CS</span>
-          <span><div class="cap-title">cs2.exe</div><div class="cap-sub">25 Nov 22:34 · 100.0 s analyzed · 42,772 frames · first 1 s skipped</div></span>
+          <span><div class="cap-title">shadow_quality 2 → 1</div><div class="cap-sub">Mirage Benchmark · 25 Nov 22:34 · 100.0 s · 42,772 frames</div></span>
           <span class="tags"><span class="tag">DXGI</span><span class="tag">INDEPENDENT FLIP</span><span class="tag">VSYNC OFF</span><span class="tag">REFLEX</span></span>
         </div>
 
         <div class="tabs">
-          <span class="tab is-active">Summary</span><span class="tab">Report</span><span class="tab">System</span><span class="tab is-disabled">Compare</span>
-          <span class="tabs-right"><span class="label">Select two captures to compare</span></span>
+          <span class="tab is-active">Summary</span><span class="tab">Report</span><span class="tab">Game</span><span class="tab">System</span><span class="tab">Compare</span>
+          <span class="tabs-right"><span class="label">Compare: against its baseline</span></span>
         </div>
 
-        <div class="panel verdict-row">
-          <div>
-            <div class="verdict">GPU-limited.</div>
-            <div class="verdict-sub">93% of frames waited on the GPU. Median GPU busy 2.08 ms: the GPU alone could do about 480 FPS, so a faster CPU buys nothing here.</div>
-          </div>
-          <div>
-            <div class="split"><span class="seg-gpu" style="width:93%"></span><span class="seg-cpu" style="width:4%"></span><span class="seg-wait" style="width:3%"></span></div>
-            <div class="split-legend"><span><i class="sw seg-gpu"></i>GPU<b>93%</b></span><span><i class="sw seg-cpu"></i>CPU<b>4%</b></span><span><i class="sw seg-wait"></i>Waiting<b>3%</b></span></div>
-          </div>
+        <div class="panel">
+          <div class="verdict">GPU-limited.</div>
+          <div class="verdict-sub">93% of frames waited on the GPU. Median GPU busy 2.08 ms: the GPU alone could do about 480 FPS. GPU-heavy settings move it: resolution, upscaling, shadows, lighting.</div>
+          <div class="split"><span class="seg-gpu" style="width:93%"></span><span class="seg-cpu" style="width:4%"></span><span class="seg-wait" style="width:3%"></span></div>
+          <div class="split-legend"><span><i class="sw seg-gpu"></i>GPU<b>93%</b><small>busy 2.08 ms</small></span><span><i class="sw seg-cpu"></i>CPU<b>4%</b><small>busy 0.96 ms</small></span><span><i class="sw seg-wait"></i>Waiting<b>3%</b><small>in Present 1.23 ms</small></span></div>
+        </div>
+
+        <div class="readouts">
+          <span class="label ro-legend">Frame rate</span><span class="label ro-legend">Latency</span>
+          <div class="ro"><span class="label"><i class="sw" style="background:var(--ch1)"></i>Average</span><span class="ro-value">426.7<span class="ro-unit">FPS</span></span><span class="ro-sub">median 2.31 ms</span></div>
+          <div class="ro"><span class="label">1% low</span><span class="ro-value">169<span class="ro-unit">FPS</span></span><span class="ro-sub">P99 5.92 ms</span></div>
+          <div class="ro"><span class="label">CPU-side 1% low</span><span class="ro-value">199<span class="ro-unit">FPS</span></span><span class="ro-sub">in-game counter</span></div>
+          <div class="ro group-start"><span class="label">PC latency</span><span class="ro-value">6.8<span class="ro-unit">ms</span></span><span class="ro-sub">Reflex markers</span></div>
+          <div class="ro"><span class="label">P95 latency</span><span class="ro-value">10.5<span class="ro-unit">ms</span></span><span class="ro-sub">input to frame sent</span></div>
         </div>
 
         <div class="panel">
@@ -334,45 +364,31 @@
             <span class="scope-mark" style="left:calc(44px + (100% - 56px) * 0.614 + 6px)">14.8 ms @ 61.4 s</span>
             <div class="x-ticks"><span>0 s</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span></div>
           </div>
+          <div class="scope-notes"><span><span class="label">Hitches</span><b>3</b><small>worst 14.8 ms</small></span><span><span class="label">Not displayed</span><b>0.0%</b></span></div>
         </div>
 
-        <div class="readouts">
-          <div class="ro"><span class="label"><i class="sw" style="background:var(--ch1)"></i>Average</span><span class="ro-value">426.7<span class="ro-unit">FPS</span></span><span class="ro-sub">median 2.31 ms</span></div>
-          <div class="ro"><span class="label">1% low</span><span class="ro-value">169<span class="ro-unit">FPS</span></span><span class="ro-sub">P99 5.92 ms</span></div>
-          <div class="ro"><span class="label">CPU-side 1% low</span><span class="ro-value">199<span class="ro-unit">FPS</span></span><span class="ro-sub">in-game counter view</span></div>
-          <div class="ro"><span class="label">PC latency</span><span class="ro-value">6.8<span class="ro-unit">ms</span></span><span class="ro-sub">Reflex markers</span></div>
-          <div class="ro"><span class="label">P95 latency</span><span class="ro-value">10.5<span class="ro-unit">ms</span></span><span class="ro-sub">input to frame sent</span></div>
-        </div>
-
-        <div class="lower">
-          <div class="panel">
-            <div class="panel-head"><span class="label">Checks</span><span class="count">4 ok · 1 to look at</span></div>
-            <div class="check"><i class="lamp lamp-warn"></i><span>Memory integrity (Core Isolation) is on. It can cost a few percent in CPU-limited games.</span></div>
-            <div class="check"><i class="lamp lamp-ok"></i><span>RAM runs at <em>6000 MT/s</em> (kit rated 6000), two modules.</span></div>
-            <div class="check"><i class="lamp lamp-ok"></i><span>Hardware-accelerated GPU scheduling is on.</span></div>
-            <div class="check"><i class="lamp lamp-ok"></i><span>Game Mode is on. Power plan: High performance.</span></div>
-            <div class="check"><i class="lamp lamp-ok"></i><span>Present mode is Hardware: Independent Flip. The compositor adds no latency.</span></div>
-          </div>
-          <div class="panel">
-            <div class="panel-head"><span class="label">Details</span><span class="count">presenting thread</span></div>
-            <div class="kv">GPU busy, median<b>2.08 ms</b></div>
-            <div class="kv">CPU busy, median<b>0.96 ms</b></div>
-            <div class="kv">Blocked in Present<b>1.23 ms</b></div>
-            <div class="kv">Hitches<b>3 · worst 14.8 ms</b></div>
-            <div class="kv">Not displayed<b>0.0%</b></div>
-          </div>
+        <div class="panel">
+          <div class="panel-head"><span class="label">Checks</span><span class="count">4 ok · 1 to look at</span></div>
+          <div class="check is-warn"><i class="lamp lamp-warn"></i><span>Memory integrity (Core Isolation) is on. It can cost a few percent in CPU-limited games.</span></div>
+          <div class="checks-rule"></div>
+          <div class="check"><i class="lamp lamp-ok"></i><span>RAM runs at <em>6000 MT/s</em> (kit rated <em>6000</em>), two modules.</span></div>
+          <div class="check"><i class="lamp lamp-ok"></i><span>Hardware-accelerated GPU scheduling is on.</span></div>
+          <div class="check"><i class="lamp lamp-ok"></i><span>Game Mode is on. Power plan: High performance.</span></div>
+          <div class="check"><i class="lamp lamp-ok"></i><span>Present mode is Hardware: Independent Flip. The compositor adds no latency.</span></div>
         </div>
 
         <div class="actions">
+          <span class="label">Goal</span><span class="input">Higher 1% lows<i class="ti ti-chevron-down"></i></span>
+          <span class="v-rule"></span>
           <button class="btn btn-secondary"><i class="ti ti-copy"></i>Copy report</button>
           <button class="btn btn-ghost"><i class="ti ti-folder-open"></i>Open folder</button>
-          <button class="btn btn-ghost is-disabled"><i class="ti ti-arrows-diff"></i>Compare</button>
+          <button class="btn btn-ghost"><i class="ti ti-arrows-diff"></i>Compare</button>
         </div>
       </section>
     </div>
 
     <div class="toast"><i class="lamp lamp-ok"></i>Report copied to the clipboard.<small>2,184 chars</small></div>
-    <svg class="cursor" style="left:252px;top:488px" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 1 L2 15 L6 11 L9 17 L11 16 L8 10 L14 10 Z" fill="var(--neutral-50)" stroke="var(--neutral-950)" stroke-width="1"/></svg>
+    <svg class="cursor" style="left:236px;top:356px" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 1 L2 15 L6 11 L9 17 L11 16 L8 10 L14 10 Z" fill="var(--neutral-50)" stroke="var(--neutral-950)" stroke-width="1"/></svg>
   </div>
 
   <div class="floating-bar">

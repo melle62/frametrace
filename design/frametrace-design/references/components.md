@@ -96,7 +96,7 @@ One primary button per screen. In the desktop app it is **Start capture** (it be
 | Disabled | `--surface1` fill, `--text4` text |
 
 ### Multiline
-- The report viewer is a read-only multiline field: `--background` well, Plex Mono 12px, line-height 1.5, 16px padding, 1px `--border`
+- The report viewer is a read-only multiline field: `--background` well, Plex Mono 12px, line-height 1.5, 16px padding, 1px `--border`, at most 920px wide with its scrollbar right beside it (long report lines are hard to read across a wide window)
 - Editable textareas share the text field border and focus rules, min-height 96px
 
 ---
@@ -201,6 +201,7 @@ One primary button per screen. In the desktop app it is **Start capture** (it be
 | Item hover | `--surface2` |
 | Checked item | Leading 8px square in `--accent` |
 | Divider | 1px `--border`, 4px vertical margin |
+| Disabled item | `--text4`, set on each disabled entry (and its submenus') as the menu opens: Windows otherwise draws it in the menu's text colour until hovered, so it looks clickable (`gui.Menu.dim`) |
 
 ---
 
@@ -346,6 +347,7 @@ Prefer a segmented control over a radio group when there are two or three option
 | Focus | Border `--accent` |
 | Disabled | `--surface1`, `--text4` |
 | Error | Border `--error` ("F12 is reserved by Windows for debuggers.") |
+| After a pick | The value stays plain `--text1` on the field, never a selection highlight: Tk selects a read-only combobox's text and keeps it selected while it has focus, so a pick drops the selection and hands focus back to the window |
 
 ---
 
@@ -405,6 +407,7 @@ Same as the Multiline input: `--background` well, 1px `--border-visible`, radius
 | Font | `--label` uppercase |
 | Gap | 24px |
 | Indicator | 2px `--accent`, full label width, butt ends |
+| Hint | Right of the tabs, silk `--text3` (`CTRL+CLICK A SECOND CAPTURE TO COMPARE`); shown only when it fits whole beside the tabs |
 
 ### States
 
@@ -647,6 +650,7 @@ Used for the System block and the raw notes in the report view.
 | Unit | `--caption` `--text3`, 4px after the value |
 | Sub-line | `--caption` `--text3` mono, e.g. `P95 10.5 ms` |
 | Empty | `---` in `--text4` |
+| Groups | On the Summary page the tiles sit under silk-screen group legends, the compare view's groups: `FRAME RATE` over the FPS tiles, `LATENCY` over the ms tiles. A legend is the silk word then a 1px `--border-visible` rule to the group's right edge, 8px above the tiles; 16px between groups, 8px between tiles |
 
 ## 28. SCOPE (instrument part)
 
@@ -656,10 +660,11 @@ Used for the System block and the raw notes in the report view.
 | Graticule | 1px `--graticule`; 4 major divisions down. Across: 10 on the empty screen; with a trace, one per half time-label step (about 10), so every time label sits on a line. Minor ticks (five per division) on the horizontal centre line |
 | Traces | CH1 frame time `--ch1`, CH2 GPU busy `--ch2`, CH3 CPU busy `--ch3`; 1.5px, butt caps |
 | Phosphor bloom | CH1 only: a 4px blur copy at 35% opacity under the trace |
-| Hitch marker | 1px dashed `--warning` vertical line, a 1px CH1 tick up to the value, and a mono label on the worst one: `14.8 ms @ 61.4 s` |
+| Hitch marker | Every hitch: a 1px dashed `--warning` line down the screen while there are 20 or fewer; above that a 6px `--warning` tick on the screen's top edge instead (a rug), so a hitchy run reads as an orange strip, not hatching over the trace |
+| Hitch tick | The worst 20 hitches only (`instruments.HITCH_TICKS`): a 1px tick from the median at its moment up to its value, CH1 mixed 50% into `--screen`; the worst one full CH1 with a mono label: `14.8 ms @ 61.4 s`. A hitch above the screen's top ends in a 6px caret on the top edge |
 | Layers | bottom to top: hitch markers, CH1 band, CH3, CH2, REF, CH1 bloom and median, hitch ticks (the busy channels sit above the band so they never hide under it) |
 | Legend | Top-left, `CH1 FRAME TIME` style labels with 8px swatches in `--text3` on the screen |
-| Scale | Mono `--caption` beside the panel legend: `1 ms/div · 10 s/div · 99.0 s`; axis values on the screen in `--text3` |
+| Scale | Mono `--caption` beside the panel legend: `1 ms/div · 10 s/div · 99.0 s`; axis values on the screen in `--text3`. The channel chips have the header's space first: when the scale doesn't fit beside the title and the chips, it steps aside (a clipped scale reads wrong) |
 | Radius | 4px |
 
 ## 29. LAMP (instrument part)
@@ -678,7 +683,8 @@ Used for the System block and the raw notes in the report view.
 | Height | 8px |
 | Segments | GPU-limited `--ch2`, CPU-limited `--ch3`, waiting `--text4`; 1px `--background` gap between segments |
 | Ends | Butt, radius 0 |
-| Legend | Below: swatch, label, mono percentage |
+| Legend | Below: swatch, label, mono percentage, then the median time behind the share in mono `--text3`: `GPU 99% busy 1.92 ms`, `CPU 1% busy 1.00 ms`, `Waiting 0% in Present 0.10 ms`; 24px between items, or one item a line when the row doesn't fit the panel. Without GPU busy data: silk `NO GPU BUSY DATA` and the CPU's busy time if known |
+| Place | Inside the verdict panel, full width under the sentence it proves |
 
 ## 31. REFERENCE TRACE (instrument part)
 
@@ -697,7 +703,7 @@ Used for the System block and the raw notes in the report view.
 | Metric | `--body-sm`, `--text2` |
 | A | Plex Mono, `--text2`, right-aligned |
 | B | Plex Mono, `--text1`, right-aligned |
-| Bar | 160 x 8px canvas, 1px `--text4` centre line, fill grows right for better and left for worse, full width at 25% |
+| Bar | 8px canvas, at least 120px, stretching with the panel (the metric column at least 150px), 1px `--text4` centre line, fill grows right for better and left for worse, full width at 25% |
 | Bar fill | status color mixed 55% into `--surface1`: better `--success`, worse `--warning`, same and changed `--text4` |
 | Change | Plex Mono: `+4.2%`, or `+0.12 pp` for shares |
 | Status | Lamp + word: `BETTER`, `WORSE`, `SAME` (inside run-to-run noise), `CHANGED` (no better direction, e.g. GPU busy), `N/A` |
@@ -708,13 +714,15 @@ Rows sit in groups with a silk-screen group label: FRAME RATE, FRAME TIMES, LOAD
 
 Read top to bottom like the summary view:
 
-1. **Capture chips.** `A` (neutral swatch, the older capture) and `B` (yellow swatch), each with its title (the user's label, else the game), time, length and average FPS in mono.
+1. **Capture chips.** `A` (neutral swatch, the older capture) and `B` (yellow swatch), each with its title (the user's label, else the game), time, length and average FPS in mono. The value keeps its place: a long title wraps beside it and the time line ends in an ellipsis before `avg FPS`, never under it.
 2. **Verdict, led by the goal.** Headline: "B is better for higher 1% lows.", "B is worse for a higher average FPS." or "No clear change for less stutter." Then one row per deciding metric of the goal (lamp + word + metric + mono change and values), then side effects: other key metrics that moved beyond noise. Notes below in `--text3`: settings unchanged but results moved, the limit moved, different games, different lengths.
 3. **In-game settings changed.** One row per changed config key: info lamp, key in Plex Mono `--text2`, A value `--text3`, arrow `--text4`, B value `--text1`. Or one lamp and a sentence: ok "No change in the game's settings file." / info "Not read for this game: tell the AI what you changed."
 4. **Scope.** REF A under CH1 B, hitch markers of B only.
 5. **Deltas.** Delta rows by group.
 6. **Bottleneck.** Two split bars, A then B, each labelled and with percentages.
 7. **System changes.** One row per difference (`RAM speed  5600 MT/s  6000 MT/s`) with an info lamp, or one ok lamp and "No system differences."
+
+**Against a baseline.** One selected row that is bound to a baseline (section 48) compares on its own, with no second Ctrl+click: A is the baseline, whatever the times, and its chip says `A · BASELINE`; the tab hint says `COMPARE: AGAINST ITS BASELINE`. The settings card then lists every setting changed from the baseline.
 
 Run-to-run noise bands (measured on CS2): average and median 1%, lows and P99 3%, 0.1% low and worst second 5%, max frame time 15%, hitch time 0.2 pp, latency 3% (median) and 5% (P95), seconds at a target 3 pp.
 
@@ -755,28 +763,29 @@ The goal doesn't change a capture: it only shapes what the AI is asked. So it si
 
 ## 38. CAPTURE LIST (rail pattern): a feed of setups
 
-One row is one run, or one **bundle**: runs the user put together by dragging one onto another (result.json `user.bundle`). Nothing bundles on its own: two runs in a row with the same settings can still be different scenes, so the user decides. A bundle's numbers are its runs combined, and it opens like a folder to show its runs as a tree. Logic: `frametrace/feed.py`.
+One row is one run, or one **bundle**: runs the user put together by dragging one onto another (result.json `user.bundle`). Nothing bundles on its own: two runs in a row with the same settings can still be different scenes, so the user decides. A bundle's numbers are its runs combined, and it opens like a folder to show its runs as a tree. Rows the user binds to a **baseline** (section 48) sit inside its layer. Logic: `frametrace/feed.py`.
 
 | Part | Treatment |
 |------|-----------|
 | Rail order | RECORDING (a silk section title with a chevron: it folds the set-once controls, hotkey, length, game, beep, sharing, and shows a mono summary `F10 · 30 s · auto` when folded; it unfolds on its own when the hotkey needs attention, `settings.json` `capture_open`; the Benchmark field, section 47, stays open under the title), then the list, then the status lamps. No goal (section 37) and no spec plate (the System tab has it). The list gets the height |
 | Rail width | A fifth of the screen (in 100% pixels), 320 to 440, so long run names get room on a big monitor. The rail's right edge is a 7px grip around the 1px `--border` rule (cursor: horizontal resize): drag it between 280 and 640 px (at most half the window), double-click for the default. Remembered in `settings.json` `rail_width`; names re-fit when the drag ends |
 | List header | Silk `CAPTURES` + run count in mono `--text4`; right: the column heads in silk `--text4`, the goal's metric with its unit (`AVERAGE FPS`, `1% LOW FPS`, `LATENCY MS`, `HITCHES %`) ending where the value column ends, and `VS BASE` over the change column. While a row is dragged, the heads give way to what the drop will do (mono `--text1`) |
-| Heading | The list's strongest line: 10px chevron (1.5px stroke, square caps, `--text3`; right when folded, down when open), click folds. The game or group name in Plex Sans Medium at body-sm (`group`), `--text1`, cut with an ellipsis; click opens the profile (section 46), and while it's shown the heading takes the selected treatment (`--surface2`, 2px `--accent` edge). Right: the row count in mono `--text4`, or the heading's own metric in silk when it differs from the list's column head (a game without Reflex markers under a latency goal). 16px above (4px for the first), 2px below |
+| Shelf | A 1px `--border` rule above every heading but the first (12px above it, 4px below), inset 8px left and 10px right: the top level reads at a glance in a long list |
+| Heading | The list's strongest line: 10px chevron (1.5px stroke, square caps, `--text3`; right when folded, down when open), click folds. The game or group name in Plex Sans Medium at body-sm (`group`), `--text1`, cut with an ellipsis; click opens the profile (section 46), and while it's shown the heading takes the selected treatment (`--surface2`, 2px `--accent` edge). Right: the row count in mono `--text4`, or the heading's own metric in silk when it differs from the list's column head (a game without Reflex markers under a latency goal); a group the user made also says silk `GROUP` in `--text4` before it. 4px above (after the shelf rule), 2px below |
 | Headings | One per game (captures that only know their exe join the game's heading when another capture of the same exe has the name), or per group the user made (right-click › Move to group) |
 | Order | Headings by their newest run; rows newest first, a bundle at its oldest run (so it doesn't jump when a run is added) |
-| Tree | Three levels, one 16px step each, like a layers panel. A heading (game or group) at the left edge; its rows, single runs and bundles alike, one step in; an open bundle's runs one more step in. A row's gutter carries a 1px `--border-visible` guide under the chevron of each level above it (the heading's, then the bundle's), unbroken from row to row; a bundle's run adds a tick from its bundle's guide to its name, and the last run's guide stops at its tick. A bundle's chevron sits at its own step, under the heading's name; a single run leaves that slot empty, so names at one level line up |
+| Tree | Four layers, one 16px step each, like a layers panel: heading (game or group) / baseline / run or bundle / a bundle's runs. A heading at the left edge; its rows and baseline layers one step in; a baseline's rows one more step in, inside its well; an open bundle's runs one step under their bundle. A row's gutter carries a 1px guide under the chevron of each level above it (the heading's and a bundle's in `--border-visible`, a baseline's in `--ref-line`), unbroken from row to row; a baseline's row and a bundle's run add a tick from the guide above them, and the last one's guide stops at its tick (under it, that level's guide is gone, as in any tree). A bundle's chevron sits at its own step, under the name of the level above; a single run leaves that slot empty, so names at one level line up |
 | Row | A 28px row, taller for a long name: gutter (6px + 16px per level + a chevron's 10px and 8px), name, `×N`, value, change. The chevron, tick, `×N` and both number columns line up with the name's first line. Selected: `--surface2` plus the 2px `--accent` left edge; A / B in mono when two rows are compared; no selection while a profile is shown. A dragged row's landing spot gets a 1px `--accent` ring laid over the row's edges (no layout shift, guides unbroken) |
 | Bundle's runs | Click a bundle's chevron (or its slot) to open it, remembered in `settings.json` `open_bundles`. Its runs follow, newest first, names and values in `--text3`. A run's change column: its difference from the bundle's number in `--text3` (`0.0%`, `-1.2%`), no lamp; or warning lamp + `out` in `--text2` when it's left out of the bundle's numbers |
-| Drag | Press and move 6px to drag a row (a click still selects). Drop on a run or bundle of the same game: bundle them (a bundle moves whole; the target bundle opens and is selected). Drop a bundle's run on its own heading: take it out of the bundle. Drop on a group's heading: move it there (a run leaves its bundle). Drop on its game's heading from a group: back under its game. The target shows the yellow ring (rows) or a yellow name (headings); the CAPTURES header says what the drop does (`Bundle with Baseline`, `Move to Map`, `Take out of the bundle`) in `--text1` mono, or `Drop on a run, a bundle or a heading` |
+| Drag | Press and move 6px to drag a row (a click still selects). Drop on a run or bundle of the same game: bundle them (a bundle moves whole; the target bundle opens and is selected; the runs join the target's baseline layer if it's in one). Drop on a baseline's header: bind it to that baseline (section 48). Drop on its own heading: straight under the heading, out of its bundle and its baseline. Drop on a group's heading: move it there (a run leaves its bundle, a bound row its baseline; a baseline moves with its rows). Drop on its game's heading from a group: back under its game. The target shows the yellow ring (rows) or a yellow name (headings, baseline headers); the CAPTURES header says what the drop does (`Bundle with Baseline`, `Measure against Baseline`, `Move to Map`, `Take out of the baseline`) in `--text1` mono, or `Drop on a run, a bundle or a heading` |
 | Name | Three tones: a name that says what the row is (`--text1`), a time (`--text2`), a run inside a bundle (`--text3`). The user's label (Plex Sans `body_sm`), else what changed from the setup before in Plex Mono: `shadow_quality 2 → 1` (a key namespace three or more keys share is dropped: `videocfg_`, `sg.`), `+N more` for more changes (keys today's reader no longer reads, like CS2's `cpu_level`, are not changes; a key only the newer run has is: `fps_max - → 200`), `RAM speed 4800 → 5600 MT/s` for a system change, else the capture time (`26 Nov 22:11`). A long name wraps instead of being cut: up to three lines for the user's own names (benchmark names often carry the settings), two for the rest. A change wraps only between its key and its values (`msaa_samples` / `4 → 2`). Only when that isn't enough is it shortened: a change drops its old value (`shadow_quality → 1`), then `+2 more` becomes `+2`, then the last line ends with an ellipsis. The header always shows the full name |
 | ×N | Mono `--text3` right after the name, only for bundles; `×2/3` when a run was left out. Always quiet: a left-out run shows in the tree and the Runs panel, runs that differ in the Runs panel |
 | Value | The goal's first deciding metric, runs combined, mono `--text1`, right-aligned in a fixed column (its unit is in the column head) |
 | Change | Fixed column: lamp + mono `mono_xs` change against the row's base. The lamp carries the status (success better, warning worse, idle `SAME` inside run-to-run noise); the number stays `--text2` (`--text3` for `SAME`), never coloured, silk `BASE` on a base that other rows are measured against, `n/a` in `--text4`, empty when nothing is measured against it |
 | Base | Each row's base is the oldest setup it can be compared with (same benchmark tag, same display, lengths within 25%), unless the user pinned one; a pin replaces the base of its own kind of run. So benchmark runs and long live-match runs each get a base |
-| Row menu | Open folder, Copy report / Rename…, Set as base, Use as my settings (or Stop using…) / Bundle with <the other selected row> (same game), Unbundle (bundles), Move to group ▸ / Compare with selected / Delete (N runs)… — rename, group and delete act on every run of the row (and of both rows when two are selected). Benchmark ▸ (section 47) sits under Move to group. A run inside a bundle: Open folder, Copy this run's report, Benchmark ▸ / Take out of the bundle, Delete this run…; Rename names its bundle |
+| Row menu | Open folder, Copy report / Rename…, Set as base (not inside a baseline layer), Use as my settings (or Stop using…) / Make baseline, Measure against ▸ (the heading's baselines, a ✓ on the row's own, No baseline), or Release the baseline on a baseline / Bundle with <the other selected row> (same game), Unbundle (bundles), Move to group ▸ / Compare with selected / Delete (N runs)… — rename, group and delete act on every run of the row (and of both rows when two are selected). Benchmark ▸ (section 47) sits under Move to group. A run inside a bundle: Open folder, Copy this run's report, Benchmark ▸ / Take out of the bundle, Delete this run…; Rename names its bundle |
 | Group menu | Open game profile / Rename group…, Ungroup (user groups) or Move all to a group… (games) / Delete all N captures… |
-| Multiple selection | Ctrl+click adds a row (a run, a bundle or a bundled run) to the selection, Ctrl+click on a selected row takes it out; a plain click selects one row again. Two rows compare (A / B); three or more show the row clicked last in the main column, and only that row keeps the 2px `--accent` edge (the others: `--surface2` with a 2px `--border-visible` edge, so a long selection doesn't put a stack of yellow on screen); tab hint `N SELECTED · CTRL+G GROUP · DEL · ESC`. Right-click one of them: `N selected · M runs` (disabled title), Bundle the selected (one game), Take out of their bundles / Benchmark ▸ / Move to group ▸ (New group… Ctrl+G, Back under their games) / Delete M runs… Dragging a selected row carries them all: onto a run or bundle of the same game bundles them, onto a group's heading moves them, onto their game's heading takes them out of their group |
+| Multiple selection | Ctrl+click adds a row (a run, a bundle or a bundled run) to the selection, Ctrl+click on a selected row takes it out; a plain click selects one row again. Two rows compare (A / B); three or more show the row clicked last in the main column, and only that row keeps the 2px `--accent` edge (the others: `--surface2` with a 2px `--border-visible` edge, so a long selection doesn't put a stack of yellow on screen); tab hint `N SELECTED · CTRL+G GROUP · DEL · ESC`. Right-click one of them: `N selected · M runs` (disabled title), Bundle the selected (one game), Take out of their bundles / Benchmark ▸ / Measure against ▸ / Move to group ▸ (New group… Ctrl+G, Back under their games) / Delete M runs… Dragging a selected row carries them all: onto a run or bundle of the same game bundles them, onto a group's heading moves them, onto their game's heading takes them out of their group |
 | Keys | F2 renames the selected row; Delete asks to delete every selected row's runs; Ctrl+G puts them in a new or existing group; Esc drops a multiple selection to the last row clicked; ↑ ↓ follow the rows as shown (folded headings skipped) |
 
 ## 39. TEXT DIALOG
@@ -850,9 +859,9 @@ Under the readouts, when the selected row is a bundle: which runs count and each
 
 | Part | Value |
 |------|-------|
-| Panel | `--surface1`, 1px `--border`; silk `RUNS`, right: mono `mean of N` (`· M left out`) in `--text3` |
-| Columns | Silk heads: STARTED, LENGTH, AVERAGE, 1% LOW, HITCHES; values in mono, text columns left, numbers right; newest first |
-| Lamp | Success for a run that counts, warning for one left out (plus the caption `left out` in `--warning`; its numbers in `--text3`) |
+| Panel | `--surface1`, 1px `--border`; silk `RUNS`, right: mono `mean of N` (`· M left out`) in `--text3`. Between the readouts and the scope (it explains the numbers above it) |
+| Columns | A table across the panel: silk heads in `--text4` (STARTED, LENGTH, AVERAGE, 1% LOW, HITCHES), a 1px `--border` rule under them; values in mono, STARTED left, numbers right in columns that share the width; newest first |
+| Status | The last column: lamp + silk word, `COUNTS` (success lamp, `--text3`) or `LEFT OUT` (warning lamp, `--text2`; that run's numbers in `--text3`) |
 | Left out | With three or more runs, a run whose goal metric is further from the median than the run-to-run noise band (section 32) is left out, unless most runs disagree. With two that disagree nothing is left out: a warning sentence asks for another run, or to take one out |
 | Not the same | When a bundle's runs differ in settings, system, game or length, a `--warning` sentence names up to three differences (`msaa_samples 4 → 2, Length 12 s → 40 s`) |
 | Combined | Means of the runs that count; max frame time is the longest; per-second FPS is pooled (so seconds at target is over all of them). The scope shows the newest run that counts (`FRAME TIME · NEWEST RUN THAT COUNTS`); the header subtitle says `N runs combined` |
@@ -884,3 +893,43 @@ The scene a run benchmarked ("Mirage Benchmark", "Anubis DM"), in the user's wor
 | Row menu | Benchmark ▸ every tag (a ✓ on the tag all the row's runs share), New benchmark… (text dialog with the tags as choices), No benchmark |
 | Report | `Benchmark: <tag>` under `Goal:`; a comparison says `Benchmark: <tag>`, or `Benchmark: A <tag> · B <tag>` plus a note when they differ |
 
+
+## 48. BASELINE LAYER (rail)
+
+The reference for a tuning session: a run or bundle the user made the baseline (right-click › Make baseline), and the rows bound to it (dropped on its header, or right-click › Measure against ▸). Saved as result.json `user.baseline` on the baseline's runs and every bound run: the folder name of one of the baseline's runs, as a bundle's id is. Bound rows are named after what changed from the baseline and measured against it; rows outside a baseline keep the rules of section 38. Logic: `feed.bind_layers()`.
+
+| Part | Value |
+|------|-------|
+| Well | A recessed `--surface1` area from under the heading's name (the heading's guide stays outside it, on `--background`) to the rail's right edge, holding the header and the layer's rows; 4px of well under the last row, 4px of housing above the header and below the well |
+| Header | 28px: chevron at the layer's step (folds it, `settings.json` `collapsed_baselines`; layers start open), 8px `--ref` swatch, silk `BASELINE` in `--text3`, the baseline's name in `--text2` (Plex Sans for the user's words, mono for a change), right: the number of bound rows in mono `--text4`. Hover `--surface2`. Click opens the baseline's page (section 50): while it's shown the header is `--surface2` with the 2px `--accent` edge, like a heading whose profile is shown. Right-click: Open the baseline's page, Show the baseline run, Rename the baseline… / Measure the rest of <heading> against it (N): every row of the heading of the baseline's game that no baseline holds, for a group that is one session / Release the baseline (its rows stay under the heading) |
+| Guide | 1px `--ref-line` from under the header's chevron, a tick to each row, ending at the last row's tick |
+| Rows | The bound rows newest first, then the baseline last with silk `BASE`, like a layers panel's base layer. A bundle opens inside the well as usual |
+| Order | The layer sits where its newest row is, so binding a new run brings the session to the top; a newer run not bound yet stays above it |
+| Drop | On the header: `Measure against <baseline>` (a run picked out of a bundle leaves the bundle; one of the layer's own bundles' runs only leaves its bundle). A baseline that has rows doesn't drop on rows: it moves with its rows |
+| Compare | One bound row compares against its baseline on its own (section 33) |
+| Color | Tone and the REF neutral only: the baseline is the session's stored reference, as REF A is on the scope. Cyan, magenta and yellow stay signals |
+
+## 49. SUMMARY PAGE (main column)
+
+One reading column, top to bottom, every value next to what it explains. 16px between sections.
+
+1. **Verdict.** Panel: headline (the one heading-size element), one sentence, then the split bar (section 30) full width as its evidence, each share with its median time.
+2. **Readouts.** Under `FRAME RATE` and `LATENCY` legends (section 27): FPS tiles first, then ms tiles.
+3. **Runs.** For a bundle (section 45).
+4. **Scope.** Panel: header (FRAME TIME, scale, channel chips), the screen, then a line of what it marks: silk `HITCHES` + mono count + `worst 11.2 ms` in `--text3`, 24px, silk `NOT DISPLAYED` + mono share.
+5. **Checks.** Full width: what to look at first (warning lamps, `--text1`), a 1px `--border` rule, then the rest (info and ok lamps, `--text2`), closer together. No rules between rows of one kind.
+
+There is no Details panel: GPU and CPU busy and the time blocked in Present sit with the split bar, hitches and frames not displayed under the scope.
+
+## 50. BASELINE PAGE (main column)
+
+What a baseline's header opens: the session at a glance, every row bound to the baseline measured against it. No tabs, one page, like a game's profile (section 46). Logic: `feed.layer_summary()`, `layer_verdict()`, `layer_text()`.
+
+| Part | Value |
+|------|-------|
+| Header | The game's avatar, the baseline's name, sub-line `Baseline · <benchmark> · N changes · M runs · 26 Nov 22:30 – 22:50 · <goal>` |
+| Verdict | Panel: headline counting the rows that beat the baseline for the goal (`2 of 7 changes beat the baseline.`, `No change beats the baseline yet.`, `Nothing is measured against it yet.`), one sentence naming the best (or closest) row and its change, then the rest by status (`5 worse, 1 inside run-to-run noise`). Under it the reference: REF swatch, silk `BASELINE`, each column's metric as silk `--text4` + mono value + unit, right: its runs |
+| Ranking | Panel, silk `AGAINST THE BASELINE`, right: `by average · best first` in mono `--text3`. Columns: SETUP (flexible), RUNS, AVERAGE, 1% LOW and the goal's own metric when it is another (`HITCHES`, `LATENCY`, `AT TARGET`), then `VS BASELINE`: a 120px diverging bar (section 33's delta bar, full width at 25%, or 1 pp for points), the change in mono (`--text1` for better or worse, `--text3` otherwise), lamp + silk word (BETTER, WORSE, SAME, N/A) |
+| Rows | The baseline first in `--text2` with a REF swatch and silk `BASE`, a 1px `--border` rule, then the bound rows by how much they help the goal, best first; rows on another benchmark, display or length last with `n/a`. Under a row's name, everything it changed from the baseline in mono `--text3` (when the name shows only the first change, or is the user's own words), or `same settings as the baseline`. Names and changes wrap, never clip. Hover `--surface2`; a click opens the row (its Summary, and Compare against the baseline) |
+| Copy | `Copy baseline`: the page as text for an AI, a table of every row with its numbers, change and what it changed from the baseline |
+| Widths | One grid holds the header and every row, so each column sits at the same x down the page whatever a name holds. From 720px of page (84px more for each metric column past two) the table is one line a row: the number columns are fixed, and SETUP and the bar share the rest, the bar a third of it at 64-320px (a ±25% scale needs no more), SETUP the remainder; names and changes wrap to SETUP's width. Narrower, each row is two lines: the name, then the row's values as silk + mono pairs (`RUNS 2  AVERAGE 481.9  1% LOW 361`) with the change and lamp in fixed columns on the right; the column header goes |

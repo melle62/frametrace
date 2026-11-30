@@ -32,7 +32,8 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   `foreground_is_game`; `game.window_title` and the CLI's `capture.source` go; `system.errors`
   becomes a count; then every string is scrubbed (user folders → `<user>`, e-mail addresses,
   Steam IDs and `userdata\<id>` → `<account>`). Labels, groups, benchmark tags (`user.benchmark`, the scene the user named), `user.bundle` (the bundle the user dragged a run
-  into in the captures list) and `user.advice` ("Changes suggested by" in Compare) are kept. `filtered_csv()` keeps the header and the rows of the
+  into in the captures list), `user.baseline` (the baseline the user measured the run against:
+  the folder name of one of the baseline's runs, a capture ID) and `user.advice` ("Changes suggested by" in Compare) are kept. `filtered_csv()` keeps the header and the rows of the
   game's process ID, gzipped, at most 50 MB.
 - **Comparisons.** Opening a pair in Compare (or copying its prompt) notes it.
   `comparison_bundle()` holds both capture IDs, the game, the goal and target, the goal's status
@@ -118,7 +119,7 @@ usable one-change pairs, and their captures average at least 60. Otherwise *cont
 
 ## 5. Into the skills (`tools/aggregate.py`)
 
-Pairs come from three places, all per contributor:
+Pairs come from four places, all per contributor:
 
 - **Comparisons people opened**, with a bundled side combined from its `a_runs` / `b_runs`.
 - **Consecutive setups of the same game and benchmark.** A setup is a row of the captures list:
@@ -127,6 +128,9 @@ Pairs come from three places, all per contributor:
   runs differ in settings, system, display, length or benchmark counts as its single runs.
   Runs of another benchmark are another scene, so Mirage runs never pair with Dust runs.
 - **The runs inside each bundle**, one after another: repeats of one setup, so baselines.
+- **Each row against the baseline the user bound it to** (`user.baseline`, same game and
+  benchmark): the change the user measured against the reference of their session, even when
+  other rows came between them.
 
 Only usable pairs from trusted contributors count, grouped by
 (setting, A value, B value). Per group, each contributor's runs are reduced to their median

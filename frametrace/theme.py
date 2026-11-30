@@ -29,7 +29,7 @@ DARK = {
     "accent_subtle": "#2B2203", "on_accent": "#141413", "trace": "#F5C518",
     "ch1": "#F5C518", "ch2": "#35C4DC", "ch3": "#E0559F",
     "screen": "#141413", "graticule": "#252522", "screen_text": "#8C8A83", "hitch": "#F0883E",
-    "ref": "#A8A59D",
+    "ref": "#A8A59D", "ref_line": "#66645E",  # a baseline layer's guide: REF, quieter
     "success": "#3FB950", "warning": "#F0883E", "error": "#F2555A",
     "success_bg": "#12381A", "warning_bg": "#4A2410", "error_bg": "#3D1113",
 }  # fmt: skip
@@ -39,6 +39,7 @@ LIGHT = {
     "border": "#DFDDD6", "border_visible": "#C8C5BC",
     "text1": "#141413", "text2": "#3A3A36", "text3": "#66645E", "text4": "#A8A59D",
     "accent": "#7F6100", "accent_hover": "#5E4800", "accent_subtle": "#FEF9E7",
+    "ref_line": "#A8A59D",
     "success": "#1F7A33", "warning": "#A9541A", "error": "#B42328",
     "success_bg": "#EAF7EC", "warning_bg": "#FDF1E8", "error_bg": "#FDECEC",
 }  # fmt: skip
@@ -161,6 +162,17 @@ def make_fonts(root: tk.Misc) -> dict[str, tkfont.Font]:
     }
 
 
+def _settle(e) -> None:
+    import tkinter
+
+    w = e.widget
+    try:
+        w.selection_clear()
+        w.winfo_toplevel().focus_set()
+    except tkinter.TclError:  # the field was destroyed by what its pick did
+        pass
+
+
 def apply(root: tk.Tk, name: str = "dark", fonts: dict | None = None) -> Theme:
     """Configure ttk for the palette and return the theme the widgets read from."""
     from tkinter import ttk
@@ -209,6 +221,10 @@ def apply(root: tk.Tk, name: str = "dark", fonts: dict | None = None) -> Theme:
         bordercolor=[("focus", c["accent"]), ("hover", c["text4"])],
         fieldbackground=[("readonly", c["background"]), ("disabled", c["surface1"])],
         foreground=[("disabled", c["text4"])],
+        # a picked value isn't text to select: clam would paint it as a selection, and white
+        # once the window loses focus. An editable field keeps its selection while typing
+        selectbackground=[("readonly", c["background"]), ("!focus", c["background"])],
+        selectforeground=[("readonly", c["text1"]), ("!focus", c["text1"])],
         lightcolor=[("focus", c["background"])],
         darkcolor=[("focus", c["background"])],
     )
@@ -255,6 +271,9 @@ def apply(root: tk.Tk, name: str = "dark", fonts: dict | None = None) -> Theme:
     root.option_add("*TCombobox*Listbox.selectForeground", c["text1"])
     root.option_add("*TCombobox*Listbox.font", fonts["mono_sm"])
     root.option_add("*TCombobox*Listbox.borderWidth", 0)
+    # after a pick, the field lets go: no selected text, and no focus ring left lit while the
+    # user goes on clicking rows (the yellow ring is for the field being used)
+    root.bind_class("TCombobox", "<<ComboboxSelected>>", _settle, add="+")
     return Theme(name, c, fonts)
 
 
