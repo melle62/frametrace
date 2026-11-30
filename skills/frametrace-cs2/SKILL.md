@@ -186,9 +186,9 @@ opponents, not by how the game looks.
   Never suggest Low: the shorter player-shadow distance isn't worth Medium → Low's +3.2% avg and
   −3.4% PC latency (community, 1 person; see Measured costs). Medium is the lowest to suggest.
   Medium → High costs −3.4% avg and +3.8% GPU busy (community, 1 person; see Measured costs);
-  High → Medium is +3.5% avg and −3.3% GPU busy. Guides disagree: A and P1 say Low shows the
-  same player shadows when Dynamic Shadows is All;
-  pros mostly run High (guide P2: 68.4%; P3: 66%; P4: 67.7%).
+  High → Medium is +3.5% avg and −3.3% GPU busy. Guides disagree: A and P1 say Low
+  shows the same player shadows when Dynamic Shadows is All; pros mostly run High
+  (guide P2: 68.4%; P3: 66%; P4: 67.7%).
 - **Anti-aliasing:** less AA makes thin and distant edges shimmer. Guide A: without MSAA,
   players behind grates (Vertigo catwalk) are hard to see. CMAA2 is cheap (guide A −1.1%) but
   is not MSAA: the grate problem applies to it too. Guide A recommends 2X MSAA.
@@ -227,7 +227,7 @@ matched to the menu; the rest of each range follows the menu's order and is unve
 | `r_texturefilteringquality` | Texture Filtering Mode | seen 3 = Anisotropic 4X; 0 Bilinear, 1 Trilinear, 2 2X, 4 8X, 5 16X |
 | `shaderquality` | Shader Detail | seen 1 = High; 0 Low |
 | `videocfg_particle_detail` | Particle Detail | seen 0 = Low; 2 was the default (High) |
-| `videocfg_ao_detail` | Ambient Occlusion | seen 0 = Disabled; seen 3 labelled High (bundle `20261130-012246-cs2` "Ambient Occlusion High"); 2 was the default (previously listed as likely High, unverified); 1 = Medium unverified |
+| `videocfg_ao_detail` | Ambient Occlusion | seen 0 = Disabled; seen 3 = High (run labelled "Ambient Occlusion High", bundle `20261130-012246-cs2`); 2 was the default, 1 and 2 unverified |
 | `videocfg_parallax_detail` | Parallax Occlusion Mapping | seen 1 = Enabled; 0 Disabled |
 | `videocfg_hdr_detail` | High Dynamic Range | seen -1 = Quality; 3 Performance |
 | `videocfg_fsr_detail` | FidelityFX Super Resolution | seen 0 = Disabled (Highest Quality); 1 Ultra Quality … 4 Performance |
@@ -368,16 +368,16 @@ costs (`aggregate.py`: 9 usable pairs, Dust Benchmark, 1 person, export `dc72777
 ## By goal
 - **Higher average FPS** (GPU-limited, as on the reference PC): MSAA one step down while
   above 2X (8X → 4X, then 4X → 2X). MSAA 2X → 4X costs −4.9% avg and +7.9% GPU busy
-  (community, 1 person) — the largest one-change GPU cost of the three. At 2X already,
-  Ambient Occlusion Disabled and Particle Detail Low come before CMAA2 or None (CMAA2 or
-  None costs visibility behind grates, guide A). Ambient Occlusion Off → High
-  (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and +3.0% GPU busy. Particle Detail Low →
-  High costs −2.5% avg and only +1.1% GPU busy but −10.2% CPU-side 1% low. The three
-  together still measured −12% GPU time when cut at once. Then High Dynamic Range
-  Quality → Performance (+3.0% avg, −3.9% GPU busy). Then Model / Texture Detail, Shader
-  Detail. Then Global Shadow Quality one step, never below Medium: Medium → High −3.4%
-  avg / +3.8% GPU busy, High → Medium +3.5% / −3.3%. Medium → Low gave +3.2% avg and
-  −3.4% PC latency, not worth the visibility cost at Low (see Visual cost). Then
+  (community, 1 person) — the largest GPU cost of MSAA, Ambient Occlusion and Particle Detail.
+  At 2X already, Ambient Occlusion Disabled and Particle Detail Low come before
+  CMAA2 or None; say CMAA2 or None costs visibility behind grates (guide A).
+  Ambient Occlusion Off → High (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and +3.0%
+  GPU busy. Particle Detail Low → High costs −2.5% avg and only +1.1% GPU busy but −10.2%
+  CPU-side 1% low. Cut together on the reference PC, the three measured −12% GPU time.
+  Then High Dynamic Range Quality → Performance (+3.0% avg, −3.9% GPU busy).
+  Then Model / Texture Detail, Shader Detail. Then Global Shadow Quality one step, never below
+  Medium: Medium → High −3.4% avg / +3.8% GPU busy, High → Medium +3.5% / −3.3%. Medium → Low
+  gave +3.2% avg and −3.4% PC latency, not worth the visibility cost at Low (see Visual cost). Then
   resolution or FSR. Guide percentages (and these settings at 1280 × 960) are in Guide
   costs. The MSAA rows there are from None, not one step (one step is smaller: guide A
   about +1.8% and +6.8%, guide B about +2.5% and +7.0%). Don't touch Boost Player
@@ -408,13 +408,13 @@ costs (`aggregate.py`: 9 usable pairs, Dust Benchmark, 1 person, export `dc72777
   Dynamic Shadows All and Boost Player Contrast on. Shadow Low → Medium costs −3.3% avg
   and +3.3% GPU busy (community, 1 person; see Measured costs); Medium → High costs −3.4%
   avg and +3.8% GPU busy (community, 1 person; see Measured costs). Never go below Medium.
-  MSAA 2X → 4X costs −4.9% avg and +7.9% GPU busy (community, 1 person). Then cheap looks:
-  Anisotropic 16X. Ambient Occlusion Off → High costs −2.1% avg and +3.0% GPU busy
-  (community, 1 person). Shader Detail is still guide-only (0.8–5.4% avg in guides A / B
-  at 1280 × 960, more when GPU-limited). High Dynamic Range Performance → Quality is not
-  measured; Quality → Performance gave +3.0% avg (community, 1 person). Then Particle
-  Detail (Low → High: −2.5% avg, −10.2% CPU-side 1% low; community, 1 person). When it
-  isn't met, use the average-FPS order above.
+  MSAA 2X → 4X costs −4.9% avg and +7.9% GPU busy (community, 1 person).
+  Then cheap looks: Anisotropic 16X; Ambient Occlusion (Off → High −2.1% avg,
+  +3.0% GPU busy; community, 1 person); Shader Detail High (guide only:
+  0.8–5.4% avg in guides A / B at 1280 × 960, more when GPU-limited).
+  High Dynamic Range Performance → Quality is not measured; Quality → Performance gave +3.0% avg
+  (community, 1 person). Then Particle Detail (Low → High: −2.5% avg, −10.2% CPU-side 1% low;
+  community, 1 person). When it isn't met, use the average-FPS order above.
 
 ## Benchmark scene
 - FPSfrequency's FPS Benchmark workshop map: a fly-through of about 2 minutes. CS2 prints its own

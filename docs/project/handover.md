@@ -169,8 +169,9 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 ## Next steps
 
-1. The CS2 skill's Measured costs prose still cites export `929dcc4` and three pairs, while
-   its generated table has eight: a Skills Bot item for the next report.
+1. The CS2 skill's Measured costs prose cites export `dc72777` and all 9 one-change
+   pairs (PR #36). Still unmeasured: MSAA 2X → CMAA2, Global Shadow Quality → Very High,
+   Model / Texture Detail, Shader Detail, Anisotropic 4X → 16X and Trilinear, FSR.
 2. Windows checks by hand of PR #11, #13, #17, #18, #19 and #28 (lists in AGENTS.md section 2:
    dragging with a real mouse, multi-select, benchmark tags); light mode by Melvin's own eye.
 3. The ForzaTech settings reader for FH6, then FH6 one-change runs.
