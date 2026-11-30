@@ -1,4 +1,4 @@
-# Docs after the design audit: README, handover, AGENTS.md
+# Docs after the design audit: README, handover, AGENTS.md (#34)
 
 - Why: Melvin asked to update the README and the docs on GitHub, and the context, after PR #33
   (the design audit) merged.
