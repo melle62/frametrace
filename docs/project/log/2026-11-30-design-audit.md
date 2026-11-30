@@ -108,3 +108,20 @@
   line, drop rings, Compare's key in both modes); the proofs screenshotted in both modes. On
   Windows: see the PR.
 - Open: the Windows list, on the dev PC.
+
+## Windows checks on the dev PC (PR #33)
+
+- Why: Melvin's step 4 on PR #33: the "Not checked on Windows" list on the final branch, with
+  real Plex, at 100%, 125% and 150%, and the README images retaken.
+- Changed: the README images, retaken in Plex (`2a72598`). Two focus failures found on Windows
+  and fixed (`0d25fdd`): Tk on Windows draws no highlight ring on a label, so a focused tab
+  showed nothing (each tab's label now sits in a frame that takes focus and carries the ring);
+  and in dark mode the primary button's accent ring was its own yellow fill (its ring is
+  `text1`). `platforms.tk.focus`, `components.md` and `platform-mapping.md` say so; a test pins
+  both. The audit's stage 5 records each result, with evidence in
+  `docs/project/audits/shots/s5-*.png`; `AGENTS.md` sections 2, 4, 8 and 10.
+- Checked: on Windows: yes. `pytest` on Python 3.15: 177 pass, 1 skip. `tools/window_shots.py`
+  at 100%, 125% and 150%, dark and light (210 shots); live: the work area at 150%, the hotkey
+  error (a second window), keyboard focus at all three scales, a live theme switch.
+- Open: light mode by Melvin's eye (screenshots through computer use shift colours on the HDR
+  OLED; the tool's own images are exact).

@@ -26,9 +26,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #32 (merged 2026-11-30). `pytest` on Linux: 166 pass, 11 skip (Tk and
-  Windows-only); with a display (`xvfb-run`) 176 pass, 1 skip (counts with the design-audit
-  PR, #33).
+- `main` has PR #32 (merged 2026-11-30). `pytest` on Linux: 166 pass, 12 skip (Tk and
+  Windows-only); with a display (`xvfb-run`) 177 pass, 1 skip; on the dev PC's Python 3.15
+  177 pass, 1 skip (counts with the design-audit PR, #33).
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -63,7 +63,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   100% and 1440p) fixed: disabled menu entries that looked clickable, the benchmark field's
   stuck selection highlight, hitch markers hatching a hitchy run's trace, Compare's bars and
   chips at narrow widths, the report's line length, the tab hint and split legend clipping, and
-  the baseline page's table below 720 px. Light mode by eye and 125%/150% are still open.
+  the baseline page's table below 720 px. Light mode and 125%/150% were checked with real Plex
+  in stage 5 of the design audit (below); light mode by eye is still Melvin's.
 - The five-stage design audit (`docs/project/audits/design-audit.md`, 2026-11-30): stages 1-4
   recorded 108 findings; stage 5 fixed the P1s and P2s and the P3s that are docs lines, model
   first. Melvin decided its 17 open questions on PR #33 (its "Melvin's decisions, applied"):
@@ -75,9 +76,11 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   draw `border_control`; the primary button's hover and press are `trace_hover` and
   `trace_pressed` (yellow in both modes); padding and gaps read `theme.sp()` steps, and the
   window's control sizes sit in `theme.CONTROL`. Narrow layouts give way in order
-  (`PanelHead`, Compare's delta grid, the capture header). Not checked on Windows yet: the
-  stage's list (work area at 150%, the dialog's position, keyboard focus, light mode and both
-  scales with real Plex, the README images retaken).
+  (`PanelHead`, Compare's delta grid, the capture header). Checked on the dev PC (2026-11-30,
+  100%, 125% and 150%, real Plex): every view in both modes, the work area at 150%, the
+  dialog's position, the hotkey error, keyboard focus; two focus failures found there were
+  fixed (Tk on Windows draws no ring on a label, so tabs ring a frame; the primary button's
+  ring is `text1`). README images retaken in Plex.
 - The scope is a split screen since 2026-11-30 (Melvin's ask): FPS on top, frame time under
   it, one time axis, each pane on its own round scale (`instruments.nice_fps_div`:
   `200 FPS/div · 1 ms/div · …`). The FPS line is each trace bucket's frames over the time
@@ -86,10 +89,10 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   REF A under B in both panes. Each pane fits only the channels that are on (CH1 hidden: GPU
   and CPU busy fill the frame-time pane). Checked on the dev PC (2026-11-30, Claude through
   the desktop app, 100%, 1440p, real Plex): both panes and their labels, the chips, Compare
-  with real CS2 captures, dark and light. README images taken on the dev PC (1200 × 960,
-  `tools/window_shots.py docs/images --readme`), but in Segoe UI and Consolas: the tool didn't
-  register Plex (design audit S4-01). It does now, and stops on a fallback; retake them. The
-  visible-channel fit checked by Melvin. Not checked on Windows yet: 125% and 150%.
+  with real CS2 captures, dark and light. README images retaken on the dev PC in IBM Plex
+  (1200 × 960, `tools/window_shots.py docs/images --readme`, 2026-11-30); the tool registers
+  Plex and stops on a fallback. The visible-channel fit checked by Melvin; 125% and 150%
+  checked through `tools/window_shots.py` (2026-11-30).
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).
@@ -157,7 +160,7 @@ python -m venv .venv
 .venv\Scripts\activate
 pip install -e .[dev]
 python tools/get_presentmon.py      # pinned PresentMon into bin/, SHA-256 checked
-pytest
+pytest                              # if activate is blocked: .venv\Scripts\python.exe -m pytest
 ruff check .                        # line length 100, target py310
 
 python -m frametrace                # the window (or Frametrace.bat)
@@ -253,7 +256,10 @@ certificate checks: downloads and uploads fall back to `curl.exe` (hashes still 
 Benchmark workshop map and on Anubis Deathmatch. Discord's Hardware Acceleration caused CS2's
 hitchy runs (a hitch every ~105-110 ms; 1% low 229 FPS with Discord quit, 155 with it on, 214
 with Hardware Acceleration off). The Grok Bot window draws ~224 frames/s: close it while
-benchmarking.
+benchmarking. PowerShell's execution policy blocks `.venv\Scripts\activate`: call
+`.venv\Scripts\python.exe` directly. Screenshots Claude takes through computer use shift colours
+on this HDR OLED (#F5C518 reads #E9F91C, light greys clip to white): judge colours from
+`tools/window_shots.py` images, which grab exact pixels.
 
 ## 9. Two AIs, one repo
 
@@ -304,8 +310,9 @@ order:
    lists (section 2), plus bundling the 7800X3D baselines again.
 2. Labels, groups and delete to the Recycle Bin (`SHFileOperationW`) on Windows; the
    `TextDialog` title bar.
-3. The window on real hardware: light mode, 125% and 150% scaling, the Game tab, Compare with
-   real captures, the sharing foot row.
+3. The window on real hardware: Compare with real captures, the sharing foot row. (Light mode,
+   125% and 150% and every view were checked with real Plex on 2026-11-30, design audit stage
+   5; light mode by eye is still Melvin's.)
 4. Settings readers on a real Unreal game and a real Unity game installed on the PC: find the
    files, compare with what Frametrace reads, fix the reader (per engine, not per game).
 5. CH2 drawn under CH1 on GPU-limited captures (check by toggling CH1 off).

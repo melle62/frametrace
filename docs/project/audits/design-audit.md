@@ -1399,9 +1399,19 @@ Melvin decided all 17 on PR #33 (2026-11-30): option 1 for A, O and Q; for the r
 
 Also from the review: S2-12's test (`tests/test_design_model.py`) checks `theme.py`'s colours in both modes, its spacing steps and the top bar against the model, and the channel text tokens have one name in both (`ch1_text`, `ch2_text`, `ch3_text`; the model's `channel_text_light` is gone). The F-key finder no longer sets the `F1` of a name like `F1 25` in Plex Mono.
 
-### Not checked on Windows
+### Checked on Windows (2026-11-30)
 
-The work area at 150% (S4-09), the dialog's position (S4-08), keyboard focus on the tabs, the
-theme and length switches and the chips (S3-04), the hotkey error border on Windows' ttk
-(S3-03), light mode and 125%/150% by eye with real Plex, and the README images retaken with
-`python tools/window_shots.py docs/images --readme` (S4-01).
+On the dev PC (Windows 11, 1440p OLED, Python 3.15), branch `fix/design-audit` at `0d25fdd`, by
+Claude through the Claude desktop app with Melvin running the commands. Evidence in
+`shots/s5-*.png`.
+
+| Item | Result |
+|---|---|
+| `pytest` on Python 3.15 | 176 pass, 1 skip at `c1b9b44`; 177 pass, 1 skip at `0d25fdd` |
+| README images (S4-01) | Retaken with `tools/window_shots.py docs/images --readme`: every type role in IBM Plex; committed (`2a72598`) |
+| Every view with real Plex | `tools/window_shots.py` at 100%, 125% and 150%, dark and light: 210 shots looked at, nothing clipped or overlapping |
+| Work area at 150% (S4-09) | The window opens with its frame above the taskbar; the action row and the rail's foot are whole (`s5-03`) |
+| Dialog position (S4-08) | Centred over the window, a third of the way down, at 100%, 125% and 150% (`s5-04`) |
+| Hotkey error (S3-03) | A second window, which can't take F10, shows the red field edge, the error lamp and a `text1` sentence on Windows' ttk (`s5-02`) |
+| Keyboard focus (S3-04) | The theme and length switches, fields, checkboxes, buttons and chips show their ring. Two failures, both fixed in `0d25fdd` and checked at 125% and 150% (`s5-01`): Tk on Windows draws no highlight ring on a label, so a focused tab showed nothing (the label now sits in a frame that takes focus); and in dark mode the primary button's accent ring was its own yellow fill (its ring is `text1` now) |
+| Light mode | Exact in the `window_shots` images (#F7F6F2 ground, #ECEAE4 panels, #F5C518 fill, `s5-05`); a live dark-to-light switch matches a fresh light window. Screenshots taken through computer use on this PC shift colours (HDR: #F5C518 reads #E9F91C, light greys clip to white, `s5-06`), so light mode by eye is still Melvin's to see |
