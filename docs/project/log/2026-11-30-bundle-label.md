@@ -1,4 +1,4 @@
-# Save a new bundle's one change as its label
+# Save a new bundle's one change as its label (#39)
 
 - Why: the 2026-11-30 evening report (app idea 3, PR #37): two of the night's nine bundles had
   no label, so the digest and PR #36 had to name them by setting. The report proposed asking
