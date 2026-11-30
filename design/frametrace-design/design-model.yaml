@@ -336,7 +336,8 @@ components:
   baseline_page:
     source: "derived"
     order: "header (baseline name, benchmark, changes, runs, time span, goal), verdict (how many rows beat the baseline, the best one, the rest by status; the baseline's own numbers on a REF line), ranking (baseline first, then every bound row best first for the goal: runs, Average, 1% low, the goal's metric, a diverging bar, change, lamp + word, and what it changed from the baseline)"
-    narrow: "under 720px of page a row is two lines: name with change and lamp, then silk + mono value pairs"
+    columns: "one grid for header and rows, so columns line up; SETUP and the bar share the spare width, the bar a third at 64-320px"
+    narrow: "under 720px of page a row is two lines: the name, then silk + mono value pairs with the change and lamp"
     justified_by: "A tuning session is one question: which change helped. The page answers it in one table, measured against the reference the user chose."
   text_dialog:
     source: "derived"

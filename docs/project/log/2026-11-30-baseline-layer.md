@@ -55,3 +55,10 @@
   `baseline_page.narrow`. Tests: menu dimming, the hitch rug, the benchmark filter. `pytest` 159
   pass, 12 skip (with `xvfb-run`: 170 pass, 1 skip); hue `validate.mjs` PASS. Not checkable from
   the session: light mode by eye (the HDR screen capture washes it out) and 125%/150% scaling.
+- Baseline page on a wide window (Melvin's screenshot, 2000 px page, Dust Benchmark session):
+  each row laid out its own columns, so a row with a long change line pushed its numbers
+  right, and the bar spread over half the screen. The table is now one grid with its header:
+  every column lines up; SETUP and the bar share the spare width, the bar a third of it at
+  64-320 px. The wide layout starts at 720 px of page plus 84 px for each metric column past
+  two (`App._layer_wide`). The window test now checks that each number column lines up at
+  1600 and 1000 px with a long label in the table (it fails on the old layout).

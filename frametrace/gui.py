@@ -85,7 +85,7 @@ LENGTHS = ["10", "20", "30", "60", "90", "100", "120", "180", "300"]
 RAIL_MIN, RAIL_MAX = 280, 640  # the rail's width range, 100% pixels
 TABS = ["Summary", "Report", "Game", "System", "Compare"]
 LAYER_PAGE = "baseline:"  # profile_key for a baseline's page: LAYER_PAGE + its id
-LAYER_WIDE = 720  # px: a baseline's page shows its table one line a row from this width
+LAYER_WIDE = 720  # px of page: a baseline's table goes one line a row (two metrics)
 
 
 class Menu(tk.Menu):
@@ -3211,8 +3211,10 @@ class App:
         if not ls.rows:
             return
 
-        # the ranking: every bound row against the baseline. Wide, one line a row and the bar
-        # takes the spare width; narrow, the name on top and the numbers on a line under it
+        # the ranking: every bound row against the baseline, in one grid with its header so the
+        # columns line up whatever a name holds. Wide, one line a row: the name and the bar share
+        # what the number columns leave (the bar a third, 64-320 px: a ±25% scale needs no
+        # more); narrow, two lines a row: the name, then its numbers with the change and lamp
         p = frame(page, t, "surface1", border="border")
         p.pack(fill="x", pady=(0, px(16)))
         ph = frame(p, t, "surface1")
@@ -3224,51 +3226,82 @@ class App:
         avail = self.page_profile.winfo_width()
         if avail <= 1:  # not drawn yet: the window less the rail and the gutters
             avail = self.root.winfo_width() - self.rail_w - px(60)
-        wide = avail >= px(LAYER_WIDE)
+        wide = self._layer_wide(ls, avail)
         self._layer_view = (ls, wide)
-        fixed = [px(44)] + [px(84)] * len(ls.metrics)
+        gap = px(12)
+        fixed = [px(44)] + [px(84)] * len(ls.metrics)  # runs, then each metric
+        tail = [px(72) + gap, px(92) + gap]  # the change, the lamp and word
+        k = len(fixed) + 1  # the bar's column (wide)
+        cols = k + 3 if wide else 3
 
-        def grid_row(parent, bg: str) -> tk.Frame:
-            r = frame(parent, t, bg)
-            if wide:
-                r.columnconfigure(0, weight=1, minsize=px(200))
-                for i, w in enumerate(fixed, start=1):
-                    r.columnconfigure(i, minsize=w)
-                k = len(fixed) + 1
-                r.columnconfigure(k, weight=2, minsize=px(64))  # the bar
-                r.columnconfigure(k + 1, minsize=px(72))
-                r.columnconfigure(k + 2, minsize=px(92))
-            else:
-                r.columnconfigure(0, weight=1)
-            return r
+        def widths(total: int) -> tuple[int, int]:
+            spare = total - sum(fixed) - sum(tail) - gap
+            bar = max(px(64), min(px(320), spare // 3))
+            return max(px(160), spare - bar), bar
 
+        def wrap_at(total: int) -> int:
+            return max(px(80), (widths(total)[0] if wide else total) - gap)
+
+        table = frame(p, t, "surface1")
+        table.pack(fill="x", padx=px(16))
+        table.columnconfigure(0, weight=1)
         if wide:
-            heads = grid_row(p, "surface1")
-            heads.pack(fill="x", padx=px(16), pady=(0, px(6)))
-            names = ["Setup", "Runs", *(feed.METRIC_SHORT.get(m, m) for m in ls.metrics)]
-            for i, name in enumerate(names):
-                silk(heads, t, name, bg="surface1", fg="text4").grid(
-                    row=0, column=i, sticky="w" if i == 0 else "e"
+            for i, w in enumerate(fixed, start=1):
+                table.columnconfigure(i, minsize=w)
+        table.columnconfigure(cols - 2, minsize=tail[0])
+        table.columnconfigure(cols - 1, minsize=tail[1])
+        wraps: list[tk.Label] = []  # the names and their changes wrap to the column
+        first = wrap_at(avail - px(34))
+
+        def size(e) -> None:
+            if e.width <= 1:
+                return
+            if wide:
+                name_w, bar_w = widths(e.width)
+                table.columnconfigure(0, minsize=name_w)
+                table.columnconfigure(k, minsize=bar_w + gap)
+            for w in wraps:
+                w.configure(wraplength=wrap_at(e.width))
+
+        table.bind("<Configure>", size, add="+")
+        if wide:
+            name_w, bar_w = widths(avail - px(34))
+            table.columnconfigure(0, minsize=name_w)
+            table.columnconfigure(k, minsize=bar_w + gap)
+            heads = ["Setup", "Runs", *(feed.METRIC_SHORT.get(m, m) for m in ls.metrics)]
+            for i, name in enumerate(heads):
+                silk(table, t, name, bg="surface1", fg="text4").grid(
+                    row=0, column=i, sticky="w" if i == 0 else "e", pady=(0, px(6))
                 )
-            silk(heads, t, "Vs baseline", bg="surface1", fg="text4").grid(
-                row=0, column=len(names), columnspan=3, sticky="w", padx=(px(12), 0)
+            silk(table, t, "Vs baseline", bg="surface1", fg="text4").grid(
+                row=0, column=k, columnspan=3, sticky="w", padx=(gap, 0), pady=(0, px(6))
             )
-        rule(p, t).pack(fill="x", padx=px(16))
+        at = [1 if wide else 0]  # the next grid row
+
+        def rule_row() -> None:
+            rule(table, t).grid(row=at[0], column=0, columnspan=cols, sticky="ew")
+            at[0] += 1
+
+        rule_row()
 
         def add(s: feed.Setup, values, row: feed.LayerRow | None) -> None:
-            body = grid_row(p, "surface1")
-            body.pack(fill="x", padx=px(16))
-            cells: list[tk.Widget] = [body]
+            r, lines = at[0], 1 if wide else 2
+            at[0] += lines
+            back = frame(table, t, "surface1")  # the row's ground, for hover
+            back.grid(row=r, column=0, rowspan=lines, columnspan=cols, sticky="nsew")
+            back.lower()
+            cells: list[tk.Widget] = [back]
             bars: list[DeltaBar] = []
-            name = frame(body, t, "surface1")
-            name.grid(row=0, column=0, columnspan=1 if wide else 3, sticky="ew", pady=px(6))
+            name = frame(table, t, "surface1")
+            name.grid(row=r, column=0, columnspan=1 if wide else cols, sticky="ew",
+                      pady=px(6) if wide else (px(6), px(4)))  # fmt: skip
             font = "body_sm" if s.kind in feed.TYPED else "mono_sm"
             fg = "text2" if row is None else "text1" if s.kind in feed.NAMED else "text2"
             title = label(name, t, s.name, font=font, fg=fg, bg="surface1", anchor="w",
-                          justify="left")  # fmt: skip
+                          justify="left", wraplength=first)  # fmt: skip
             title.pack(fill="x")
             cells += [name, title]
-            wraps = [title]  # the name and its changes wrap to the column, never clip
+            wraps.append(title)
             if row is not None:  # what it changed from the baseline, when the name hides some
                 more = ""
                 if len(row.changes) > 1 or (row.changes and s.kind in feed.TYPED):
@@ -3277,27 +3310,23 @@ class App:
                     more = "same settings as the baseline"
                 if more:
                     cells.append(label(name, t, more, font="mono_xs", fg="text3", bg="surface1",
-                                       anchor="w", justify="left"))  # fmt: skip
+                                       anchor="w", justify="left", wraplength=first))  # fmt: skip
                     cells[-1].pack(fill="x", pady=(px(2), 0))
                     wraps.append(cells[-1])
-            name.bind(
-                "<Configure>",
-                lambda e, ws=wraps: [w.configure(wraplength=max(px(80), e.width)) for w in ws],
-            )
             runs = str(len(s.used_runs))
             nums = [feed.metric_text(m, v)[0] for m, v in zip(ls.metrics, values, strict=True)]
             tone = "text2" if row is None else "text1"
             if wide:
-                cells.append(label(body, t, runs, font="mono_sm", fg="text3", bg="surface1"))
-                cells[-1].grid(row=0, column=1, sticky="ne", pady=px(6))
+                cells.append(label(table, t, runs, font="mono_sm", fg="text3", bg="surface1"))
+                cells[-1].grid(row=r, column=1, sticky="ne", pady=px(6))
                 for i, num in enumerate(nums, start=2):
-                    cells.append(label(body, t, num, font="mono_sm", fg=tone, bg="surface1"))
-                    cells[-1].grid(row=0, column=i, sticky="ne", pady=px(6))
-                k = len(ls.metrics) + 2
-                where = {"bar": (0, k), "change": (0, k + 1), "status": (0, k + 2)}
+                    cells.append(label(table, t, num, font="mono_sm", fg=tone, bg="surface1"))
+                    cells[-1].grid(row=r, column=i, sticky="ne", pady=px(6))
+                where = {"bar": (r, k), "change": (r, k + 1), "status": (r, k + 2)}
+                pad = px(6)
             else:  # the numbers on a line of their own, each with its silk label
-                line = frame(body, t, "surface1")
-                line.grid(row=1, column=0, sticky="w", pady=(0, px(8)))
+                line = frame(table, t, "surface1")
+                line.grid(row=r + 1, column=0, sticky="w", pady=(0, px(8)))
                 cells.append(line)
                 pairs = [("Runs", runs), *((feed.METRIC_SHORT.get(m, m), n)
                                            for m, n in zip(ls.metrics, nums, strict=True))]  # fmt: skip
@@ -3306,11 +3335,11 @@ class App:
                     cells[-1].pack(side="left", padx=(0 if i == 0 else px(16), px(6)))
                     cells.append(label(line, t, num, font="mono_sm", fg=tone, bg="surface1"))
                     cells[-1].pack(side="left")
-                where = {"change": (1, 1), "status": (1, 2)}
-            status = frame(body, t, "surface1")
-            r, c = where["status"]
-            status.grid(row=r, column=c, sticky="nw", pady=px(6) if wide else (0, px(8)),
-                        padx=(px(12), 0))  # fmt: skip
+                where = {"change": (r + 1, 1), "status": (r + 1, 2)}
+                pad = (0, px(8))
+            status = frame(table, t, "surface1")
+            sr, sc = where["status"]
+            status.grid(row=sr, column=sc, sticky="nw", pady=pad, padx=(gap, 0))
             cells.append(status)
             if row is None:
                 swatch(status, t, "ref").pack(side="left", padx=(0, px(6)))
@@ -3321,18 +3350,17 @@ class App:
                     "better": ("ok", "Better"), "worse": ("warn", "Worse"),
                     "same": ("idle", "Same"),
                 }.get(row.status, ("idle", "n/a"))  # fmt: skip
-                if wide:
-                    bar = DeltaBar(body, t, row.change, row.status, width=120,
+                if wide:  # asks for little: the column gives it its width
+                    bar = DeltaBar(table, t, row.change, row.status, width=48,
                                    span=1.0 if row.absolute else 25.0)  # fmt: skip
-                    r, c = where["bar"]
-                    bar.grid(row=r, column=c, sticky="new", padx=(px(12), 0), pady=px(9))
+                    br, bc = where["bar"]
+                    bar.grid(row=br, column=bc, sticky="new", padx=(gap, 0), pady=px(9))
                     bars.append(bar)
                 loud = row.status in ("better", "worse")
-                cells.append(label(body, t, row.change_text, font="mono_sm", bg="surface1",
+                cells.append(label(table, t, row.change_text, font="mono_sm", bg="surface1",
                                    fg="text1" if loud else "text3"))  # fmt: skip
-                r, c = where["change"]
-                cells[-1].grid(row=r, column=c, sticky="ne", pady=px(6) if wide else (0, px(8)),
-                               padx=(px(12), 0))  # fmt: skip
+                cr, cc = where["change"]
+                cells[-1].grid(row=cr, column=cc, sticky="ne", pady=pad, padx=(gap, 0))
                 Lamp(status, t, level).pack(side="left", padx=(0, px(6)), pady=(px(1), 0))
                 cells.append(silk(status, t, word, bg="surface1",
                                   fg="text1" if loud else "text3"))  # fmt: skip
@@ -3352,7 +3380,7 @@ class App:
                 w.configure(cursor="hand2")
 
         add(base, ls.base_values, None)
-        rule(p, t).pack(fill="x", padx=px(16))
+        rule_row()
         for row in ls.rows:
             add(row.setup, row.values, row)
         frame(p, t, "surface1", height=px(8)).pack()
@@ -3363,9 +3391,14 @@ class App:
         view = getattr(self, "_layer_view", None)
         if not view or self.shown != "Baseline":
             return
-        wide = self.page_profile.winfo_width() >= px(LAYER_WIDE)
-        if wide != view[1]:
+        width = self.page_profile.winfo_width()
+        if width > 1 and self._layer_wide(view[0], width) != view[1]:
             self.fill_layer(view[0])
+
+    @staticmethod
+    def _layer_wide(ls: feed.LayerSummary, width: int) -> bool:
+        """One line a row from 720 px of page, 84 px more for each metric past two."""
+        return width >= px(LAYER_WIDE + 84 * max(0, len(ls.metrics) - 2))
 
     # --- the game profile and a stack's runs ---------------------------------------------------
 

@@ -603,7 +603,8 @@ def test_window_opens_a_baselines_page_from_its_header(tk_root, tmp_path, monkey
     runs = [
         run(ft=2.0, label="Stock"),
         run(ft=1.8, settings={"msaa_samples": "2"}),
-        run(ft=2.2, settings={"videocfg_shadow_quality": "3"}),
+        run(ft=2.2, settings={"videocfg_shadow_quality": "3"},
+            label="Shadows high, and a long note on what else stayed as the baseline had it"),
         run(ft=1.9, bench="Anubis DM"),  # another scene: never measured against this baseline
     ]
     app, (stock, msaa, shadows, anubis) = _window(tk_root, tmp_path, monkeypatch, runs)
@@ -618,6 +619,31 @@ def test_window_opens_a_baselines_page_from_its_header(tk_root, tmp_path, monkey
     assert app.shown_text.startswith("Frametrace baseline · Stock (Counter-Strike 2)")
     assert "1 of 2 changes beats the baseline." in app.shown_text
     assert "| msaa_samples 4 → 2 | 1 |" in app.shown_text
+
+    # one grid for the table: each number column lines up down the page, wide or narrow
+    import tkinter as tk
+
+    def right_edges(col: int) -> set[int]:
+        edges, todo = set(), [app.page_profile.inner]
+        while todo:
+            w = todo.pop()
+            todo += w.winfo_children()
+            grid = isinstance(w, tk.Label) and w.winfo_manager() == "grid"
+            if grid and int(w.grid_info()["column"]) == col and w.cget("text")[:1] in "+-0123456789":
+                edges.add(w.winfo_rootx() + w.winfo_width())
+        return edges
+
+    for size in ("1600x900", "1000x900"):
+        tk_root.geometry(size)
+        for _ in range(4):
+            tk_root.update()
+        app.open_profile(page)
+        for _ in range(4):
+            tk_root.update()
+        wide = app._layer_view[1]
+        assert wide == (size == "1600x900")
+        cols = (1, 2, 3) if wide else (1,)  # runs, average, 1% low; narrow: the change
+        assert all(len(right_edges(c)) == 1 for c in cols), size
     app.toggle_layer(stock.name)  # the list redraws; the page stays
     app.toggle_layer(stock.name)
     app.refresh_history()
