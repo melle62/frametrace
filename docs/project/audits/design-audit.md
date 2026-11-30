@@ -115,3 +115,210 @@ Severity: P1 visible break or contrast fail, P2 drift, P3 docs gap.
 The P1s to settle first: S1-01 (light-mode primary hover, also in the app) and S1-02 (`text3`
 on `surface2`). S1-03 and S1-35 change rules in `AGENTS.md` section 6, so they wait for
 Melvin's call.
+
+## Stage 2: the shipped code against the model (2026-11-30)
+
+Branch `fix/design-audit` at `c73490a` (stage 1). Nothing was changed; this section only
+records findings. Question: does the window's code (`frametrace/theme.py`, `gui.py`,
+`instruments.py`, `feed.py`, `summary.py`) use what `design-model.yaml` says?
+
+### Method
+
+- Rules: hue `SKILL.md` "Local Codebase" (read the real values from source) and Phase 7 (the
+  model is the single source of truth; semantic tokens reference primitives); the design
+  system's principles and anti-patterns (`SKILL.md`); `AGENTS.md` section 6.
+- Token diff: the model parsed with PyYAML, every `{ramp.step}` resolved, then compared value
+  by value with `theme.py`'s `DARK`, `LIGHT`, `FAMILIES`, `TYPE` (points to pixels at 96 DPI:
+  px = pt / 0.75), `SPACE` and radii, in both modes.
+- Raw values: an AST scan of the four files (and `theme.py`'s own ttk styles) for hex
+  literals, font tuples and sizes, numbers in size and padding arguments, and every literal
+  inside `px()`. Each hit was read in context, and padding set through a variable (`pad`,
+  `gap`, button padding, scope margins) or a canvas text offset was added by hand.
+- Type and colour: every text call (`label`, `silk`, `RichText`, `_rich`, `create_text`,
+  menus, the text dialog) listed with its font role and colour; every use of `accent`,
+  `trace`, `ch1`, `ch2`, `ch3`, `accent_subtle` and `text4` read in context.
+- Sizes: buttons, fields, the theme switch and a readout tile measured with Tk 8.6 under Xvfb
+  at 96 DPI, with the bundled Plex Sans and Plex Mono registered. Plex Medium and SemiBold
+  fall back there, so button heights are also worked out from the fonts: every bundled Plex
+  face has a 1.30 em line (`usWinAscent` 1025 + `usWinDescent` 275), 18 px at 10 pt.
+- Contrast: WCAG 2.1 ratios from `theme.py`'s values.
+- Left out on purpose: 1 px rules, borders and rings (one device pixel at any scale),
+  character widths (`width=12` on a combobox counts characters and grows with the font),
+  ratios inside drawings (`size * 14 / 22`), hit radii and drag thresholds (behaviour, not
+  layout), and positions derived from on-grid steps (the tree guides at `first + px(5)`).
+- Paths are relative to the repo. `gui.py`, `instruments.py`, `theme.py`, `summary.py` and
+  `hotkey.py` alone mean the files in `frametrace/`; `components.md`, `tokens.md` and
+  `platform-mapping.md` the files in `design/frametrace-design/references/`; `SKILL.md` and
+  `design-model.yaml` the files in `design/frametrace-design/`. A bare `:n` is a line in the
+  file named last in the same cell.
+
+### Token diff
+
+**Colours: all 56 model values match.** The model's 28 colour tokens resolve to the same hex
+in `DARK` and in `LIGHT` (`theme.py:24-45`). `theme.py` adds three keys the model lacks, and
+the model has three that no platform emits (S1-46); the window never sets a channel colour as
+text, so it doesn't need them.
+
+| Token | Model (dark / light) | `DARK` | `LIGHT` | Match |
+|---|---|---|---|---|
+| `background` | `{neutral.950} / {neutral.50}` | #141413 | #F7F6F2 | yes |
+| `surface1` | `{neutral.900} / {neutral.100}` | #1C1C1A | #ECEAE4 | yes |
+| `surface2` | `{neutral.800} / {neutral.200}` | #252522 | #DFDDD6 | yes |
+| `surface3` | `{neutral.700} / {neutral.300}` | #3A3A36 | #C8C5BC | yes |
+| `border` | `{neutral.800} / {neutral.200}` | #252522 | #DFDDD6 | yes |
+| `border_visible` | `{neutral.700} / {neutral.300}` | #3A3A36 | #C8C5BC | yes |
+| `text1` | `{neutral.100} / {neutral.950}` | #ECEAE4 | #141413 | yes |
+| `text2` | `{neutral.400} / {neutral.700}` | #A8A59D | #3A3A36 | yes |
+| `text3` | `{neutral.500} / {neutral.600}` | #8C8A83 | #66645E | yes |
+| `text4` | `{neutral.600} / {neutral.400}` | #66645E | #A8A59D | yes |
+| `accent` | `{brand.500} / {brand.700}` | #F5C518 | #7F6100 | yes |
+| `accent_hover` | `{brand.400} / {brand.800}` | #F6CB33 | #5E4800 | yes |
+| `accent_subtle` | `{brand.950} / {brand.50}` | #2B2203 | #FEF9E7 | yes |
+| `on_accent` | `{neutral.950}` | #141413 | #141413 | yes |
+| `trace` | `{brand.500}` | #F5C518 | #F5C518 | yes |
+| `ch1` | `{brand.500}` | #F5C518 | #F5C518 | yes |
+| `ch2` | `{cyan.400}` | #35C4DC | #35C4DC | yes |
+| `ch3` | `{magenta.400}` | #E0559F | #E0559F | yes |
+| `screen` | `{neutral.950}` | #141413 | #141413 | yes |
+| `graticule` | `{neutral.800}` | #252522 | #252522 | yes |
+| `ref` | `{neutral.400}` | #A8A59D | #A8A59D | yes |
+| `ref_line` | `{neutral.600} / {neutral.400}` | #66645E | #A8A59D | yes |
+| `success` | `{green.500} / {green.700}` | #3FB950 | #1F7A33 | yes |
+| `warning` | `{amber.500} / {amber.700}` | #F0883E | #A9541A | yes |
+| `error` | `{red.500} / {red.700}` | #F2555A | #B42328 | yes |
+| `success_bg` | `{green.900} / {green.50}` | #12381A | #EAF7EC | yes |
+| `warning_bg` | `{amber.900} / {amber.50}` | #4A2410 | #FDF1E8 | yes |
+| `error_bg` | `{red.900} / {red.50}` | #3D1113 | #FDECEC | yes |
+| `accent_pressed` | none: brand.600 is only `button_primary.active` (`design-model.yaml:246`); S1-01 adds `trace_pressed` | #C9A10E | #C9A10E | theme only |
+| `screen_text` | none (S1-10) | #8C8A83 | #8C8A83 | theme only |
+| `hitch` | none (S1-10) | #F0883E | #F0883E | theme only |
+| `channel_text_light.ch1` / `.ch2` / `.ch3` | `{brand.700}` / `{cyan.700}` / `{magenta.700}` | none | none | model only |
+
+**Type: 8 roles in the model, 16 in `TYPE`.** Tk takes whole points and scales them with the
+monitor; `theme.py:57` converts at px × 0.75.
+
+| Role | Face (`FAMILIES` key) | Tk | px at 96 DPI | Model | Gap |
+|---|---|---|---|---|---|
+| `display` | `sans_semibold` (600) | 30 pt | 40.0 | 48 px, 600 | -8.0 px (S1-12); no widget uses it (S2-14) |
+| `heading` | `sans_semibold` (600) | 20 pt | 26.7 | 28 px, 600 | -1.3 px (S1-12) |
+| `subheading` | `sans_semibold` (600) | 13 pt | 17.3 | 18 px, 600 | -0.7 px |
+| `body` | `sans` (400) | 11 pt | 14.7 | 15 px, 400 | -0.3 px |
+| `body_sm` | `sans` (400) | 10 pt | 13.3 | 13 px, 400 | +0.3 px |
+| `caption` | `sans` (400) | 9 pt | 12.0 | 12 px, 400 | 0 |
+| `label` | `sans_medium` (500) | 8 pt | 10.7 | 11 px, 500, 0.08em | -0.3 px; tracking by `theme.track()` |
+| `readout` | `mono_medium` (500) | 22 pt | 29.3 | 32 px, 500 | -2.7 px (S1-12) |
+| `group`, `button`, `mono`, `mono_sm`, `mono_xs`, `mono_head`, `readout_sm`, `wordmark` | | 10, 10, 10, 9, 8, 9, 16, 12 pt | 13.3, 13.3, 13.3, 12.0, 10.7, 12.0, 21.3, 16.0 | none | not in the model (S1-11) |
+
+Weights match the model wherever the model has the role. Faces: `FAMILIES` (`theme.py:50-56`)
+names the bundled TTFs by their GDI family names (`IBM Plex Sans Medm`, `SmBld`, `IBM Plex
+Mono Medm`: name ID 1 in the files), with Segoe UI and Consolas as fallbacks, the first
+fallbacks the model lists (`design-model.yaml:135`, `:148`). Only when the TTFs fail to load
+does Medium become Segoe UI Semibold (600) and Mono Medium plain Consolas (400).
+
+**Spacing.** `SPACE` (`theme.py:76`) holds `2xs` 2 to `2xl` 48 as the model does, and stops
+there: no `3xl` 64 or `4xl` 96 (`design-model.yaml:118-119`). The model's primitive 12 has no
+step (S1-14). Nothing in the four files reads `SPACE` (S2-01).
+
+**Radii.** `theme.py` has none. Every widget and canvas shape is square (0 px), against
+`element` 2, `control` 2, `component` 4 and `container` 4 (`design-model.yaml:121-125`). 0 is
+inside the 0 to 4 px range `platform-mapping.md:328` allows; the missing constant is S2-13.
+
+### What passed
+
+- No hex colour in the four files. Every colour is a `theme` key (`t.c[...]`) or `theme.mix()`
+  of two keys.
+- No font tuple or size. Every font is a `TYPE` role (`t.fonts[...]`). `feed.py` and
+  `summary.py` hold no design values apart from the channel keys `summary.py` hands to the
+  readouts and the split legend (`summary.py:193`, `:224-226`).
+- No radius above 4 px: nothing is rounded.
+- Cyan and magenta only for signals: the scope's CH2 and CH3 (`frametrace/instruments.py:848-850`),
+  the split bar (`:468`), its legend swatches (`frametrace/gui.py:2462`, from
+  `summary.py:224-225`), Compare's "Where the frames waited" (`gui.py:2837-2851`) and the
+  scope's channel chips (`gui.py:799`). Never as text.
+- Structural sizes outside padding go through `px()`: window, rail, scope (`Scope` scales its
+  `height` argument, `instruments.py:622`), bars, lamps, swatches, chevrons, the delta bar
+  (`:525`) and the scrollbar (`:957`).
+- Numbers in readouts, rail rows, tables, the scope, the report and every `RichText` sentence
+  are Plex Mono: `summary.number_runs` splits prose, and `_rich` does the same for headlines.
+- `text4` on readable text only where `AGENTS.md:203-204` allows it today (disabled,
+  placeholder, empty marker), apart from S2-06 and S2-09. Those sites still fail WCAG: S1-03
+  in "Stage 1 findings in the code".
+
+### Findings
+
+Severity as in stage 1.
+
+| ID | Where (file:line) | Rule broken | Evidence | Severity | Proposed fix |
+|---|---|---|---|---|---|
+| S2-01 | `frametrace/theme.py:76`; every line in "Inventory: off-grid padding and gaps" | hue Phase 7 and Phase 8 (every value from the model); hue section 3, Spacing (8 px grid); `AGENTS.md:204-205` (change the model first) | `SPACE` is defined and never read: the four files write every padding and gap as a literal inside `px()`. 176 of those literals are off the 8 px grid (2 and 4 allowed). 43 are 12 px, a spacing primitive with no semantic step (S1-14); 133 are 1, 3, 5, 6, 7, 9, 10, 11, 14, 17, 18 or 20 px. Most set panel rhythm (14 px panel tops, 10 px gaps, 6 px swatch gaps); some nudge alignment (`frametrace/gui.py:2284` drops a lamp 17 px to meet the text's first line, `:3369` pads a bar 9 px). | P2 | Settle S1-14 first. Then name the steps the window uses (`theme.SPACE` plus any desktop values S1-15 keeps), read them in code instead of literals, and move each literal in the inventory onto a step. Replace nudges with offsets worked out from font metrics, as the rail rows already do (`gui.py:1279-1280`). |
+| S2-02 | `frametrace/gui.py:981`, `:1043`, `:1259`, `:1019`, `:1020`, `:1070`; `frametrace/instruments.py:903`, `:827`; `frametrace/theme.py:207`, `:265` | `platform-mapping.md:339` (`theme.px(n)` scales every structural size); `AGENTS.md` section 10, task 3 (125% and 150%) | 12 pixel values on 10 lines skip `px()`. The 2 px accent edge on rail rows, headings and baseline headers (`gui.py:981`, `:1043`, `:1259`) and three offsets that step past it (`:1019`, `:1020`, `:1070`), while `:1271` scales the same edge with `px(2)`. The active tab's 2 px underline (`instruments.py:903`). The hitch marker's dash `(3, 3)` (`:827`). The ttk padding `(8, 5)` of every entry and combobox (`theme.py:207`). The combobox list's scrollbar `arrowsize=10` (`:265`). At 150% the edge and the underline stay 2 px beside a tree step that grows to 24 px, and field text grows by half inside the same 8 by 5 px. | P2 | Wrap each in `px()`, the edge offsets included; size the fields in S2-03. |
+| S2-03 | `frametrace/instruments.py:109-113`; `frametrace/theme.py:201-208` | `design-model.yaml:242-243` (primary button 36 px, `0 16px`), `:363` (input 36 px); `components.md:22-25`, `:76-80` | Buttons: `FlatButton` pads its label 14 by 7 px inside a 1 px ring. With Plex SemiBold at 10 pt (an 18 px line) that is 34 px tall with 15 px from edge to text, against 36 and 16 px; measured under Xvfb, where SemiBold falls back, 33 px. Small buttons are 28 px by the fonts (27 measured) with 11 px sides against 12 (`components.md:25`). Fields: ttk padding 8 by 5 px makes entries and comboboxes 32 px tall with `body_sm` and 31 px with `mono_sm` (measured, Plex Sans and Mono loaded) against 36 px, with 9 px from edge to text against 12. The theme switch (`Segmented`) measures 31 px. | P2 | Size buttons and fields to the model (36 px; 16 and 12 px sides; vertical padding worked out from the font's line height, then scaled), or write 34 and 32 px into the model's Tk block (S1-12) if those are the desktop sizes. |
+| S2-04 | `frametrace/instruments.py:813`, `:836-837`, `:848-855` | `design-model.yaml:161`, `:285`, `:292` (1.5 px); `components.md:663-665`; `platform-mapping.md:332` (`width=1.5`) | The model, the component spec and the Tk sample draw every trace at 1.5 px. The scope draws CH1, the FPS line and REF at `max(2, px(2))` (2 px at 100%, 3 px at 150%) and CH2 and CH3 at `px(1)`. The bloom is a 4 px line mixed 35% into the screen (`instruments.py:854`) where the spec says a 4 px blur at 35%. Tk on Windows can't draw a 1.5 px line, so these are fair choices, but none is written down. | P2 | Write the Tk widths into the model's Tk block and `platform-mapping.md:332` (CH1, FPS and REF 2 px; CH2 and CH3 1 px; bloom a 4 px line at 35%), or draw every channel at one width. |
+| S2-05 | `frametrace/gui.py:4107` (with `:4099-4103`), `:4071` (with `:3945`), `:2350`, `:2352`, `:2356`, `:2408`, `:2434`, `:438-440` (with `frametrace/hotkey.py:55`), `frametrace/gui.py:4357-4358` (with `:1962`, `:2120`, `:2132`) | `SKILL.md:50`, `:85` (every number, identifier and hotkey in Plex Mono); `components.md:741` excepts only digits inside names | Five places set numbers, identifiers or hotkeys in Plex Sans. The top bar's hint is a plain caption label: "in game to start a 100 s capture" (`gui.py:4107`) and "Downloading PresentMon 2.6.0…" (`:4071`, `:3945`). The tab hint is silk: "3 SELECTED · CTRL+G GROUP · DEL · ESC" (`:2350`, specified so at `components.md:792`) and "CTRL+CLICK A SECOND CAPTURE…" (`gui.py:2352`, `:2356`). The verdict says "Press F10 to stop" (`:2408`, `:2434`): `summary.number_runs` (`summary.py:429-433`) won't match digits after a letter, so F10 stays Sans while "100 s" in the same sentence turns mono. The hotkey note is a caption label ("F12 alone is reserved…", `hotkey.py:55`). The text dialog's title and prompt are plain labels: "Rename (3 runs)", "The scene 3 runs benchmarked", "the group of 3 captures". | P2 | Set these through `RichText` or `_rich`; teach `number_runs` the hotkeys (F1 to F24 and modifier chords) or tick them; set the tab hint's count and keys in `mono_xs` beside the silk words, or draw keys as `KeyCap`s as the top bar does. |
+| S2-06 | `frametrace/gui.py:1788`, `:1890`, with `:100-110`, `:1975-1977` | `AGENTS.md:203-204` (a label someone reads is `text3` or stronger); WCAG 1.4.3 | Two menu entries that carry information are drawn disabled, so `Menu.dim()` paints them `text4`: the multi-selection menu's title "3 selected · 5 runs" (`gui.py:1788`, a "disabled title" in `components.md:792`), and under Measure against ▸ the baseline the rows already have, "✓ Shadows medium", disabled because picking it again does nothing (`gui.py:1890`). `text4` on `surface1` is 2.88:1 in dark and 2.05:1 in light. WCAG excuses inactive controls, but these are read as a heading and as the current value. | P2 | Make the title a normal entry with no command, coloured `text2`, or drop it (the tab hint shows the count). Keep the current baseline enabled, with its tick and a command that does nothing. |
+| S2-07 | `frametrace/instruments.py:1127`; `frametrace/gui.py:723`; `frametrace/instruments.py:411-412`, `:475-507` | Principle 1 (`SKILL.md:24`); `AGENTS.md:200`; `tokens.md:134`, `:165` (`accent_subtle` is for accent tags) | Three yellows in the code are in no spec. The wordmark's trace glyph is drawn in `ch1` (`instruments.py:1127`), so the top bar shows two yellow marks (glyph and Start capture) before any capture. Selected text in the report and in every `RichText` gets an `accent_subtle` ground (`gui.py:723`, `instruments.py:411-412`), a token meant for accent tags. `instruments.Progress` fills a bar with `accent` (`:506`), but nothing creates one: the recording line is drawn by `gui.py:4116-4125`. | P2 | Decide whether the wordmark's glyph counts as the trace and say so in principle 1, or draw it in `text1`. Select text on `surface2`, as the report's inactive selection already does (`gui.py:724`). Delete `Progress`. |
+| S2-08 | `frametrace/gui.py:1776` (with `:1723`), `:1787-1788`, `:1814`, `:1822-1823`, `:1913`, `:1918`, `:1996`; `:1978` | `SKILL.md:85` | Context menus set counts and shortcuts in their one font, `body_sm` Plex Sans (`gui.py:1978`): "Delete (5 runs)…", "3 selected · 5 runs", "Delete 5 runs…" with Del, "New group…" with Ctrl+G, "Measure the rest of … against it (4)", "Release the baseline (2 rows …)", "Delete all 12 captures…". A Tk menu has one font for every entry and accelerator. | P3 | Name native menus as an exception in `SKILL.md` and the model's Tk block, or drop the counts from menu labels (the tab hint and the delete banner carry them). |
+| S2-09 | `frametrace/gui.py:2888`, `:2931` | `AGENTS.md:203-204` | The arrow between old and new values in System changes and In-game settings changed is `text4`: 2.88:1 in dark and 2.05:1 in light on `surface1`. It reads "changed to", and it is not disabled text, a placeholder or an empty marker. | P3 | `text3`, or keep `text4` under S1-03's wording, which allows decorative separators. |
+| S2-10 | `frametrace/instruments.py:777-780`, `:786-789`, `:875-879`, `:353-355` | `components.md:651` (readout sub-line: caption, 12 px, mono), `:670` (scope axis: mono caption) | The scope's axis and time labels, the worst hitch's label and the readout's sub-line use `mono_xs` (8 pt, 10.7 px); the specs say caption size, 12 px (`mono_sm`). S1-21 found 10 px in the app-screen proof. | P3 | Use `mono_sm`, or write `mono_xs` into those specs once S1-11 names the role. |
+| S2-11 | `frametrace/gui.py:3000-3003` | `design-model.yaml:307` (A in `text2`) | Compare's delta rows set capture A's value in `text3`; the model's `delta_row` says `text2`. Both pass on `surface1` (`text3` 4.94:1 dark, 4.92:1 light). | P3 | Make them agree. `text3` reads as "the older run", so changing the model may be the better fix. |
+| S2-12 | `frametrace/theme.py:3-6`, `:24-45`; `tests/test_gui_parts.py:203-207` | hue Phase 7 (one source of truth) | `theme.py` says its values come from the model, and today all 56 match, but nothing checks it: the only palette test compares key sets and the mode-fixed values. A model change can leave the window behind with every test green. | P3 | A test that resolves the model's colour tokens and compares them with `DARK` and `LIGHT` (and `TYPE` with the Tk block once S1-12 adds it). PyYAML isn't a dev dependency (`pyproject.toml:23`): read the flat subset by hand, or ask Melvin before adding it. |
+| S2-13 | `frametrace/theme.py:76`; `platform-mapping.md:324-325`, `:328` | hue Phase 8 (platform mapping matches the model and the code) | `platform-mapping.md:324-325` shows the Tk constants as `SPACE` with `3xl` 64 and `4xl` 96, plus a `RADIUS` dict. `theme.py:76` stops at `2xl` and has no `RADIUS`; every corner is square (0 px), which `platform-mapping.md:328` allows. | P3 | Make them agree: add `3xl`, `4xl` and `RADIUS` to `theme.py`, or say in `platform-mapping.md` that the window draws 0 px corners and keeps no radius constant. |
+| S2-14 | `frametrace/theme.py:58-75`, `:109-111` | hue section 3, Type Scale (every token used, tracking specified) | `display` (30 pt) is defined, but no widget uses it. Tk has no letter-spacing: `track()` gives silk labels their 0.08em, but display's -0.02em, heading's -0.01em, caption's 0.01em and the tag's 0.04em (`design-model.yaml:150-155`, `:369`) are not applied. Whole points move subheading, body and label 0.3 to 0.7 px from the model, which is fine at this size. | P3 | Record in the model's Tk block (S1-12) which roles lose their tracking, and drop `display` or mark it as reserved. |
+
+### Stage 1 findings in the code
+
+Where stage 1 findings reach the window. Not counted again.
+
+| Stage 1 | Code | What the code does |
+|---|---|---|
+| S1-01 (P1) | `frametrace/instruments.py:131-138` | Primary hover is `accent_hover`: light mode turns Start capture (`frametrace/gui.py:357-358`) and the text dialog's Save (`:4376`) brass #5E4800 under #141413 text (2.11:1). Correction to S1-01: Copy report is a secondary button (`:694`), so it doesn't change. |
+| S1-02 (P1) | `frametrace/gui.py:990`, `:992`, `:996` (ground `:976`); `:1064`, `:1066` (`:1040`, `:1078`); `:1266`, `:1330-1331`, `:1335`, `:1340-1341`, `:1346`, `:1355` (`:1252`, `:1363`); `:3324`, `:3332`, `:3346`, `:3358`, `:3373`, `:3378` (`:3382`) | `text3` on `surface2` (4.45:1 dark, 4.35:1 light): a heading's metric, count and GROUP while its profile shows; BASELINE and its count while the header is hovered or its page shows; a bundle's runs, changes, BASE, SAME values, dim values and ×N on a selected or hovered row; the baseline page's runs, changes, keys and words on hover. |
+| S1-03 (P1) | placeholders `frametrace/gui.py:417-419`, `:467`, `:688` (drawn at `frametrace/instruments.py:1083`); empty markers `instruments.py:349`, `:382-385`, `gui.py:854`, `:1337`; unknown values `gui.py:3135` | `text4` on `background` and `surface1`: 3.12:1 and 2.88:1 in dark, 2.28:1 and 2.05:1 in light. |
+| S1-04 (P1) | `frametrace/gui.py:3484-3488`, `:3550-3556` (profile changes in `success` or `warning`), `:3645-3659` (Runs warnings in `warning`) | In light mode on `surface1`: success 4.49:1, warning 4.40:1, under 4.5:1. The hotkey note (`gui.py:438-440`, 4.89:1 on `background`) and the report's markers (`:736-737`) pass. |
+| S1-06 (P2) | `frametrace/instruments.py:947` (tab underline); `frametrace/gui.py:1257-1259` (selected row's edge), `:981`, `:1043` (heading and baseline header while their page shows), `:1464`, `:1473` (drop target name and ring), `:4125` (recording line), `:781`, `:799`, `:2673` (CH1 swatches on the Average tile, the FPS and CH1 chips and Compare's B) | At rest the Summary shows the trace, Start capture, the active tab's underline, the selected row's edge and three CH1 swatches; with S2-07's glyph that is seven yellow marks, against one per screen (`AGENTS.md:200`). |
+| S1-09 (P2) | `frametrace/instruments.py:21`; `frametrace/gui.py:2275-2276` | The info lamp is `text3`; an info banner is `surface1` with a `text3` edge. Both follow S1-09's proposed fix already. |
+| S1-10 (P2) | `frametrace/theme.py:31` | `screen_text` and `hitch` live only in `theme.py`. |
+| S1-11 (P2) | `frametrace/theme.py:66-71`, `:73-74` | Eight roles outside the model, listed in the type diff. |
+| S1-12 (P2) | `frametrace/theme.py:58-75`; `frametrace/instruments.py:109` | The point sizes. Buttons are frames padded 14 by 7 px, not the `Primary.TButton` (16, 7) in `platform-mapping.md:293-311`: that sample is not the shipped code. |
+| S1-15 (P2) | `frametrace/gui.py:514` (7 px grip), `:391`, `:1113` (10 px chevrons), `:2376` (tag padding 7 px), `:4356` (dialog padding 20 and 18 px), `:4359` (prompt gaps 6 and 14 px) | The off-scale component values `components.md` specifies, as shipped. |
+| S1-22 (P2) | `frametrace/gui.py:345` | The top bar is 52 px, as the app-screen proof; `components.md:148` says 48. |
+| S1-23 (P2) | `frametrace/theme.py:201-208` | Fields measure 31 to 32 px with 9 px sides (S2-03). |
+| S1-24 (P2) | `frametrace/gui.py:2375-2377` | Header tags: `mono_xs` 400 at 10.7 px, padding 7 by 3 px, no tracking, 20 px tall by the fonts: a fourth variant. |
+| S1-31 (P2) | `frametrace/instruments.py:79`, `:168` | The key cap's edge on the primary button mixes 35%. |
+| S1-33 (P2) | `frametrace/gui.py:799`, `:803`, `:865` | Chips `CH1 FRAME`, `CH2 GPU`, `CH3 CPU`; title `FPS AND FRAME TIME` or `FRAME TIME`. |
+| S1-35 (P2) | `frametrace/gui.py:4276-4297` | A copy confirms for 2 s in a box in the action row (lamp, "Report copied to the clipboard.", mono character count), not a floating toast. |
+| S1-37 (P2) | `frametrace/gui.py:405`, `:426`, `:444`, `:460` | The rail's keys are `body_sm` in `text2`. |
+
+### Inventory: off-grid padding and gaps (S2-01)
+
+Every off-grid literal used as padding or a gap, by value. ×2: two on one line.
+
+| px | Count | Where (files in `frametrace/`) |
+|---|---|---|
+| 12 | 43 | `gui.py` 353, 385, 480, 707, 794, 806, 811, 978, 2284, 2288, 2290 ×2, 2372, 2511, 2600, 2679, 2714, 2761, 2764, 2788, 2794, 2806, 2811, 2825, 2842, 2862, 2900, 2943, 2945, 3018 ×2, 3119, 3233, 3243, 3456, 3532, 3557, 3598, 3650, 3659, 4285; `instruments.py` 336, 624 |
+| 1 | 2 | `gui.py` 3376; `instruments.py` 83 |
+| 3 | 9 | `gui.py` 870, 2377, 2772; `instruments.py` 352, 410, 765 ×2, 883 ×2 |
+| 5 | 12 | `gui.py` 987, 1072, 1333, 1342, 2740, 2748, 2842, 3476, 3486, 3551; `instruments.py` 83; `theme.py` 207 |
+| 6 | 44 | `gui.py` 453, 475, 490, 801, 872, 984, 1034, 1267, 1277, 1327, 1357, 2234, 2378, 2462, 2528, 2532, 2679, 2736, 2747, 2774, 2775, 2998, 3021, 3215, 3286, 3289, 3309 ×2, 3333, 3336, 3338, 3347, 3357, 3376, 3456, 3487, 3613, 3636, 4359; `instruments.py` 344, 778, 876 ×2; `theme.py` 308 |
+| 7 | 8 | `gui.py` 870, 2376, 2771, 2881, 2922, 4286; `instruments.py` 109, 787 |
+| 9 | 2 | `gui.py` 3369; `instruments.py` 1095 |
+| 10 | 29 | `gui.py` 496, 654, 662, 707, 794, 811, 842, 978, 1327, 2532, 2732, 2761, 2825, 2830, 2868, 2882, 2911, 2923, 3472, 3476, 3546, 3551, 3607, 4289, 4293; `instruments.py` 109, 118, 230, 348 |
+| 11 | 3 | `gui.py` 496, 993, 1067 |
+| 14 | 16 | `gui.py` 349, 385, 725, 759, 761, 2520, 2732, 2867, 2910, 3203, 3206, 3466, 3544, 4359; `instruments.py` 109, 624 |
+| 17 | 1 | `gui.py` 2284 |
+| 18 | 2 | `gui.py` 654, 4356 |
+| 20 | 5 | `gui.py` 348, 3219, 3614, 3631, 4356 |
+
+### Count
+
+| Severity | Findings |
+|---|---|
+| P1 | 0 |
+| P2 | 7 |
+| P3 | 7 |
+
+No new P1: the contrast failures in the code are stage 1's S1-01 to S1-04, all four live in the
+window (see "Stage 1 findings in the code"). The biggest new item is S2-01: spacing never goes
+through `theme.py`, and 176 literals sit off the grid. S2-05 and S2-06 are the user-visible
+rule breaks: hotkeys and counts in Plex Sans, and two menu entries people read drawn in
+`text4`.
