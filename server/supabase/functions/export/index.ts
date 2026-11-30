@@ -13,6 +13,14 @@
 //   -> {"ok": true, "acked": n}
 //   Marks rows exported (only if they didn't change since the pull). With csv_archive, the CSV
 //   now lives in a release asset of the dataset, so it's removed from the bucket.
+//
+// {"action": "done", "notify": "daily" | "always" | "test" | "none", "run": "<run URL>",
+//  "event": "<GitHub event>", "pulled": n, "acked": n, "pushed": bool, "stats": {stats.json}}
+//   -> {"ok": true, "release": id, "ari": "sent" | "already today" | "not set up" | "off",
+//       "aggregate": bool}
+//   The run has published the data branch. frametrace_release_done (migration
+//   20261130000001) records it and, once a day ("daily") or every time ("always", "test"),
+//   wakes Ari's "Frametrace data ready" routine on Grok Bot with the body built here.
 
 import { createRemoteJWKSet, jwtVerify } from "npm:jose@5";
 import { admin, PUBLIC_KEY_LEN, readJson, reply } from "../_shared/common.ts";
@@ -103,5 +111,81 @@ Deno.serve(async (req) => {
     return reply({ ok: true, acked });
   }
 
-  return reply({ error: "action must be pull or ack" }, 400);
+  if (body.action === "done") {
+    const notify = NOTIFY.includes(body.notify as string) ? (body.notify as string) : "none";
+    const run = typeof body.run === "string" && body.run.startsWith(RUN_PREFIX)
+      ? body.run.slice(0, 200)
+      : null;
+    const count = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 ? v : null);
+    const stats = body.stats && typeof body.stats === "object" && !Array.isArray(body.stats)
+      ? (body.stats as Record<string, any>)
+      : {};
+    const pulled = count(body.pulled);
+    const { data, error } = await db.rpc("frametrace_release_done", {
+      p: {
+        notify,
+        run,
+        event: typeof body.event === "string" ? body.event.slice(0, 40) : null,
+        pulled,
+        acked: count(body.acked),
+        pushed: typeof body.pushed === "boolean" ? body.pushed : null,
+        stats,
+        ari: ariBody(notify, run, pulled as number | null, stats),
+      },
+    });
+    if (error) return reply({ error: "could not record the release" }, 500);
+    return reply({ ok: true, ...(data as Record<string, unknown>) });
+  }
+
+  return reply({ error: "action must be pull, ack or done" }, 400);
 });
+
+const NOTIFY = ["daily", "always", "test", "none"];
+const RUN_PREFIX = `https://github.com/${REPOSITORY}/actions/runs/`;
+
+/** "cs2 71 (Dust Benchmark 55, Mirage Benchmark 9, untagged 7); forzahorizon6 9 (untagged 9)" */
+function perGame(stats: Record<string, any>): string {
+  const games = stats.by_game && typeof stats.by_game === "object" ? stats.by_game : {};
+  return Object.entries(games as Record<string, any>)
+    .map(([game, g]) => {
+      const parts = Object.entries(g?.benchmarks ?? {}).map(([tag, n]) => `${tag} ${n}`);
+      if (g?.untagged) parts.push(`untagged ${g.untagged}`);
+      return `${game} ${g?.captures ?? 0}` + (parts.length ? ` (${parts.join(", ")})` : "");
+    })
+    .join("; ")
+    .slice(0, 600);
+}
+
+/** The JSON body Ari's "Frametrace data ready" routine receives. */
+function ariBody(
+  notify: string,
+  run: string | null,
+  pulled: number | null,
+  stats: Record<string, any>,
+) {
+  const at = new Date().toISOString().slice(11, 16);
+  const dataset = perGame(stats);
+  const test = notify === "test";
+  const force = notify === "always";
+  const message = test
+    ? `Frametrace wake test (export run ${run ?? "unknown"}). Reply "Frametrace wake received" ` +
+      "with the run URL; don't start the chain."
+    : `Frametrace data ready: the export finished at ${at} UTC with ${pulled ?? "?"} new ` +
+      `submissions. Dataset (github.com/${REPOSITORY}, branch data): ${stats.captures ?? "?"} ` +
+      `captures, ${stats.comparisons ?? "?"} comparisons; ${dataset}. Run: ${run ?? "unknown"}. ` +
+      (force
+        ? "Melvin forced this release: run today's chain again, even if it already ran today."
+        : "Start today's chain.");
+  return {
+    message,
+    run,
+    new_rows: pulled,
+    dataset: {
+      captures: stats.captures ?? null,
+      comparisons: stats.comparisons ?? null,
+      games: dataset,
+    },
+    test,
+    force,
+  };
+}

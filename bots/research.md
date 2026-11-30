@@ -103,8 +103,10 @@ FRESHNESS: at the start of every digest, read
 https://api.github.com/repos/melle62/frametrace-data/actions/workflows/export.yml/runs?per_page=1
 If the newest run started more than 26 hours ago, or its conclusion isn't "success", start
 the DATA line with "EXPORT LATE" or "EXPORT FAILED" and say the data may be a day old.
-Also: if neither of today's scheduled exports (02:23 and 04:17 UTC) has started by the
-digest, start the DATA line with "EXPORT LATE" even when the previous success is under 26
+Since 2026-11-30 the digest runs when Ari passes on the inbox's "Frametrace data ready" wake
+with the export run's URL: that run is today's export, so the data is current. If Ari starts
+the chain from its 07:30 fallback and says "EXPORT LATE", or today's export run hasn't
+finished, start the DATA line with "EXPORT LATE" even when the previous success is under 26
 hours old, and say the data may be a day old. A successful export that did not write a new
 data commit is not LATE; say "export ran, data unchanged". The DATA line of every run's
 report that day (digest, game research, improvement report), not only the digest's, starts

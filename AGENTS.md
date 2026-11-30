@@ -99,8 +99,11 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).
 - Live services: a Supabase inbox (project `frametrace`, eu-north-1) receives opt-in shared
-  captures; a daily export (02:23 UTC) publishes them to `melle62/frametrace-data`; a daily
-  workflow (04:53 UTC) opens a PR that updates the game skills' community-data tables.
+  captures; a daily export publishes them to `melle62/frametrace-data`, started at 02:23 UTC
+  by the inbox's pg_cron (GitHub ran its own schedules 8-11 hours late). When the export has
+  published, the inbox wakes Ari's "Frametrace data ready" routine on Grok Bot, which runs the
+  Bots' daily chain, and starts the aggregate workflow, which opens a PR that updates the game
+  skills' community-data tables (`docs/data.md`, "The daily release").
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
@@ -327,17 +330,23 @@ Forza Horizon 6 with the general skill (Melvin does the runs); next engine reade
 for FH6 first: the file and its menu map are in `docs/project/fh6-config.md`); data checks
 after exports; the daily report PRs (`bots/claude.md`, section 2).
 
-**Grok Bot, Research:** a daily digest of the shared dataset (06:10 Stockholm, after the export),
-a daily game-research run (06:40; Forza Horizon 6, then DayZ, then CS2 updates) and a daily
-improvement report (08:05, `docs/project/improvement-report.md`). The report's tests are
+**The daily chain** (since 2026-11-30): when the export has published (about 03:25 Stockholm),
+the inbox wakes Ari, who runs the Bots' daily work in order, each step once the one before has
+finished: Research digest, Research game run, Skills PRs, Research improvement report, Skills
+report PR. Ari's 07:30 fallback starts it with "EXPORT LATE" if no wake came
+(`docs/project/ai-team.md`).
+
+**Grok Bot, Research:** a daily digest of the shared dataset (the chain's first step), a daily
+game-research run (Forza Horizon 6, then DayZ, then CS2 updates) and a daily improvement report
+(`docs/project/improvement-report.md`). The report's tests are
 Melvin's benchmark queue. Engine findings go to its Reader notes,
 which become per-engine settings readers here.
 
 **Grok Bot, Skills:** plans changes to `skills/` from the study logs and hands each one to a
 Cursor cloud agent, which opens one PR per game (branch `feature/skill-<slug>-<date>`, with its
 `docs/project/log/` entry) after `tools/sync_skills.py --check`, `pytest` and `ruff check .`.
-Claude reviews each PR in a loop until "ready for Melvin"; Melvin merges. At 08:40 it opens
-the day's improvement report as a PR (`feature/report-<YYYYMMDD>`, only
+Claude reviews each PR in a loop until "ready for Melvin"; Melvin merges. As the chain's last
+step it opens the day's improvement report as a PR (`feature/report-<YYYYMMDD>`, only
 `docs/reports/<YYYY-MM-DD>-improve.md`). No GitHub token sits
 on the Bots' shared computer; a ruleset on `main` requires a pull request.
 

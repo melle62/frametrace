@@ -1,11 +1,13 @@
 name: Aggregate dataset
 
-# Daily, after the dataset's export (02:23 and 04:17 UTC): read the shared dataset, score it, and update the game skills' Community data
+# Daily, after the dataset's export: the inbox dispatches this when the day's first release has
+# published (docs/data.md, "The daily release"); the schedule below is a fallback. Read the
+# shared dataset, score it, and update the game skills' Community data
 # tables. Opens a PR when a table changed (never pushes to main). Needs "Allow GitHub Actions
 # to create and approve pull requests" in Settings → Actions → General.
 on:
   schedule:
-    - cron: "53 4 * * *" # every day 04:53 UTC
+    - cron: "53 4 * * *" # every day 04:53 UTC, fallback
   workflow_dispatch:
 
 permissions:

@@ -26,7 +26,7 @@ off as advice candidates.
 
 ## After
 
-- Next morning: the 06:10 digest lists the new pairs; the aggregate PR (04:53 UTC daily) adds
+- Next morning: the digest (first step of Ari's chain) lists the new pairs; the aggregate PR adds
   counted ones to the community table; the improvement report's follow-up checks them off.
 - FH6 runs wait for the ForzaTech settings reader: without settings read on both runs, no pair
   is comparable.

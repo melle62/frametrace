@@ -1,6 +1,6 @@
 # The AI team (Grok Bots + Claude)
 
-State on 2026-11-29. AGENTS.md (sections 9 and 10) has the rules every AI follows; `bots/` has
+State on 2026-11-30. AGENTS.md (sections 9 and 10) has the rules every AI follows; `bots/` has
 each AI's standing instructions; this doc says who does what, the schedules and how work
 moves. Setup history with every paste-in message: the Project artifact
 [Grok Bot setup: Frametrace Research Bot](https://claude.ai/artifact/BrrBme2vQq4CfcEAfBW8xF).
@@ -14,6 +14,8 @@ moves. Setup history with every paste-in message: the Project artifact
   reviews Skills Bot PRs, works the daily report PRs and finishes Claude's own PRs.
 - **Ari** (Melvin's chief-of-staff Grok Bot): sets up and checks the Frametrace Bots'
   routines for Melvin. It can't add a routine to another Bot itself; it asks that Bot to.
+  Since 2026-11-30 it runs the **daily chain** (below) when the inbox wakes its routine
+  "Frametrace data ready".
 - **Grok Bot, Frametrace Research** (shared cloud computer): reads the dataset
   (`melle62/frametrace-data`, branch `data`), the repo and the web; never writes online. Keeps
   one study log per game under `/workspace/frametrace/research/`, every line tagged measured
@@ -76,17 +78,32 @@ Prompt history: v1 posted two reviews per commit; v2 re-checked before posting; 
 
 ## Schedules (daily; Melvin works on Frametrace daily)
 
+Since 2026-11-30 the morning work is one chain that starts when the data is ready, not five
+clock times (Melvin's ask: GitHub started the exports 8-11 hours late, so the Bots read the
+previous afternoon's data). How the release works: `docs/data.md`, "The daily release".
+
 | Stockholm time | Who | What |
 |---|---|---|
-| 03:23 and 05:17 | GitHub (frametrace-data) | export to the dataset (02:23 + 04:17 UTC; GitHub may run them hours late) |
-| 05:53 | GitHub (frametrace) | aggregate PR: community-data tables (`aggregate.yml`, 04:53 UTC) |
-| 06:10 | Research | digest of the dataset, with the FRESHNESS check |
-| 06:40 | Research | one game forward + a proven-settings pass (may start 15 min late) |
-| 07:40 | Skills | PRs for anything new that's ready |
-| 08:05 | Research | improvement report → `/workspace/frametrace/research/reports/` |
-| 08:40 | Skills | opens today's report as a PR (`feature/report-<YYYYMMDD>`) |
+| 03:23 (retry 04:23) | Supabase → GitHub (frametrace-data) | pg_cron dispatches the export (02:23 UTC); about 2 min later the data branch is current |
+| right after | Supabase | the export's `done`: wakes Ari's "Frametrace data ready" routine (once a day) and dispatches the aggregate PR (`aggregate.yml`) |
+| right after the wake | Ari | the chain, each step once the one before has finished: |
+| | a. Research | digest of the dataset, with the FRESHNESS check |
+| | b. Research | one game forward + a proven-settings pass |
+| | c. Skills | PRs for anything new that's ready |
+| | d. Research | improvement report → `/workspace/frametrace/research/reports/` |
+| | e. Skills | opens today's report as a PR (`feature/report-<YYYYMMDD>`) |
+| 07:30 | Ari | fallback: if the chain hasn't started today, start it and tell Research "EXPORT LATE" |
+| 05:17, 05:53 | GitHub | fallback schedules for the export and the aggregate (a late run is idle; Ari is woken at most once a day) |
 | on PR events, and hourly 08:53-22:53 | Claude | "Frametrace PRs" (`bots/claude.md`) |
 | on a Claude review (or hourly 08:15-23:15) | Skills | apply the review |
+
+Ari's routine "Frametrace data ready" (webhook trigger; set up from Melvin's message of
+2026-11-30): the body has `message`, `run` (the export run's URL), `new_rows`, `dataset`
+(counts per game and benchmark), `test` (only confirm "Frametrace wake received") and `force`
+(Melvin forced the release: run the chain again even if it ran today). The chain runs at most
+once per Stockholm day otherwise; a failed step is noted and the chain goes on; Ari ends with
+one line per step. Its URL and key live only in Supabase Vault (`ari_webhook_url`,
+`ari_webhook_key`).
 
 Grok Bot and Cursor cloud agents share one weekly usage pool on the X Subscription.
 
@@ -111,7 +128,8 @@ Grok Bot and Cursor cloud agents share one weekly usage pool on the X Subscripti
 - **GitHub schedules run late:** the 02:23 UTC export ran at 11:02 UTC on 2026-11-27; on
   2026-11-29 neither scheduled export had started by the 06:10 digest (the run started
   10:41 UTC). Since PR #26, `bots/research.md` FRESHNESS says "EXPORT LATE" when neither of
-  the day's exports has started by the digest.
+  the day's exports has started by the digest. Both started 8-11 hours late every day through
+  2026-11-30, so since then the inbox starts the export and the export wakes Ari's chain.
 
 ## Open
 
