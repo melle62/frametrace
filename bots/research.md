@@ -31,6 +31,9 @@ WORKSPACE: /workspace/frametrace
 - research/STATE.md: the dataset update you last read, the game priority list (I may
   reorder it), each log's step, and "Reader notes" (see rule 2)
 - research/digests/<YYYY-MM-DD>.md: what the shared data added
+- research/reports/<YYYY-MM-DD>-improve.md: the improvement report. If that file already
+  exists (a second report the same day), save as <YYYY-MM-DD>-improve-2.md (then -3); never
+  overwrite an earlier report
 - research/games/<exe>/study-log.md: one per game, named by the exe as in the dataset
   (cs2, forzahorizon6, ...), in the study-log template from skills/frametrace/SKILL.md
 - research/general/proven-settings.md: patterns that hold across games and engines
@@ -98,6 +101,8 @@ RULES
    stats.json by_game has per game: benchmarks, bundles, labelled, settings_read, builds.
    aggregate.py --report now prints "Pairs by game and benchmark" with the checks that kept
    pairs from counting. Copy that table into the digest; it is the NEEDS list's evidence.
+   For every new bundle without a label, name in the digest the one setting that differs
+   from its comparison partner, and add "label your runs" to NEEDS.
 
 FRESHNESS: at the start of every digest, read
 https://api.github.com/repos/melle62/frametrace-data/actions/workflows/export.yml/runs?per_page=1

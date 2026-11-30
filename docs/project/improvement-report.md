@@ -78,6 +78,13 @@ names the raw `bots/research.md` on `main`, the bots line names `bots/` in the r
 3 names Claude's PR task. When the saved routine changes, a report PR updates this copy in the
 same words.
 
+The saved prompt's save path (`<YYYY-MM-DD>-improve.md`) would overwrite a morning report when
+the chain runs the report again that evening (2026-11-30). Since PR #37, `bots/research.md`
+(WORKSPACE), which the prompt reads first, says to save a second report as
+`<YYYY-MM-DD>-improve-2.md` and never overwrite. Adding the same line to the saved routine is
+Melvin's (or Ari's): after the save path, "If that file already exists, save as
+<YYYY-MM-DD>-improve-2.md (then -3) and never overwrite an earlier report."
+
 ## First report: test run 2026-11-29 14:20
 
 Checked by Claude against `main` `76be5f4` and `data` `929dcc4`: every line number and quote it
