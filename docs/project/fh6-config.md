@@ -8,7 +8,10 @@ screenshots from the same day: every menu value matches.
 
 - **Path (Steam):** `%LOCALAPPDATA%\ForzaHorizon6\LocalStorage_Shared\ForzaUserConfigSelections\UserConfigSelections`
   (no extension; PCGamingWiki and a Steam guide give the same path). The folder name is the exe
-  stem (`forzahorizon6`) in different letter case. Xbox app / Microsoft Store path: unknown.
+  stem (`forzahorizon6`) in different letter case. Xbox app / Microsoft Store path: unknown
+  (the Research Bot is looking, 2026-11-30: unverified). A reader that only looks under
+  `%LOCALAPPDATA%\ForzaHorizon6` would miss Store installs, so it must say "not found" there,
+  never "no settings".
 - **Format:** XML, `<UserConfig Version="52">` with two parts:
   - `<selections>`: one `<option id="…" value="N"/>` per menu setting. N looks like the position
     in the menu's option list (0 = Off or the lowest). These are the menu choices.
