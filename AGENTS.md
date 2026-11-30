@@ -72,8 +72,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   and CPU busy fill the frame-time pane). Checked on the dev PC (2026-11-30, Claude through
   the desktop app, 100%, 1440p, real Plex): both panes and their labels, the chips, Compare
   with real CS2 captures, dark and light. README images taken on the dev PC (1200 × 960,
-  `tools/window_shots.py docs/images --readme`; this Linux Tk can't load Plex). Not checked on
-  Windows yet: 125% and 150%, the visible-channel fit (added after that check).
+  `tools/window_shots.py docs/images --readme`; this Linux Tk can't load Plex). The
+  visible-channel fit checked by Melvin. Not checked on Windows yet: 125% and 150%.
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).
