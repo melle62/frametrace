@@ -401,21 +401,32 @@ def _name(setup: Setup, before: Setup | None) -> None:
         kind = "settings" if changes else "system" if setup.changes else "time"
     else:
         setup.changes, kind = [], "first"
-    if setup.label:
+    change = None
+    if kind in ("settings", "system"):
+        key, va, vb = setup.changes[0]
+        if kind == "settings":
+            key = short_key(key, [k for k, _ in _settings(first)])
+        more = f" +{len(setup.changes) - 1} more" if len(setup.changes) > 1 else ""
+        change = f"{key} {va} → {vb}{more}"
+    if setup.label and setup.label != change:  # a label that is the change reads as the change
         setup.name, setup.kind = setup.label, "label"
         return
     if prev is None and setup.benchmark:
         setup.name, setup.kind = setup.benchmark, "benchmark"
         return
     setup.kind = kind
-    if kind in ("settings", "system"):
-        key, va, vb = setup.changes[0]
-        if kind == "settings":
-            key = short_key(key, [k for k, _ in _settings(first)])
-        more = f" +{len(setup.changes) - 1} more" if len(setup.changes) > 1 else ""
-        setup.name = f"{key} {va} → {vb}{more}"
-    else:  # the first row, or nothing changed: when it was captured
-        setup.name = summary.when(first["capture"].get("started"))
+    # the change, or for the first row (or when nothing changed) when it was captured
+    setup.name = change or summary.when(first["capture"].get("started"))
+
+
+def auto_label(setup: Setup) -> str | None:
+    """The label a bundle is saved with when the user makes it: the one change it is named
+    after, so the name travels with its runs and the shared data. None when the bundle has a
+    label, its runs differ, or its name isn't one change."""
+    one = setup.kind in ("settings", "system") and len(setup.changes) == 1
+    if setup.is_bundle and setup.parent is None and not setup.label and not setup.mixed and one:
+        return setup.name
+    return None
 
 
 def _differences(runs: list[Capture]) -> list[tuple[str, str, str]]:

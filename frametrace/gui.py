@@ -1771,11 +1771,20 @@ class App:
         changes.append((folders, {"bundle": bundle, "group": group, "baseline": layer}))
         self.toggle_bundle(bundle, True)
         self._write_user(changes)
+        self._open_bundle(bundle)
+
+    def _open_bundle(self, bundle: str) -> None:
+        """Select a bundle just made or added to. Without a label it is saved with the one
+        change it is named after (feed.auto_label), so the name stays with its runs."""
         found = next(
             (r for h in self.feed for r in h.setups if r.bundle == bundle and r.is_bundle), None
         )
-        if found:
-            self.select(found.key, add=False)
+        if found is None:
+            return
+        name = feed.auto_label(found)
+        if name:
+            self._write_user([(found.folders, {"label": name})])
+        self.select(found.key, add=False)
 
     def unbundle(self, s: feed.Setup) -> None:
         """A bundle back to single runs (each keeps its baseline), or a run out of its bundle."""
@@ -1952,11 +1961,7 @@ class App:
         changes.append((folders, {"bundle": bundle, "group": group, "baseline": layer}))
         self.toggle_bundle(bundle, True)
         self._write_user(changes)
-        found = next(
-            (r for h in self.feed for r in h.setups if r.bundle == bundle and r.is_bundle), None
-        )
-        if found:
-            self.select(found.key, add=False)
+        self._open_bundle(bundle)
 
     def move_rows_to(self, rows: list[feed.Setup], group: str | None) -> None:
         """Move rows to a group (None: back under their games). A bundle moves whole; a run
