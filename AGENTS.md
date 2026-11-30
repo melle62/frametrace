@@ -26,7 +26,7 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #33 (merged 2026-11-30). `pytest` on Linux: 166 pass, 12 skip (Tk and
+- `main` has PR #35 (merged 2026-11-30). `pytest` on Linux: 166 pass, 12 skip (Tk and
   Windows-only); with a display (`xvfb-run`) 177 pass, 1 skip; on the dev PC's Python 3.15
   177 pass, 1 skip.
 - The captures list (`feed.py`): one row per run, named after what changed from the row

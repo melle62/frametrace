@@ -5,11 +5,12 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-11-30):** alpha. `main` = PR #33 (`44a6b04`, the design audit). No open PRs.
+**Status (2026-11-30):** alpha. `main` = PR #35 (`d120ce2`, the release hook). Open: PR #36
+(CS2 skill: one-change costs, in Claude's review loop) and PR #37 (the evening report).
 `pytest` on Linux: 166 pass, 12 skip; with a display 177 pass, 1 skip; on the dev PC's Python
 3.15 177 pass, 1 skip. CI on Python 3.10 and 3.13.
-Dataset `data` `5844d02` (2026-11-30 15:29 UTC): 80 captures (71 CS2, 9 Forza Horizon 6), 27
-comparisons, 1 trusted contributor (Melvin), 8 usable one-change pairs (CS2, Dust Benchmark).
+Dataset `data` `dc72777` (2026-11-30 19:42 UTC): 80 captures (71 CS2, 9 Forza Horizon 6), 28
+comparisons, 1 trusted contributor (Melvin), 9 usable one-change pairs (CS2, Dust Benchmark).
 
 ## Docs
 
@@ -130,7 +131,8 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
   Boost: PC latency median 7.25 / 6.83 / 6.30 ms, FPS 430 / 427 / 414.
 - **Discord's Hardware Acceleration** caused the clean/hitchy split (1% low 229 FPS with
   Discord quit, 155 on defaults with hitches ~105 ms apart, 214 with it off).
-- **Measured community pairs** (Dust Benchmark, RTX 4070 Ti SUPER, 2560×1440, 1 person; the
+- **Measured community pairs** (Dust Benchmark, RTX 4070 Ti SUPER, 1 person; CS2 renders
+  1920×1440 stretched on the 2560×1440 display, which the tables name; the
   2026-11-30 aggregation, in the CS2 skill since PR #32), average FPS: MSAA 2X → 4X −4.9%;
   `videocfg_particle_detail` 0 → 2 −2.5% (CPU-side 1% low −10.2%); `videocfg_ao_detail`
   0 → 3 −2.1% (2 runs); High Dynamic Range Quality → Performance +3.0%; Global Shadow Quality
@@ -182,6 +184,16 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 ## Latest changes
 
 Folded in from `docs/project/log/` (newest first):
+
+- 2026-11-30: PR #37 (this report's PR): `bots/research.md` saves a second report the same
+  day as `-improve-2.md` (the evening report would have overwritten the morning one) and has
+  the digest name the changed setting of unlabelled bundles.
+- 2026-11-30: PR #35 (merged): the inbox's pg_cron starts the export at 02:23 UTC (GitHub ran
+  its schedules 8-11 h late) and the export's `done` wakes Ari's chain and the aggregate PR
+  (`docs/data.md`, "The daily release"). Open: Ari moving the Bots' routines into the chain;
+  the GitHub token in Vault expires about 2027-11-30.
+- 2026-11-30: PR #34 (merged): README, handover and AGENTS.md brought up to date after the
+  design audit.
 
 - 2026-11-30: PR #33 (merged), the five-stage design audit: 108 findings; the P1s, P2s and
   docs-line P3s fixed model first (contrast to WCAG AA, every padding on the spacing scale,
