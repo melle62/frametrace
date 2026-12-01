@@ -724,6 +724,16 @@ def test_real_detect_reads_this_pc_without_failing():
     assert all(v is None or isinstance(v, bool) for v in (m.x3d_dual, m.hybrid, m.laptop, m.ssd))
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_real_x3d_probes_read_services_packages_and_the_plan():
+    b = tweaks.WindowsBackend()  # read-only: a service's status, HKCU's subkeys, the plan
+    assert b.service_running("EventLog") is True
+    assert b.service_running("frametrace-no-such-service") is None
+    assert "Microsoft" in (b.reg_subkeys(HKCU, "Software") or [])
+    checks = tweaks.probe_x3d()
+    assert len(checks) == 4 and all(isinstance(words, str) and words for _, words in checks)
+
+
 def test_boot_and_mmagent_and_plan_changes_say_they_need_admin():
     assert Boot("x", "y").admin and MMAgent("PageCombining").admin
     assert PowerPlan(ULTIMATE).admin and Service("x", "a", "b").admin
