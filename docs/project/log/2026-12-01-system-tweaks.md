@@ -15,11 +15,16 @@
   (state, rules, commands, code map, Windows queue), PRIVACY.md, `docs/data.md`, README,
   `docs/project/system-tweaks.md`, the design model (`top_bar`, `tweaks_page`) and
   components.md (section 51).
-- Checked: `pytest` 206 pass, 18 skip; with `xvfb-run` on Python 3.12 (Tk) 223 pass, 4 skip;
+- Checked: `pytest` 211 pass, 21 skip; with `xvfb-run` on Python 3.12 (Tk) 228 pass, 4 skip;
   `ruff check .` clean. New tests: switch and restore of every change kind against a fake
   Windows, the store written before a change, conflicts, states, the restore script, the
   catalog's rules (no security or network setting), the queue's whole run, and the window's
   page and queue. On CI's Windows: a real HKCU round trip on a test key, and read-only power
-  and probe checks. hue's validator not run (the session couldn't run it). On Windows: no.
+  and probe checks. hue's validator passes (0 findings). On Windows: no.
+- Review (Claude's PR task, 2026-12-01): a power setting can no longer be switched again on
+  another plan than the one it was saved for, an added plan isn't removed while a setting
+  saved on it is applied, the queue puts back a tweak Frametrace had already switched by
+  switching it again (Restore undid the user's own switch), and the restore script doubles
+  `%` in saved values. Tests for each.
 - Open: the list in `docs/project/system-tweaks.md` ("Not checked on Windows"), then the
   follow-ups there.

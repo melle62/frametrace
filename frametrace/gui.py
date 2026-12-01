@@ -3413,7 +3413,7 @@ class App:
         q = self.tweak_queue
         step = q.step if q else None
         if step is not None and step.kind == "tweak" and step.tweak in out.get("done", []):
-            step.switched = p["action"] in ("on", "off")
+            step.switched = p["action"] != q.put_back(step.tweak)
             q.save()
         if out.get("ok"):
             self.queue_paused = False
@@ -3489,7 +3489,8 @@ class App:
         runs = int(self.queue_runs_var.get())
         self.settings["queue_runs"] = runs
         save_settings(self.settings)
-        q = testqueue.Queue.plan(ids, states, runs, bench)
+        held = list(tweaks.Store.load().applied)
+        q = testqueue.Queue.plan(ids, states, runs, bench, held)
         if not q.tested:
             why = "; ".join(f"{tweaks.get(t).setting}: {r}" for t, r in q.skipped.items())
             self.tweak_error = f"None of the ticked tweaks can be tested ({why})."
@@ -3510,7 +3511,8 @@ class App:
         self.tweak_queue, self.queue_paused, self.queue_note = None, False, None
         q.drop()
         if step is not None and step.kind == "tweak" and step.switched and step.tweak:
-            self.tweak_action("restore", [step.tweak], doing=f"Putting back {step.tweak}…")
+            back = q.put_back(step.tweak)
+            self.tweak_action(back, [step.tweak], doing=f"Putting back {step.tweak}…")
         else:
             self.render_main()
 
@@ -3571,7 +3573,7 @@ class App:
             self.tweak_action(q.step.target or tweaks.ON, [arg], doing=doing)
         elif action == testqueue.RESTORE:
             doing = q.instruction(action, arg, self.hotkey_var.get())
-            self.tweak_action("restore", [arg], doing=doing)
+            self.tweak_action(q.put_back(arg), [arg], doing=doing)
         elif action == testqueue.RECORD:
             tag = self.benchmark_var.get().casefold().split()
             if tag != q.benchmark.casefold().split():

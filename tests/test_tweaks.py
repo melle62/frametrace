@@ -399,6 +399,47 @@ def test_restore_all_newest_first_and_reconcile(win, store):
 # --- the restore script ------------------------------------------------------------------------
 
 
+def test_a_power_setting_is_not_switched_again_on_another_plan(win, store):
+    tw = tweaks.get("core_parking")
+    tweaks.switch(tw, True, win, store)  # saved for Balanced
+    tweaks.switch(tweaks.get("power_plan_high"), True, win, store)
+    with pytest.raises(TweakError, match="power plan changed"):
+        tweaks.switch(tw, True, win, store)  # would change High performance, which no one saved
+    assert win.power_get(HIGH_PERFORMANCE, SUB_PROCESSOR, CPMINCORES) == 10
+    tweaks.restore_all(win, store)
+    assert win.active == BALANCED and not store.applied
+    assert win.power_get(BALANCED, SUB_PROCESSOR, CPMINCORES) == 10
+
+
+def test_an_added_plan_stays_while_a_setting_saved_on_it_is_applied(win, store):
+    plan, parking = tweaks.get("power_plan_ultimate"), tweaks.get("core_parking")
+    tweaks.switch(plan, True, win, store)
+    made = store.applied[plan.id]["made"][0]
+    tweaks.switch(parking, True, win, store)  # saved for the plan Frametrace added
+    with pytest.raises(TweakError, match="Restore that first"):
+        tweaks.restore(plan, win, store)
+    assert made in win.plans and plan.id in store.applied
+    tweaks.restore(parking, win, store)
+    tweaks.restore(plan, win, store)
+    assert made not in win.plans and win.active == BALANCED and not store.applied
+
+
+def test_a_power_setting_on_a_plan_that_is_gone_restores_as_nothing(win, store):
+    tw = tweaks.get("core_parking")
+    win.plans["11111111-2222-3333-4444-555555555555"] = "Mine"
+    win.active = "11111111-2222-3333-4444-555555555555"
+    tweaks.switch(tw, True, win, store)
+    win.active = BALANCED
+    del win.plans["11111111-2222-3333-4444-555555555555"]  # the user deleted the plan
+    tweaks.restore(tw, win, store)
+    assert not store.applied
+    assert ("11111111-2222-3333-4444-555555555555", SUB_PROCESSOR, CPMINCORES) in win.power
+
+
+def test_restore_script_doubles_percent_signs():
+    assert tweaks._q('a%PATH%"b') == '"a%%PATH%%""b"'
+
+
 def test_restore_script_has_every_kind_and_goes_away(win, store, tmp_path):
     win.reg_set(HKLM, tweaks.KERNEL, "GlobalTimerResolutionRequests", DWORD, 0)
     for tid in (

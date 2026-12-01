@@ -51,15 +51,25 @@ class Queue:
     at: int = 0
     game: str | None = None  # the exe of the first counted run: every run must be this game
     started: float = 0.0
+    held: list[str] = field(default_factory=list)  # tested tweaks Frametrace had switched
     path: Path | None = None
 
     # --- making, saving, loading ---
 
     @classmethod
-    def plan(cls, ids: list[str], states: dict[str, str], runs: int, benchmark: str) -> Queue:
+    def plan(
+        cls,
+        ids: list[str],
+        states: dict[str, str],
+        runs: int,
+        benchmark: str,
+        applied: list[str] | tuple[str, ...] = (),
+    ) -> Queue:
         """A queue for these tweaks, from their states now. A tweak already on is tested by
-        switching it to Windows' default, when that is known."""
-        steps, skipped, initial = [Step("baseline")], {}, {}
+        switching it to Windows' default, when that is known. `applied` are the tweaks
+        Frametrace had already switched (`Store.applied`): the queue puts those back by
+        switching them again, so their saved original stays for Restore."""
+        steps, skipped, initial, held = [Step("baseline")], {}, {}, []
         for tid in ids:
             tw = tweaks.get(tid)
             st = states.get(tid, UNKNOWN)
@@ -69,6 +79,9 @@ class Queue:
             if st == PENDING:
                 skipped[tid] = "waiting for a restart of Windows"
                 continue
+            if tid in applied and st not in (ON, OFF):
+                skipped[tid] = "switched by Frametrace but neither on nor off: Restore it first"
+                continue
             if st == ON:
                 if not tw.off_known:
                     skipped[tid] = "already on, and Windows' default for it isn't known"
@@ -77,10 +90,12 @@ class Queue:
             else:  # off, custom or unknown: switch it on
                 target = ON
             initial[tid] = st
+            if tid in applied:
+                held.append(tid)
             steps.append(Step("tweak", tid, target))
         steps.append(Step("again"))
         bench = " ".join(benchmark.split())  # as the rail's Benchmark field saves it
-        return cls(runs, bench, initial, steps, skipped, started=time.time())
+        return cls(runs, bench, initial, steps, skipped, started=time.time(), held=held)
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -99,6 +114,7 @@ class Queue:
             int(d.get("at") or 0),
             d.get("game"),
             float(d.get("started") or 0),
+            list(d.get("held") or []),
             path,
         )
 
@@ -144,6 +160,14 @@ class Queue:
         """The baseline the steps are bound to: the folder name of its first run."""
         first = self.steps[0].runs if self.steps else []
         return first[0] if first else None
+
+    def put_back(self, tid: str) -> str:
+        """How a tested tweak goes back to its state before the queue: Restore, or for a
+        tweak Frametrace had already switched, the same switch again (Restore would undo
+        that switch too)."""
+        if tid in self.held:
+            return "on" if self.initial.get(tid) == ON else "off"
+        return "restore"
 
     def expected(self, step: Step | None = None) -> dict[str, str]:
         """The state each tested tweak must be in while this step records."""

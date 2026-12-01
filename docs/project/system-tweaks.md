@@ -59,7 +59,10 @@ the registry key existed) in `%APPDATA%\Frametrace\tweaks.json`, written before 
 changed. Restore writes that back, never an assumed default; a plan Frametrace added is
 removed. A tweak that was on before Frametrace saw it switches to Windows' default (off) only
 when that default is known. Two tweaks that change the same setting (the two power plans)
-can't both be applied. Next to `tweaks.json`, `restore-tweaks.cmd` holds every saved value as
+can't both be applied. A power setting is saved for the plan that was active when Frametrace first
+switched it: while it is applied, Frametrace won't switch it again on another plan (a plan no
+one saved), and Restore won't remove a plan Frametrace added while a setting saved on that
+plan is still applied (`tweaks.plan_moved`, `tweaks.plan_users`). Next to `tweaks.json`, `restore-tweaks.cmd` holds every saved value as
 a `reg`/`sc`/`powercfg`/`bcdedit`/PowerShell line, for a PC where Frametrace won't start; on its
 next start Frametrace notices restored settings and forgets them (`tweaks.reconcile`).
 
@@ -83,7 +86,9 @@ twice.
 3. **Each tweak:** Frametrace switches it (on, or to Windows' default when it was already on),
    waits for a restart when the tweak needs one, counts N runs, and puts it back. Putting one
    back and switching the next happen before the same restart, so a restart tweak costs one
-   restart, not two.
+   restart, not two. A tweak Frametrace had already switched before the queue started is put
+   back by switching it again, not by Restore, so the user's own switch stays and Restore still
+   knows the original (`Queue.held`, `Queue.put_back`).
 4. **Baseline again:** N runs at the end, bound to the first baseline: if it moved, the PC
    drifted during the session, and small results deserve less trust.
 5. Open results: the baseline page ranks every tweak against the baseline for the goal.

@@ -130,3 +130,15 @@ def test_counts_instruction_and_no_queue_file(q, tmp_path):
     (tmp_path / "queue.json").write_text("{broken")
     assert Queue.load(tmp_path / "queue.json") is None
     assert testqueue.DEFAULT_RUNS in testqueue.RUN_CHOICES
+
+
+def test_a_tweak_frametrace_had_switched_goes_back_by_switching_again():
+    q = Queue.plan(["mpo", "core_parking"], {"mpo": "on", "core_parking": "off"}, 2, "x",
+                   applied=["mpo"])  # fmt: skip
+    assert q.held == ["mpo"]
+    assert q.put_back("mpo") == "on"  # Restore would drop the user's own switch too
+    assert q.put_back("core_parking") == "restore"
+    assert Queue.from_dict(q.to_dict()).held == ["mpo"]
+    assert Queue.from_dict({k: v for k, v in q.to_dict().items() if k != "held"}).held == []
+    odd = Queue.plan(["mpo"], {"mpo": "custom"}, 2, "x", applied=["mpo"])
+    assert "Restore it first" in odd.skipped["mpo"] and not odd.tested

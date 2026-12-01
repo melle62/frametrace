@@ -240,6 +240,9 @@ class PowerSetting:
     def restore(self, b, snap: dict) -> None:
         if snap.get("ac") is None:
             return
+        schemes = b.power_schemes()
+        if schemes and snap["scheme"] not in schemes:
+            return  # the plan is gone (removed by hand): nothing left to put back
         b.power_set(snap["scheme"], self.subgroup, self.setting, snap["ac"])
         if snap["scheme"] == b.power_active():
             b.power_set_active(snap["scheme"])  # re-apply so the change takes effect now
@@ -925,6 +928,10 @@ def switch(tw: Tweak, on: bool, b, store: Store) -> None:
     if other:
         raise TweakError(f"{get(other).name} changes the same setting. Restore it first.")
     first = tw.id not in store.applied
+    if not first:
+        moved = plan_moved(tw, b, store)
+        if moved:
+            raise TweakError(moved)
     if first:
         saved = {c.key: c.snapshot(b) for c in tw.changes}
         store.applied[tw.id] = {"at": time.time(), "saved": saved, "made": [], "on": on}
@@ -949,11 +956,45 @@ def switch(tw: Tweak, on: bool, b, store: Store) -> None:
     store.save()
 
 
+def plan_moved(tw: Tweak, b, store: Store) -> str | None:
+    """Why an applied tweak can't be switched again: its power settings were saved for
+    another plan than the active one, and a switch would change a plan nothing saved."""
+    saved = (store.applied.get(tw.id) or {}).get("saved") or {}
+    for c in tw.changes:
+        if isinstance(c, PowerSetting):
+            scheme = (saved.get(c.key) or {}).get("scheme")
+            if scheme and scheme != b.power_active():
+                return (
+                    f"The power plan changed since Frametrace switched {tw.setting}. "
+                    "Restore it first."
+                )
+    return None
+
+
+def plan_users(tw: Tweak, store: Store) -> list[str]:
+    """Applied tweaks whose saved power settings belong to a plan this tweak added: they
+    have to be put back before Restore removes that plan."""
+    made = set((store.applied.get(tw.id) or {}).get("made") or [])
+    out = []
+    for tid, entry in store.applied.items():
+        if tid == tw.id or not made:
+            continue
+        for snap in (entry.get("saved") or {}).values():
+            if isinstance(snap, dict) and "ac" in snap and snap.get("scheme") in made:
+                out.append(tid)
+                break
+    return out
+
+
 def restore(tw: Tweak, b, store: Store) -> None:
     """Write back what was there before Frametrace first switched this tweak."""
     entry = store.applied.get(tw.id)
     if not entry:
         return
+    users = plan_users(tw, store)
+    if users:
+        names = ", ".join(get(t).name if t in BY_ID else t for t in users)
+        raise TweakError(f"{names} changed the plan {tw.setting} added. Restore that first.")
     saved = entry.get("saved") or {}
     for c in reversed(tw.changes):
         if c.key in saved:
@@ -1011,7 +1052,8 @@ def _same(now: dict, saved: dict | None) -> bool:
 
 
 def _q(s: str) -> str:
-    return '"' + s.replace('"', '""') + '"'
+    """Quote for a .cmd line: cmd.exe expands %NAME% even inside quotes, so % doubles."""
+    return '"' + s.replace('"', '""').replace("%", "%%") + '"'
 
 
 def restore_lines(tw: Tweak, entry: dict) -> list[str]:
