@@ -534,6 +534,11 @@ def test_aggregate_combines_bundles_and_pairs_the_runs_inside_them(tmp_path):
     assert len(aggregate.rows_for({"cs2.exe"}, judged, people)) == 1
     report = aggregate.report(judged, people)
     assert "| cs2.exe | Dust Benchmark | 3 | 1 | 3 | 2 (2) | 1 | 1 |" in report
+    # the counted pair is listed with both bundles' run IDs, oldest first
+    assert "## Counted pairs" in report
+    counted = [ln for ln in report.splitlines() if ln.startswith("| cs2.exe | Dust Benchmark | `")]
+    assert len(counted) == 1
+    assert f" | {ids[0]}, {ids[1]} | {ids[2]}, {ids[3]} | " in counted[0]
 
 
 def test_aggregate_pairs_each_bound_row_with_its_baseline(tmp_path):

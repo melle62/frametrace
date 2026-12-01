@@ -101,6 +101,10 @@ RULES
    stats.json by_game has per game: benchmarks, bundles, labelled, settings_read, builds.
    aggregate.py --report now prints "Pairs by game and benchmark" with the checks that kept
    pairs from counting. Copy that table into the digest; it is the NEEDS list's evidence.
+   Its "Counted pairs" table lists each pair the community tables count, with both sides'
+   capture IDs. When a day has more than one session (Base bundles that differ), say which
+   session's pairs it counts, list each counted pair as A → B capture IDs, and list the
+   other bundles under "seen, not counted".
    For every new bundle without a label, name in the digest the one setting that differs
    from its comparison partner, and add "label your runs" to NEEDS.
 
