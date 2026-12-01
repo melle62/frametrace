@@ -879,7 +879,8 @@ def test_a_captures_per_game_states_name_its_runs():
     assert ("Fullscreen optimizations (this game)", "off") in tweaks.active(b)
 
 
-def test_the_forced_platform_clock_fix_removes_and_restores_exactly(win, store):
+def test_the_forced_platform_clock_fix_removes_and_restores_exactly(win, store, monkeypatch):
+    monkeypatch.setattr(tweaks, "boot_time", lambda: 0.0)  # a boot setting: not "pending" here
     fix = tweaks.get("platform_clock")
     assert tweaks.state(fix, win, store) == "on"  # nothing forced: nothing to do
     win.boot["useplatformclock"] = "Yes"
