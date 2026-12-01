@@ -167,7 +167,8 @@ KEY = r"SOFTWARE\Frametrace\Test"
 def test_catalog_ids_groups_and_words():
     ids = [tw.id for tw in tweaks.CATALOG]
     assert len(ids) == len(set(ids))
-    assert len(ids) >= 35
+    assert len(ids) == 20  # 39 before the safety review; docs/project/system-tweaks.md
+    assert not set(ids) & tweaks.RETIRED_IDS
     for tw in tweaks.CATALOG:
         assert tw.id.replace("_", "").isalnum() and tw.id == tw.id.lower(), tw.id
         assert tw.group in tweaks.GROUPS, tw.id
@@ -211,14 +212,115 @@ def test_presets_name_real_tweaks_that_can_go_together():
 
 
 def test_preset_apply_and_restore_lists(store):
-    p = tweaks.Preset("t", "Test", "lows", ("core_parking", "mpo", "sysmain"), "measured")
-    states = {"core_parking": "on", "mpo": "off", "sysmain": "n/a"}
+    p = tweaks.Preset("t", "Test", "lows", ("core_parking", "game_capture", "sysmain"), "m")
+    states = {"core_parking": "on", "game_capture": "off", "sysmain": "n/a"}
     assert tweaks.preset_state(p, states) == "partly"
-    assert tweaks.preset_switch(p, states) == ["mpo"]  # on already or not on this PC: left
-    assert tweaks.preset_state(p, {**states, "mpo": "on"}) == "on"
-    assert tweaks.preset_state(p, {"core_parking": "off", "mpo": "custom"}) == "off"
-    store.applied["mpo"] = {"saved": {}}
-    assert tweaks.preset_restore(p, store) == ["mpo"]  # core parking was on before Frametrace
+    # on already or not on this PC: left
+    assert tweaks.preset_switch(p, states, DESKTOP) == ["game_capture"]
+    assert tweaks.preset_state(p, {**states, "game_capture": "on"}) == "on"
+    assert tweaks.preset_state(p, {"core_parking": "off", "game_capture": "custom"}) == "off"
+    store.applied["game_capture"] = {"saved": {}}
+    # core parking was on before Frametrace
+    assert tweaks.preset_restore(p, store) == ["game_capture"]
+
+
+# the dev PC: one-CCD X3D desktop, 32 GB, NVMe, Windows 11 26H2
+DESKTOP = tweaks.Machine(
+    x3d_dual=False, hybrid=False, laptop=False, ram_gb=32, ssd=True, build=28000
+)
+
+
+def test_every_preset_tweak_may_be_in_a_preset():
+    for p in tweaks.PRESETS:
+        for tid in p.tweaks:
+            tw = tweaks.get(tid)
+            assert tw.preset and tid not in tweaks.RETIRED_IDS, (p.id, tid)
+
+
+def test_gates_name_real_rules_and_fixes_stay_out_of_presets():
+    for tw in tweaks.CATALOG:
+        assert set(tw.avoid) <= set(tweaks.GATES), tw.id
+    fixes = {tw.id for tw in tweaks.CATALOG if not tw.preset}
+    assert fixes == {"mpo", "dynamic_tick", "search_indexer", "print_spooler"}
+
+
+@pytest.mark.parametrize(
+    "machine, gated",
+    [
+        (DESKTOP, set()),
+        (
+            tweaks.Machine(x3d_dual=True, hybrid=False, laptop=False, ram_gb=64, ssd=True,
+                           build=26100),
+            {"power_plan_high", "core_parking", "min_processor_state"},
+        ),
+        (
+            tweaks.Machine(x3d_dual=False, hybrid=True, laptop=True, ram_gb=16, ssd=True,
+                           build=19045),
+            {"power_plan_high", "core_parking", "min_processor_state", "pcie_aspm",
+             "dynamic_tick", "timer_global", "windowed_optimizations", "memory_compression"},
+        ),
+        (
+            tweaks.Machine(x3d_dual=False, hybrid=False, laptop=False, ram_gb=8, ssd=False,
+                           build=22631),
+            {"memory_compression", "page_combining", "sysmain"},
+        ),
+    ],
+)  # fmt: skip
+def test_hardware_gates(machine, gated):
+    got = {tw.id for tw in tweaks.CATALOG if tweaks.gate(tw, machine)}
+    assert got == gated
+
+
+def test_a_preset_never_switches_a_gated_or_unknown_tweak():
+    ids = tuple(tw.id for tw in tweaks.CATALOG)
+    p = tweaks.Preset("all", "All", None, ids, "m")
+    off = dict.fromkeys(ids, "off")
+    for m in (
+        DESKTOP, tweaks.Machine(),
+        tweaks.Machine(x3d_dual=True, hybrid=True, laptop=True, ram_gb=8, ssd=False, build=1),
+    ):  # fmt: skip
+        got = tweaks.preset_switch(p, off, m)
+        for tid in got:
+            tw = tweaks.get(tid)
+            assert tw.preset and not tweaks.gate(tw, m) and not tweaks.gate_unknown(tw, m)
+    assert "core_parking" in tweaks.preset_switch(p, off, DESKTOP)
+    assert "core_parking" not in tweaks.preset_switch(p, off, tweaks.Machine())  # unknown
+    assert "mpo" not in tweaks.preset_switch(p, off, DESKTOP)  # a fix, never a preset's
+
+
+def test_a_gated_tweak_is_refused_and_a_retired_one_only_restores(win, store):
+    x3d = tweaks.Machine(x3d_dual=True)
+    out = tweaks.execute("on", ["core_parking"], b=win, store=store, m=x3d)
+    assert not out["ok"] and "not for this PC" in out["error"] and not store.applied
+    assert tweaks.execute("on", ["core_parking"], b=win, store=store, m=DESKTOP)["ok"]
+    old = tweaks.get("foreground_boost")  # retired: older stores and captures still name it
+    assert old not in tweaks.CATALOG
+    with pytest.raises(TweakError, match="taken out"):
+        tweaks.switch(old, True, win, store)
+    store.applied[old.id] = {"at": 1, "saved": {old.keys[0]: old.changes[0].snapshot(win)}}
+    win.reg_set(HKLM, old.changes[0].path, old.changes[0].name, DWORD, 0x26)
+    tweaks.restore_all(win, store)
+    assert win.reg_get(HKLM, old.changes[0].path, old.changes[0].name) is None
+
+
+def test_system_responsiveness_never_goes_below_ten():
+    c = tweaks.get("system_responsiveness").changes[0]
+    assert c.on == 10 and c.off == 20  # below 10 Windows counts 20 (Microsoft's MMCSS page)
+
+
+def test_parse_topology_tells_two_ccd_x3d_and_hybrid():
+    import struct
+
+    def core(eff):
+        return struct.pack("<IIBB", 0, 48, 0, eff) + bytes(38)
+
+    def l3(mb):
+        return struct.pack("<IIBBHI", 2, 48, 3, 16, 64, mb * 2**20) + bytes(32)
+
+    assert tweaks.parse_topology(core(0) * 2 + l3(96) + l3(32)) == (True, False)
+    assert tweaks.parse_topology(core(0) * 2 + l3(96)) == (False, False)  # 7800X3D
+    assert tweaks.parse_topology(core(1) + core(0) + l3(36)) == (False, True)  # Intel hybrid
+    assert tweaks.parse_topology(b"") == (None, None)
 
 
 def test_catalog_names_read_as_changes():
@@ -292,7 +394,7 @@ def test_off_is_refused_when_windows_default_is_unknown(win, store):
 
 
 def test_two_tweaks_on_one_setting_conflict(win, store):
-    high, ultimate = tweaks.get("power_plan_high"), tweaks.get("power_plan_ultimate")
+    high, ultimate = tweaks.get("power_plan_high"), one(PowerPlan(ULTIMATE), tid="ultimate")
     tweaks.switch(high, True, win, store)
     assert win.active == HIGH_PERFORMANCE
     with pytest.raises(TweakError, match="Restore it first"):
@@ -301,12 +403,13 @@ def test_two_tweaks_on_one_setting_conflict(win, store):
     assert win.active == BALANCED
 
 
-def test_ultimate_plan_is_added_then_removed_on_restore(win, store):
-    tw = tweaks.get("power_plan_ultimate")
+def test_a_hidden_plan_is_added_then_removed_on_restore(win, store):
+    del win.plans[HIGH_PERFORMANCE]  # Windows hides High performance on some PCs
+    tw = tweaks.get("power_plan_high")
     assert tweaks.state(tw, win, store) == "off"
     tweaks.switch(tw, True, win, store)
     made = store.applied[tw.id]["made"]
-    assert made and win.active == made[0] and win.plans[made[0]] == "Ultimate Performance"
+    assert made and win.active == made[0] and win.plans[made[0]] == "High performance"
     assert tweaks.state(tw, win, store) == "on"
     tweaks.restore(tw, win, store)
     assert win.active == BALANCED and made[0] not in win.plans
@@ -324,8 +427,8 @@ def test_a_plan_removed_by_hand_restores_to_balanced(win, store):
 
 
 def test_restore_all_that_fails_says_what_it_restored(win, store, monkeypatch):
-    a = tweaks.get("foreground_boost")
-    b = tweaks.get("notifications")
+    a = tweaks.get("system_responsiveness")
+    b = tweaks.get("game_capture")
     tweaks.switch(a, True, win, store)
     tweaks.switch(b, True, win, store)
     real = tweaks.restore
@@ -340,9 +443,10 @@ def test_restore_all_that_fails_says_what_it_restored(win, store, monkeypatch):
     assert not out["ok"] and out["done"] == [b.id]
 
 
-def test_an_installed_ultimate_plan_is_reused(win, store):
-    win.plans["11111111-2222-3333-4444-555555555555"] = "Ultimate Performance"
-    tw = tweaks.get("power_plan_ultimate")
+def test_an_installed_copy_of_a_plan_is_reused(win, store):
+    del win.plans[HIGH_PERFORMANCE]
+    win.plans["11111111-2222-3333-4444-555555555555"] = "High performance"
+    tw = tweaks.get("power_plan_high")
     tweaks.switch(tw, True, win, store)
     assert win.active == "11111111-2222-3333-4444-555555555555"
     assert store.applied[tw.id]["made"] == []
@@ -433,8 +537,8 @@ def test_pairs_and_with_pair():
 
 
 def test_restore_all_newest_first_and_reconcile(win, store):
-    a = tweaks.get("foreground_boost")
-    b = tweaks.get("notifications")
+    a = tweaks.get("system_responsiveness")
+    b = tweaks.get("game_capture")
     tweaks.switch(a, True, win, store)
     tweaks.switch(b, True, win, store)
     assert tweaks.restore_all(win, store)[0] == b.id
@@ -463,7 +567,8 @@ def test_a_power_setting_is_not_switched_again_on_another_plan(win, store):
 
 
 def test_an_added_plan_stays_while_a_setting_saved_on_it_is_applied(win, store):
-    plan, parking = tweaks.get("power_plan_ultimate"), tweaks.get("core_parking")
+    del win.plans[HIGH_PERFORMANCE]
+    plan, parking = tweaks.get("power_plan_high"), tweaks.get("core_parking")
     tweaks.switch(plan, True, win, store)
     made = store.applied[plan.id]["made"][0]
     tweaks.switch(parking, True, win, store)  # saved for the plan Frametrace added
@@ -493,15 +598,16 @@ def test_restore_script_doubles_percent_signs():
 
 def test_restore_script_has_every_kind_and_goes_away(win, store, tmp_path):
     win.reg_set(HKLM, tweaks.KERNEL, "GlobalTimerResolutionRequests", DWORD, 0)
+    del win.plans[HIGH_PERFORMANCE]  # so Frametrace adds it, and the script removes it
     for tid in (
-        "timer_global", "notifications", "sysmain", "core_parking", "power_plan_ultimate",
+        "timer_global", "game_capture", "sysmain", "core_parking", "power_plan_high",
         "dynamic_tick", "memory_compression",
     ):  # fmt: skip
         tweaks.switch(tweaks.get(tid), True, win, store)
     raw = (tmp_path / tweaks.SCRIPT_NAME).read_bytes()
     script = raw.decode("utf-8")
     assert 'reg add "HKLM\\' in script and "GlobalTimerResolutionRequests" in script
-    assert 'reg delete "HKCU\\' in script and "ToastEnabled" in script
+    assert 'reg delete "HKCU\\' in script and "AppCaptureEnabled" in script
     assert "sc config SysMain start= auto" in script
     assert f"powercfg /setacvalueindex {BALANCED} {SUB_PROCESSOR} {CPMINCORES} 10" in script
     assert f"powercfg /setactive {BALANCED}" in script and "powercfg /delete " in script
@@ -517,9 +623,9 @@ def test_restore_script_has_every_kind_and_goes_away(win, store, tmp_path):
 
 def test_states_cover_the_catalog(win, store):
     got = tweaks.states(win, store)
-    assert set(got) == set(tweaks.BY_ID)
+    assert set(got) == {tw.id for tw in tweaks.CATALOG}  # retired tweaks aren't recorded
     assert got["game_mode"] == "on"  # missing value: Windows' default is on
-    assert got["notifications"] == "off"
+    assert got["background_apps"] == "off"
 
 
 def test_changes_between_captures():
@@ -538,11 +644,11 @@ def test_changes_between_captures():
 def test_report_and_system_tab_list_the_tweaks_that_are_on():
     from frametrace import report
 
-    sysd = {"cpu": "AMD Ryzen 7 7800X3D", "tweaks": {"foreground_boost": "on", "mpo": "off"}}
+    sysd = {"cpu": "AMD Ryzen 7 7800X3D", "tweaks": {"system_responsiveness": "on", "mpo": "off"}}
     lines = report.render_system(sysd)
-    assert lines[-1] == "Tweaks: Foreground boost: short, 3×"
+    assert lines[-1] == "Tweaks: MMCSS reserve: 10%"
     sections = dict(summary.system_sections(lines))
-    assert ("Foreground boost", "short, 3×") in sections["Windows settings"]
+    assert ("MMCSS reserve", "10%") in sections["Windows settings"]
     assert all(k != "Tweaks" for k, _ in sections["Hardware"])
     assert not any(line.startswith("Tweaks") for line in report.render_system({"cpu": "x"}))
 
@@ -595,7 +701,7 @@ def test_real_power_plans_read():
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
 def test_real_probe_reads_every_tweak():
     got = tweaks.probe()
-    assert set(got) == set(tweaks.BY_ID)
+    assert set(got) == {tw.id for tw in tweaks.CATALOG}
     assert set(got.values()) <= {"on", "off", "custom", "unknown", "pending", "n/a"}
 
 
@@ -603,3 +709,59 @@ def test_boot_and_mmagent_and_plan_changes_say_they_need_admin():
     assert Boot("x", "y").admin and MMAgent("PageCombining").admin
     assert PowerPlan(ULTIMATE).admin and Service("x", "a", "b").admin
     assert PowerSetting("a", "b", 1).admin
+
+
+# --- a standard user who approves UAC with an administrator's password -------------------------
+
+
+def test_hkcu_tweaks_never_mix_with_changes_that_need_an_administrator():
+    for tw in (*tweaks.CATALOG, *tweaks.RETIRED):
+        assert len({c.admin for c in tw.changes}) == 1, tw.id
+
+
+def test_hkcu_tweaks_run_in_this_process_and_the_helper_gets_this_users_store(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(tweaks.sys, "platform", "win32")
+    monkeypatch.setattr(tweaks, "is_admin", lambda: False)
+    monkeypatch.setattr(tweaks, "STORE_PATH", tmp_path / "tweaks.json")
+    calls = []
+
+    def execute(action, ids, every=False, *a, **k):
+        calls.append(("here", action, ids, every))
+        return {"ok": True, "error": "", "done": list(ids)}
+
+    def elevated(args, timeout=120):
+        calls.append(("helper", args))
+        return {"ok": True, "error": "", "done": args[1:]}
+
+    monkeypatch.setattr(tweaks, "execute", execute)
+    monkeypatch.setattr(tweaks, "run_elevated", elevated)
+    out = tweaks.run("on", ["game_capture", "core_parking", "background_apps"])
+    assert calls == [
+        ("here", "on", ["game_capture", "background_apps"], False),
+        ("helper", ["on", "core_parking"]),
+    ]
+    assert out["ok"] and out["done"] == ["game_capture", "background_apps", "core_parking"]
+    # Restore all: HKCU here, the rest through the helper, each newest first
+    store = Store(path=tmp_path / "tweaks.json")
+    store.applied = {"game_capture": {"at": 1}, "core_parking": {"at": 2}, "sysmain": {"at": 3}}
+    store.save()
+    calls.clear()
+    tweaks.run("restore", [], every=True)
+    assert calls == [
+        ("here", "restore", ["game_capture"], False),
+        ("helper", ["restore", "sysmain", "core_parking"]),
+    ]
+
+
+def test_the_helper_reads_and_writes_the_store_it_is_given(tmp_path, monkeypatch):
+    win = FakeWindows()
+    monkeypatch.setattr(tweaks, "backend", lambda: win)
+    monkeypatch.setattr(tweaks, "detect", lambda: DESKTOP)
+    mine = tmp_path / "user" / "tweaks.json"
+    result = tmp_path / "result.json"
+    rc = tweaks.cli(["on", "core_parking", "--store", str(mine), "--result", str(result)])
+    assert rc == 0 and json.loads(result.read_text())["done"] == ["core_parking"]
+    assert "core_parking" in Store.load(mine).applied
+    assert (mine.parent / tweaks.SCRIPT_NAME).exists()  # the restore script sits beside it

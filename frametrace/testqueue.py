@@ -89,6 +89,9 @@ class Queue:
         for tid in ids:
             tw = tweaks.get(tid)
             st = states.get(tid, UNKNOWN)
+            if tid in tweaks.RETIRED_IDS:
+                skipped[tid] = "taken out of Frametrace"
+                continue
             if st == MISSING:
                 skipped[tid] = "not on this PC"
                 continue

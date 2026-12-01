@@ -225,7 +225,7 @@ def test_a_quick_queue_tests_every_tweak_without_a_game(tk_root, tmp_path, monke
     _settle(app)
     app.pick_all(False)
     app.pick_tweak("core_parking", True)
-    app.pick_tweak("notifications", True)
+    app.pick_tweak("background_apps", True)
     app.queue_mode_var.set(testqueue.QUICK)
     app.queue_runs_var.set(2)
     app.start_queue()  # no benchmark tag needed in quick mode
@@ -235,12 +235,12 @@ def test_a_quick_queue_tests_every_tweak_without_a_game(tk_root, tmp_path, monke
     assert q.todo(app.tweak_states)[0] == testqueue.DONE  # ran through on its own
     assert calls == [
         ("on", ["core_parking"], False), ("restore", ["core_parking"], False),
-        ("on", ["notifications"], False), ("restore", ["notifications"], False),
+        ("on", ["background_apps"], False), ("restore", ["background_apps"], False),
     ]  # fmt: skip
     assert [len(s.tests) for s in q.steps] == [2, 2, 2, 2]
     text = q.results_text()
     assert "- Core parking default → off: Timer wake-up delay, 99th percentile" in text
-    assert "- Notification toasts on → off: no clear change" in text
+    assert "- Background apps on → off: no clear change" in text
     saved = Path(q.saved_to)
     assert saved.parent == root.parent / "system-tests" and saved.exists()
     tk_root.update()
@@ -250,7 +250,7 @@ def test_a_quick_queue_tests_every_tweak_without_a_game(tk_root, tmp_path, monke
     assert app.tweak_queue is None
     kept = testqueue.load_results()  # the page remembers what was tested
     assert kept["core_parking"]["verdict"] == "better" and kept["core_parking"]["mode"] == "quick"
-    assert kept["notifications"]["verdict"] == "same"
+    assert kept["background_apps"]["verdict"] == "same"
     tk_root.update()
     texts = _texts(app.page_tweaks.inner)
     assert "1 of 8 on" not in texts and "· 1 tested" in texts  # Power and Background
@@ -263,9 +263,12 @@ def test_presets_apply_and_restore_in_one_go(tk_root, tmp_path, monkeypatch):
     from frametrace import tweaks
 
     preset = tweaks.Preset(
-        "steady", "Steadier frame times", "lows", ("core_parking", "mpo", "hags"), "measured"
+        "steady", "Steadier frame times", "lows", ("core_parking", "game_capture", "hags"), "m"
     )
     monkeypatch.setattr(tweaks, "PRESETS", (preset,))
+    desktop = tweaks.Machine(x3d_dual=False, hybrid=False, laptop=False, ram_gb=32, ssd=True,
+                             build=26100)  # fmt: skip
+    monkeypatch.setattr(tweaks, "detect", lambda: desktop)
     states = {tw.id: "off" for tw in tweaks.CATALOG}
     states["hags"] = "on"  # on before Frametrace: Apply leaves it, Restore leaves it
     calls: list = []
@@ -276,14 +279,35 @@ def test_presets_apply_and_restore_in_one_go(tk_root, tmp_path, monkeypatch):
     assert "Steadier frame times" in _texts(app.page_tweaks.inner)
     app.apply_preset(preset)
     _settle(app)
-    assert calls == [("on", ["core_parking", "mpo"], False)]  # one call: one UAC prompt
+    assert calls == [("on", ["core_parking", "game_capture"], False)]  # one UAC prompt
     assert tweaks.preset_state(preset, app.tweak_states) == "on"
     store = tweaks.Store.load()
-    store.applied.update({"core_parking": {"saved": {}}, "mpo": {"saved": {}}})
+    store.applied.update({"core_parking": {"saved": {}}, "game_capture": {"saved": {}}})
     store.save()
     app.restore_preset(preset)
     _settle(app)
-    assert calls[-1] == ("restore", ["core_parking", "mpo"], False)
+    assert calls[-1] == ("restore", ["core_parking", "game_capture"], False)
+    app.on_close()
+
+
+def test_a_tweak_not_for_this_pc_has_no_switch_and_says_why(tk_root, tmp_path, monkeypatch):
+    from frametrace import tweaks
+    from frametrace.instruments import Switch
+
+    laptop = tweaks.Machine(x3d_dual=False, hybrid=False, laptop=True, ram_gb=16, ssd=True,
+                            build=26100)  # fmt: skip
+    monkeypatch.setattr(tweaks, "detect", lambda: laptop)
+    states = {tw.id: "off" for tw in tweaks.CATALOG}
+    app, *_ = _window(tk_root, tmp_path, monkeypatch, states, [])
+    app.open_tweaks()
+    _settle(app)
+    tk_root.update()
+    page = app.page_tweaks.inner
+    assert "not for this PC" in _texts(page) and "A laptop:" in _rich(page)
+    gated = [tw for tw in tweaks.CATALOG if tweaks.gate(tw, laptop)]
+    switches = [c for c in _walk(page) if isinstance(c, Switch)]
+    assert gated and len(switches) == len(tweaks.CATALOG) - len(gated)
+    assert not app._testable(tweaks.get("core_parking"), "off")
     app.on_close()
 
 

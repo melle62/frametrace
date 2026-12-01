@@ -210,6 +210,7 @@ class App:
         self.view_tweaks = False  # the System tweaks page is shown
         self.tweak_states: dict[str, str] | None = None  # tweak id -> state, read on a worker
         self.tweak_reading = False
+        self.tweak_machine: tweaks.Machine | None = None  # this PC, for the gates (tweaks.GATES)
         self.tweak_busy: str | None = None  # what the worker is switching, in words
         self.tweak_error: str | None = None
         self.test_pick: set[str] = set(self.settings.get("tweak_pick") or [])
@@ -3392,7 +3393,8 @@ class App:
                 states = tweaks.probe()
             except (OSError, tweaks.TweakError):
                 states = None
-            self.events.put(("tweak_states", {"states": states}))
+            machine = self.tweak_machine or tweaks.detect()
+            self.events.put(("tweak_states", {"states": states, "machine": machine}))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -3460,7 +3462,7 @@ class App:
 
     def apply_preset(self, preset: tweaks.Preset) -> None:
         """Switch on every tweak of a preset that isn't on yet: one UAC prompt for all."""
-        ids = tweaks.preset_switch(preset, self.tweak_states or {})
+        ids = tweaks.preset_switch(preset, self.tweak_states or {}, self.tweak_machine)
         if ids:
             self.tweak_action("on", ids, doing=f"Applying {preset.name}…")
 
@@ -3491,9 +3493,8 @@ class App:
         save_settings(self.settings)
         self.render_main()
 
-    @staticmethod
-    def _testable(tw: tweaks.Tweak, st: str | None) -> bool:
-        if st in (tweaks.MISSING, tweaks.PENDING):
+    def _testable(self, tw: tweaks.Tweak, st: str | None) -> bool:
+        if st in (tweaks.MISSING, tweaks.PENDING) or tweaks.gate(tw, self.tweak_machine):
             return False
         return st != tweaks.ON or tw.off_known
 
@@ -3907,18 +3908,23 @@ class App:
                     command=lambda v=var, i=tw.id: self.pick_tweak(i, v.get()),
                 ).pack(side="left")  # fmt: skip
         applied = tw.id in store.applied
+        gated = None if applied else tweaks.gate(tw, self.tweak_machine)
         can_flip = st != tweaks.MISSING and (st != tweaks.ON or applied or tw.off_known)
-        sw = Switch(
-            r, t, on=st == tweaks.ON, command=lambda w=tw: self.flip_tweak(w), bg="surface1",
-            enabled=can_flip and not running and not self.tweak_busy,
-        )  # fmt: skip
-        sw.grid(row=0, column=1, sticky="nw", padx=(0, sp("sm_plus")), pady=(top, 0))
+        if gated:  # no switch; an empty cell of its size keeps the names in line
+            cell = frame(r, t, "surface1", width=px(34) + 2, height=px(18) + 2)  # ring: 1 px
+            cell.grid(row=0, column=1, sticky="nw", padx=(0, sp("sm_plus")), pady=(top, 0))
+        else:
+            sw = Switch(
+                r, t, on=st == tweaks.ON, command=lambda w=tw: self.flip_tweak(w),
+                bg="surface1", enabled=can_flip and not running and not self.tweak_busy,
+            )  # fmt: skip
+            sw.grid(row=0, column=1, sticky="nw", padx=(0, sp("sm_plus")), pady=(top, 0))
         text = frame(r, t, "surface1")
         text.grid(row=0, column=2, sticky="ew")
         line = frame(text, t, "surface1")
         line.pack(fill="x")
         label(line, t, tw.name, bg="surface1").pack(side="left")
-        word = {
+        word = "not for this PC" if gated else {
             tweaks.CUSTOM: "custom", tweaks.PENDING: "restart pending",
             tweaks.UNKNOWN: "unknown", tweaks.MISSING: "not on this PC",
         }.get(st)  # fmt: skip
@@ -3934,13 +3940,16 @@ class App:
         for tag in tags:
             silk(line, t, tag, bg="surface1").pack(side="right", padx=(sp("sm"), 0))
         extra = f"Guides say: {tw.claim}" + (f" {tw.note}" if tw.note else "")
-        lines = [(tw.does, "text2", "text1"), (extra, "text3", "text3")]
+        lines = [(tw.does, "text2", "text1", True)]  # (words, colour, numbers, gap above)
+        if gated:  # why there is no switch, under what it would change
+            lines.append((gated, "text2", "text1", False))
+        lines.append((extra, "text3", "text3", False))
         if result:  # what Frametrace measured on this PC
-            lines.append((testqueue.tested_line(result, hw or {}), "text2", "text1"))
-        for i, (words, fg, mono) in enumerate(lines):
+            lines.append((testqueue.tested_line(result, hw or {}), "text2", "text1", True))
+        for words, fg, mono, gap in lines:
             note = RichText(text, t, words, fg=fg, mono_fg=mono)
             note.configure(spacing2=0)  # a two-line note fits its lines exactly, no spare one
-            note.pack(fill="x", pady=(sp("2xs") if i in (0, 2) else 0, 0))
+            note.pack(fill="x", pady=(sp("2xs") if gap else 0, 0))
 
     def _presets_panel(self, page, states: dict, store: tweaks.Store) -> None:
         """Presets: tweaks that measured better together for a goal, applied in one go."""
@@ -3982,7 +3991,8 @@ class App:
             apply = FlatButton(
                 buttons, t, "Apply", lambda p=preset: self.apply_preset(p), "secondary", small=True
             )
-            apply.set_enabled(not busy and bool(tweaks.preset_switch(preset, states)))
+            ok = tweaks.preset_switch(preset, states, self.tweak_machine)
+            apply.set_enabled(not busy and bool(ok))
             apply.pack(side="left")
             if tweaks.preset_restore(preset, store):
                 back = FlatButton(
@@ -5328,6 +5338,7 @@ class App:
             self._render_foot()
         elif kind == "tweak_states":
             self.tweak_reading = False
+            self.tweak_machine = p.get("machine") or self.tweak_machine
             if p["states"] is not None:
                 self.tweak_states = p["states"]
             self.queue_next()

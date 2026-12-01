@@ -415,6 +415,8 @@ class Tweak:
     documented: bool = True  # False: Microsoft doesn't document the value
     off_known: bool = True  # False: Windows' default isn't known, only restore goes back
     mirrors: str | None = None  # a sysinfo field that already records it (not diffed twice)
+    avoid: tuple[str, ...] = ()  # GATES this tweak is not for: no switch on such a PC
+    preset: bool = True  # False: a fix or an opt-in, never part of a preset
 
     @property
     def name(self) -> str:
@@ -446,32 +448,206 @@ CATALOG: tuple[Tweak, ...] = (
     # --- power ---
     Tweak(
         "power_plan_high", "Power", "Power plan", "High performance", "Balanced",
-        "Makes High performance the active power plan.",
+        "Makes High performance the active power plan (added first if Windows hides it).",
         "Clocks stay high between frames, so frame times vary less.",
         (PowerPlan(HIGH_PERFORMANCE),), mirrors="power_plan",
         note="Uses more power at idle.",
+        avoid=("dual_x3d", "laptop", "hybrid_win10"),
+        source="https://bitsum.com/amd-x3d-ccd-affinity/",
     ),
+    Tweak(
+        "core_parking", "Power", "Core parking", "off", "default",
+        "Sets the plan's minimum unparked cores to 100% (plugged in only).",
+        "No core has to wake up when the game's threads need it.",
+        (PowerSetting(SUB_PROCESSOR, "0cc5b647-c1df-4637-891a-dec35c318583", 100),),
+        avoid=("dual_x3d", "laptop"),
+        source=MS_POWER + "configure-processor-power-management-options",
+    ),
+    Tweak(
+        "min_processor_state", "Power", "Minimum processor state", "100%", "default",
+        "Sets the plan's minimum processor state to 100% (plugged in only).",
+        "The CPU never drops to low clocks between frames.",
+        (PowerSetting(SUB_PROCESSOR, "893dee8e-2bef-41e0-89c6-b55d0929964c", 100),),
+        note="Uses more power at idle.",
+        avoid=("dual_x3d", "laptop", "hybrid_win10"),
+        source=MS_POWER + "configure-processor-power-management-options",
+    ),
+    Tweak(
+        "pcie_aspm", "Power", "PCIe link power saving", "off", "default",
+        "Sets the plan's PCI Express link state power management to off (plugged in only).",
+        "The GPU and NVMe links never wait to wake up.",
+        (PowerSetting(SUB_PCIEXPRESS, "ee12f906-d277-404b-b6da-e5fa1a576df5", 0),),
+        avoid=("laptop",),
+    ),
+    Tweak(
+        "usb_suspend", "Power", "USB selective suspend", "off", "default",
+        "Sets the plan's USB selective suspend to disabled (plugged in only).",
+        "Mice and headsets never resume from sleep mid-game.",
+        (PowerSetting(SUB_USB, "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", 0),),
+        note="A fix for devices that drop out, more than a frame-time tweak.",
+    ),
+    # --- timers ---
+    Tweak(
+        "timer_global", "Timers", "Global timer requests", "on", "off",
+        "Sets GlobalTimerResolutionRequests to 1: one app's timer request applies to all.",
+        "Restores the pre-2004 behaviour some games rely on for steady pacing.",
+        (Reg(HKLM, KERNEL, "GlobalTimerResolutionRequests", 1, absent=0),),
+        restart=True,
+        note="It doesn't raise the timer's resolution by itself. Uses more power.",
+        avoid=("win11",),
+        source="https://github.com/valleyofdoom/PC-Tuning/blob/main/docs/research.md",
+    ),
+    Tweak(
+        "dynamic_tick", "Timers", "Dynamic tick", "off", "on",
+        "Sets the boot option disabledynamictick to yes.",
+        "The timer ticks at a fixed rate instead of skipping ticks when idle.",
+        (Boot("disabledynamictick", "yes"),),
+        restart=True,
+        note="Uses more power at idle. Microsoft lists it as a debugging option.",
+        avoid=("laptop",), preset=False,
+        source="https://learn.microsoft.com/windows-hardware/drivers/devtest/bcdedit--set",
+    ),
+    # --- scheduling ---
+    Tweak(
+        "system_responsiveness", "Scheduling", "MMCSS reserve", "10%", "20%",
+        "Sets SystemResponsiveness to 10, the lowest that counts (below 10 means 20).",
+        "MMCSS tasks may use 90% of the CPU instead of 80%.",
+        (Reg(HKLM, MMCSS, "SystemResponsiveness", 10, off=20, absent=20),),
+        restart=True,
+        note="Only threads registered with MMCSS gain, mostly audio.",
+        source=MS_MMCSS,
+    ),
+    # --- graphics ---
+    Tweak(
+        "hags", "Graphics", "HAGS", "on", "off",
+        "Sets HwSchMode: the GPU schedules its own work (hardware-accelerated GPU scheduling).",
+        "Less CPU work per frame and a shorter queue.",
+        (Reg(HKLM, r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2, off=1,
+             absent=UNKNOWN),),
+        restart=True, mirrors="hags",
+        note="Needs a GPU and driver that offer it; Windows 11 turns it on there by default. "
+        "DLSS Frame Generation needs it.",
+        source="https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/",
+    ),
+    Tweak(
+        "game_mode", "Graphics", "Game Mode", "on", "off",
+        "Sets AutoGameModeEnabled.",
+        "Windows holds back updates and background work while a game runs.",
+        (Reg(HKCU, r"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1, off=0, absent=1),),
+        mirrors="game_mode",
+        note="On by default; the switch is for a PC where it was turned off. A two-CCD X3D "
+        "CPU needs it to steer games to the V-Cache cores.",
+    ),
+    Tweak(
+        "game_capture", "Graphics", "Background recording", "off", "default",
+        "Turns off Game Bar captures and background recording (AppCaptureEnabled, "
+        "GameDVR_Enabled). Game Bar itself stays.",
+        "Nothing records the game in the background.",
+        (
+            Reg(HKCU, r"Software\Microsoft\Windows\CurrentVersion\GameDVR",
+                "AppCaptureEnabled", 0, absent=1),
+            Reg(HKCU, GAME_CONFIG, "GameDVR_Enabled", 0, absent=1),
+        ),
+    ),
+    Tweak(
+        "windowed_optimizations", "Graphics", "Windowed optimizations", "on", "default",
+        "Sets SwapEffectUpgradeEnable in DirectX's user settings: windowed DX10/11 games use "
+        "the flip model.",
+        "Windowed and borderless games get fullscreen latency.",
+        (RegPair(HKCU, r"Software\Microsoft\DirectX\UserGpuPreferences",
+                 "DirectXUserGlobalSettings", "SwapEffectUpgradeEnable", "1"),),
+        avoid=("win11_22h2",),
+        source="https://devblogs.microsoft.com/directx/"
+        "optimizations-for-windowed-games-in-windows-11/",
+    ),
+    Tweak(
+        "mpo", "Graphics", "Multiplane overlay", "off", "on",
+        "Sets OverlayTestMode to 5, NVIDIA's documented way to turn multiplane overlay off.",
+        "Fixes flicker and black screens some drivers have with MPO. A fix, not a speed-up.",
+        (Reg(HKLM, r"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode", 5),),
+        restart=True, preset=False,
+        note="Windowed games lose independent flip. Reports say Windows 11 24H2 and later "
+        "may ignore this value.",
+        source="https://nvidia.custhelp.com/app/answers/detail/a_id/5157",
+    ),
+    # --- memory ---
+    Tweak(
+        "memory_compression", "Memory", "Memory compression", "off", "on",
+        "Turns off memory compression (Disable-MMAgent -MemoryCompression).",
+        "No CPU time spent compressing memory while the game runs.",
+        (MMAgent("MemoryCompression"),),
+        restart=True,
+        note="With less RAM, Windows pages to disk sooner.",
+        avoid=("ram_32",),
+        source="https://learn.microsoft.com/powershell/module/mmagent/disable-mmagent",
+    ),
+    Tweak(
+        "page_combining", "Memory", "Page combining", "off", "on",
+        "Turns off page combining (Disable-MMAgent -PageCombining).",
+        "No background scans for identical memory pages.",
+        (MMAgent("PageCombining"),),
+        restart=True,
+        avoid=("ram_16",),
+        source="https://learn.microsoft.com/powershell/module/mmagent/disable-mmagent",
+    ),
+    Tweak(
+        "sysmain", "Memory", "SysMain", "disabled", "automatic",
+        "Sets the SysMain service (formerly Superfetch) to disabled and stops it.",
+        "No background preloading competes with the game for disk and memory.",
+        (Service("SysMain", "disabled", "auto"),),
+        note="Apps you use often may open slower.",
+        avoid=("ram_16", "hdd"),
+    ),
+    # --- background ---
+    Tweak(
+        "search_indexer", "Background", "Search indexer", "disabled", "automatic (delayed)",
+        "Sets the Windows Search service to disabled and stops it.",
+        "No indexing bursts on the disk and CPU mid-game.",
+        (Service("WSearch", "disabled", "delayed-auto"),),
+        note="Start menu, Explorer and Outlook search get slower and less complete.",
+        preset=False,
+    ),
+    Tweak(
+        "background_apps", "Background", "Background apps", "off", "on",
+        "Sets GlobalUserDisabled to 1: Store apps don't run in the background.",
+        "Fewer processes wake up while the game runs.",
+        (Reg(HKCU, r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications",
+             "GlobalUserDisabled", 1, absent=0),),
+        note="Only Store apps. Windows 11 has no switch for it any more; it may not read "
+        "the value.",
+    ),
+    Tweak(
+        "print_spooler", "Background", "Print Spooler", "disabled", "automatic",
+        "Sets the Print Spooler service to disabled and stops it.",
+        "One less service running.",
+        (Service("Spooler", "disabled", "auto"),),
+        note="You can't print, not even to PDF, until it's restored.",
+        preset=False,
+    ),
+    Tweak(
+        "ntfs_last_access", "Background", "NTFS last-access times", "off", "default",
+        "Sets NtfsDisableLastAccessUpdate to 0x80000003 (off, managed by Windows).",
+        "Reading a file never writes to the disk.",
+        (Reg(HKLM, FILESYSTEM, "NtfsDisableLastAccessUpdate", 0x80000003, off=0x80000002),),
+        restart=True,
+        note="Matters for games on a hard disk. Backup and cleanup tools that read "
+        "last-access times lose them.",
+        source=MS_COMMANDS + "fsutil-behavior",
+    ),
+)  # fmt: skip
+
+
+# Taken out after the safety review (docs/project/system-tweaks.md, "Safety review"): no gain
+# shown, a value Windows isn't shown to read, a cost on common hardware, or a security
+# overlap. Kept only so Restore and restore-tweaks.cmd can put back a PC that switched one,
+# and so older captures still name them. Never offered, never switched on.
+RETIRED: tuple[Tweak, ...] = (
     Tweak(
         "power_plan_ultimate", "Power", "Power plan", "Ultimate Performance", "Balanced",
         "Adds Windows' hidden Ultimate Performance plan if needed and makes it active.",
         "Removes the last power-saving waits that High performance keeps.",
         (PowerPlan(ULTIMATE),), mirrors="power_plan",
         note="Uses more power at idle. Restore removes the plan if Frametrace added it.",
-    ),
-    Tweak(
-        "core_parking", "Power", "Core parking", "off", "default",
-        "Sets the plan's minimum unparked cores to 100%.",
-        "No core has to wake up when the game's threads need it.",
-        (PowerSetting(SUB_PROCESSOR, "0cc5b647-c1df-4637-891a-dec35c318583", 100),),
-        source=MS_POWER + "configure-processor-power-management-options",
-    ),
-    Tweak(
-        "min_processor_state", "Power", "Minimum processor state", "100%", "default",
-        "Sets the plan's minimum processor state to 100%.",
-        "The CPU never drops to low clocks between frames.",
-        (PowerSetting(SUB_PROCESSOR, "893dee8e-2bef-41e0-89c6-b55d0929964c", 100),),
-        note="Uses more power at idle.",
-        source=MS_POWER + "configure-processor-power-management-options",
     ),
     Tweak(
         "processor_idle", "Power", "Processor idle states", "off", "on",
@@ -482,43 +658,12 @@ CATALOG: tuple[Tweak, ...] = (
         source=MS_POWER + "configure-processor-power-management-options",
     ),
     Tweak(
-        "pcie_aspm", "Power", "PCIe link power saving", "off", "default",
-        "Sets the plan's PCI Express link state power management to off.",
-        "The GPU and NVMe links never wait to wake up.",
-        (PowerSetting(SUB_PCIEXPRESS, "ee12f906-d277-404b-b6da-e5fa1a576df5", 0),),
-    ),
-    Tweak(
-        "usb_suspend", "Power", "USB selective suspend", "off", "default",
-        "Sets the plan's USB selective suspend to disabled.",
-        "Mice and headsets never resume from sleep mid-game.",
-        (PowerSetting(SUB_USB, "48e6b7a6-50f5-4782-a5d4-53bb8f07e226", 0),),
-    ),
-    Tweak(
         "power_throttling", "Power", "Power throttling", "off", "on",
         "Sets PowerThrottlingOff to 1.",
         "Windows never runs a game's threads as background work on efficient clocks.",
         (Reg(HKLM, r"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling",
              "PowerThrottlingOff", 1, absent=0),),
         restart=True,
-    ),
-    # --- timers ---
-    Tweak(
-        "timer_global", "Timers", "Global timer requests", "on", "off",
-        "Sets GlobalTimerResolutionRequests to 1: one app's timer request applies to all.",
-        "Restores the pre-2004 behaviour some games rely on for steady pacing.",
-        (Reg(HKLM, KERNEL, "GlobalTimerResolutionRequests", 1, absent=0),),
-        restart=True,
-        note="Windows 11 and Server 2022 or later. Uses more power.",
-        source="https://learn.microsoft.com/windows/win32/api/timeapi/nf-timeapi-timebeginperiod",
-    ),
-    Tweak(
-        "dynamic_tick", "Timers", "Dynamic tick", "off", "on",
-        "Sets the boot option disabledynamictick to yes.",
-        "The timer ticks at a fixed rate instead of skipping ticks when idle.",
-        (Boot("disabledynamictick", "yes"),),
-        restart=True,
-        note="Uses more power at idle.",
-        source="https://learn.microsoft.com/windows-hardware/drivers/devtest/bcdedit--set",
     ),
     Tweak(
         "tsc_sync", "Timers", "TSC sync policy", "enhanced", "default",
@@ -535,7 +680,6 @@ CATALOG: tuple[Tweak, ...] = (
         (Reg(HKLM, KERNEL, "CoalescingTimerInterval", 0),),
         restart=True, documented=False,
     ),
-    # --- scheduling ---
     Tweak(
         "foreground_boost", "Scheduling", "Foreground boost", "short, 3×", "default",
         "Sets Win32PrioritySeparation to 0x26: short time slices, the focused app gets 3×.",
@@ -555,48 +699,11 @@ CATALOG: tuple[Tweak, ...] = (
         source=MS_MMCSS,
     ),
     Tweak(
-        "system_responsiveness", "Scheduling", "MMCSS reserve", "10%", "20%",
-        "Sets SystemResponsiveness to 10, the lowest that counts (below 10 means 20).",
-        "MMCSS tasks may use 90% of the CPU instead of 80%.",
-        (Reg(HKLM, MMCSS, "SystemResponsiveness", 10, off=20, absent=20),),
-        restart=True,
-        source=MS_MMCSS,
-    ),
-    Tweak(
         "mmcss_lazy_mode", "Scheduling", "MMCSS lazy mode", "off", "default",
         "Sets NoLazyMode to 1.",
         "MMCSS checks its tasks at a fixed rate instead of when idle.",
         (Reg(HKLM, MMCSS, "NoLazyMode", 1, absent=0),),
         restart=True, documented=False,
-    ),
-    # --- graphics ---
-    Tweak(
-        "hags", "Graphics", "HAGS", "on", "off",
-        "Sets HwSchMode: the GPU schedules its own work (hardware-accelerated GPU scheduling).",
-        "Less CPU work per frame and a shorter queue.",
-        (Reg(HKLM, r"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "HwSchMode", 2, off=1,
-             absent=UNKNOWN),),
-        restart=True, mirrors="hags",
-        note="Needs a GPU and driver that support it.",
-        source="https://devblogs.microsoft.com/directx/hardware-accelerated-gpu-scheduling/",
-    ),
-    Tweak(
-        "game_mode", "Graphics", "Game Mode", "on", "off",
-        "Sets AutoGameModeEnabled.",
-        "Windows holds back updates and background work while a game runs.",
-        (Reg(HKCU, r"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1, off=0, absent=1),),
-        mirrors="game_mode",
-    ),
-    Tweak(
-        "game_capture", "Graphics", "Background recording", "off", "default",
-        "Turns off Game Bar captures and background recording (AppCaptureEnabled, "
-        "GameDVR_Enabled).",
-        "Nothing records the game in the background.",
-        (
-            Reg(HKCU, r"Software\Microsoft\Windows\CurrentVersion\GameDVR",
-                "AppCaptureEnabled", 0, absent=1),
-            Reg(HKCU, GAME_CONFIG, "GameDVR_Enabled", 0, absent=1),
-        ),
     ),
     Tweak(
         "fullscreen_optimizations", "Graphics", "Fullscreen optimizations", "off", "default",
@@ -610,25 +717,6 @@ CATALOG: tuple[Tweak, ...] = (
         ),
         documented=False, off_known=False,
         note="Guides disagree whether Windows 11 still reads these values.",
-    ),
-    Tweak(
-        "windowed_optimizations", "Graphics", "Windowed optimizations", "on", "default",
-        "Sets SwapEffectUpgradeEnable in DirectX's user settings: windowed DX10/11 games use "
-        "the flip model.",
-        "Windowed and borderless games get fullscreen latency.",
-        (RegPair(HKCU, r"Software\Microsoft\DirectX\UserGpuPreferences",
-                 "DirectXUserGlobalSettings", "SwapEffectUpgradeEnable", "1"),),
-        source="https://devblogs.microsoft.com/directx/"
-        "optimizations-for-windowed-games-in-windows-11/",
-    ),
-    Tweak(
-        "mpo", "Graphics", "Multiplane overlay", "off", "on",
-        "Sets OverlayTestMode to 5, NVIDIA's documented way to turn multiplane overlay off.",
-        "Fixes flicker and stutter some drivers have with MPO.",
-        (Reg(HKLM, r"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode", 5),),
-        restart=True,
-        note="Overlays that rely on MPO (FrameView's) may stop drawing over games.",
-        source="https://nvidia.custhelp.com/app/answers/detail/a_id/5157",
     ),
     Tweak(
         "max_frame_latency", "Graphics", "DXGI frame latency", "1", "default",
@@ -650,31 +738,6 @@ CATALOG: tuple[Tweak, ...] = (
         "The desktop compositor never slows down behind a windowed game.",
         (Reg(HKCU, r"Software\Microsoft\Windows\DWM", "DisableThrottling", 1, absent=0),),
         documented=False,
-    ),
-    # --- memory ---
-    Tweak(
-        "memory_compression", "Memory", "Memory compression", "off", "on",
-        "Turns off memory compression (Disable-MMAgent -MemoryCompression).",
-        "No CPU time spent compressing memory while the game runs.",
-        (MMAgent("MemoryCompression"),),
-        restart=True,
-        note="With little RAM, Windows pages to disk sooner.",
-        source="https://learn.microsoft.com/powershell/module/mmagent/disable-mmagent",
-    ),
-    Tweak(
-        "page_combining", "Memory", "Page combining", "off", "on",
-        "Turns off page combining (Disable-MMAgent -PageCombining).",
-        "No background scans for identical memory pages.",
-        (MMAgent("PageCombining"),),
-        restart=True,
-        source="https://learn.microsoft.com/powershell/module/mmagent/disable-mmagent",
-    ),
-    Tweak(
-        "sysmain", "Memory", "SysMain", "disabled", "automatic",
-        "Sets the SysMain service (formerly Superfetch) to disabled and stops it.",
-        "No background preloading competes with the game for disk and memory.",
-        (Service("SysMain", "disabled", "auto"),),
-        note="Apps you use often may open slower.",
     ),
     Tweak(
         "prefetcher", "Memory", "Prefetcher", "off", "on",
@@ -698,22 +761,6 @@ CATALOG: tuple[Tweak, ...] = (
         (Reg(HKLM, MEMORY, "LargeSystemCache", 1, off=0, absent=0),),
         restart=True,
         note="The cache can crowd out the game's own memory.",
-    ),
-    # --- background ---
-    Tweak(
-        "search_indexer", "Background", "Search indexer", "disabled", "automatic (delayed)",
-        "Sets the Windows Search service to disabled and stops it.",
-        "No indexing bursts on the disk and CPU mid-game.",
-        (Service("WSearch", "disabled", "delayed-auto"),),
-        note="Start menu and Explorer search get slower and less complete.",
-    ),
-    Tweak(
-        "background_apps", "Background", "Background apps", "off", "on",
-        "Sets GlobalUserDisabled to 1: Store apps don't run in the background.",
-        "Fewer processes wake up while the game runs.",
-        (Reg(HKCU, r"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications",
-             "GlobalUserDisabled", 1, absent=0),),
-        note="Store apps' live tiles and notifications may stop updating.",
     ),
     Tweak(
         "notifications", "Background", "Notification toasts", "off", "on",
@@ -740,21 +787,6 @@ CATALOG: tuple[Tweak, ...] = (
         note="Takes full effect after you sign out.",
     ),
     Tweak(
-        "print_spooler", "Background", "Print Spooler", "disabled", "automatic",
-        "Sets the Print Spooler service to disabled and stops it.",
-        "One less service running.",
-        (Service("Spooler", "disabled", "auto"),),
-        note="You can't print until it's restored.",
-    ),
-    Tweak(
-        "ntfs_last_access", "Background", "NTFS last-access times", "off", "default",
-        "Sets NtfsDisableLastAccessUpdate to 0x80000001 (off, set by you).",
-        "Reading a file never writes to the disk.",
-        (Reg(HKLM, FILESYSTEM, "NtfsDisableLastAccessUpdate", 0x80000001, off=0x80000002),),
-        restart=True,
-        source=MS_COMMANDS + "fsutil-behavior",
-    ),
-    Tweak(
         "ntfs_short_names", "Background", "NTFS 8.3 names", "off", "default",
         "Sets NtfsDisable8dot3NameCreation to 1: new files get no short DOS name.",
         "Creating files (shader caches) is faster in big folders.",
@@ -766,7 +798,86 @@ CATALOG: tuple[Tweak, ...] = (
 )  # fmt: skip
 
 GROUPS = ("Power", "Timers", "Scheduling", "Graphics", "Memory", "Background")
-BY_ID = {tw.id: tw for tw in CATALOG}
+BY_ID = {tw.id: tw for tw in (*CATALOG, *RETIRED)}
+RETIRED_IDS = frozenset(tw.id for tw in RETIRED)
+
+
+# --- hardware gates: where a tweak is not for this PC --------------------------------------
+
+
+@dataclass(frozen=True)
+class Machine:
+    """What the gates need to know about this PC. None: Windows didn't say."""
+
+    x3d_dual: bool | None = None  # two L3 domains of different size, one 96 MB or more
+    hybrid: bool | None = None  # cores of more than one efficiency class (Intel P and E)
+    laptop: bool | None = None  # a system battery
+    ram_gb: float | None = None  # installed, not usable
+    ssd: bool | None = None  # the system drive has no seek penalty
+    build: int | None = None  # Windows build: 19045 is Windows 10 22H2, 22000 Windows 11
+
+
+def _below(v, limit):
+    return None if v is None else v < limit
+
+
+# name: (whether this PC is such a PC: True, False or None for unknown, the reason shown)
+GATES = {
+    "dual_x3d": (
+        lambda m: m.x3d_dual,
+        (
+            "A two-CCD X3D CPU: AMD's driver steers games to the V-Cache cores through the "
+            "Balanced plan and core parking."
+        ),
+    ),
+    "laptop": (
+        lambda m: m.laptop,
+        "A laptop: this costs battery and heat, and Windows' own power plan handles it.",
+    ),
+    "hybrid_win10": (
+        lambda m: None if m.hybrid is None else (m.hybrid and _below(m.build, 22000)),
+        (
+            "An Intel hybrid CPU on Windows 10: without Balanced, Windows places threads on "
+            "P- and E-cores worse."
+        ),
+    ),
+    "ram_32": (
+        lambda m: _below(m.ram_gb, 32),
+        "Under 32 GB of RAM, compression saves trips to the disk.",
+    ),
+    "ram_16": (
+        lambda m: _below(m.ram_gb, 16),
+        "Under 16 GB of RAM: it frees memory you need.",
+    ),
+    "hdd": (
+        lambda m: None if m.ssd is None else not m.ssd,
+        "Windows is on a hard disk, where preloading helps.",
+    ),
+    "win11": (
+        lambda m: _below(m.build, 20348),
+        "Needs Windows 11: Windows 10 doesn't read it.",
+    ),
+    "win11_22h2": (
+        lambda m: _below(m.build, 22621),
+        "Needs Windows 11 22H2 or later.",
+    ),
+}
+
+
+def gate(tw: Tweak, m: Machine | None) -> str | None:
+    """Why this tweak is not for this PC, or None. An unknown answer doesn't gate here: the
+    switch stays, and presets leave the tweak out (gate_unknown)."""
+    m = m or Machine()
+    for name in tw.avoid:
+        test, why = GATES[name]
+        if test(m):
+            return why
+    return None
+
+
+def gate_unknown(tw: Tweak, m: Machine | None) -> bool:
+    m = m or Machine()
+    return any(GATES[name][0](m) is None for name in tw.avoid)
 
 
 # --- presets: several tweaks, measured together, applied in one go -------------------------
@@ -799,9 +910,18 @@ def preset_state(p: Preset, tweak_states: dict) -> str:
     return "partly" if on else OFF
 
 
-def preset_switch(p: Preset, tweak_states: dict) -> list[str]:
-    """The preset's tweaks Apply switches on: not on yet, and on this PC."""
-    return [t for t in p.tweaks if tweak_states.get(t) not in (ON, MISSING)]
+def preset_switch(p: Preset, tweak_states: dict, m: Machine | None = None) -> list[str]:
+    """The preset's tweaks Apply switches on: not on yet, on this PC, a catalog tweak that may
+    be in a preset, and not gated for this PC (nor unknown for a gate it has)."""
+    out = []
+    for t in p.tweaks:
+        tw = BY_ID.get(t)
+        if tw is None or t in RETIRED_IDS or not tw.preset:
+            continue
+        if tweak_states.get(t) in (ON, MISSING) or gate(tw, m) or gate_unknown(tw, m):
+            continue
+        out.append(t)
+    return out
 
 
 def preset_restore(p: Preset, store: Store) -> list[str]:
@@ -926,7 +1046,7 @@ def state(tw: Tweak, b, store: Store | None = None, booted: float | None = None)
 def states(b, store: Store | None = None) -> dict[str, str]:
     """Every tweak's state, for result.json's system.tweaks."""
     booted = boot_time()
-    return {tw.id: state(tw, b, store, booted) for tw in CATALOG}
+    return {tw.id: state(tw, b, store, booted) for tw in CATALOG}  # not RETIRED ones
 
 
 def changes(a: dict, b: dict) -> list[tuple[str, str, str]]:
@@ -971,6 +1091,8 @@ def conflict(tw: Tweak, store: Store) -> str | None:
 def switch(tw: Tweak, on: bool, b, store: Store) -> None:
     """Switch a tweak on (or to Windows' default with on=False), saving what was there the
     first time Frametrace touches it. Raises NeedsAdmin when Windows refuses."""
+    if tw.id in RETIRED_IDS:
+        raise TweakError(f"{tw.setting} was taken out of Frametrace: Restore puts it back.")
     if not on and not tw.off_known:
         raise TweakError(f"Windows' default for {tw.setting} isn't known: use Restore.")
     other = conflict(tw, store)
@@ -1060,8 +1182,7 @@ def restore_all(b, store: Store, done: list[str] | None = None) -> list[str]:
     """Restore every tweak Frametrace changed, newest first. Returns their ids; `done` fills
     as it goes, so a caller still knows what was restored when one fails."""
     done = [] if done is None else done
-    order = sorted(store.applied, key=lambda tid: -store.applied[tid].get("at", 0))
-    for tid in order:
+    for tid in newest_first(store):
         tw = BY_ID.get(tid)
         if tw is not None:
             restore(tw, b, store)
@@ -1431,6 +1552,120 @@ class WindowsBackend:
             raise TweakError(f"{verb}-MMAgent: {text}")
 
 
+def _cpu_topology() -> tuple[bool | None, bool | None]:
+    """(x3d_dual, hybrid) from GetLogicalProcessorInformationEx: the cores' efficiency classes
+    and the L3 caches' sizes."""
+    import ctypes
+
+    k32 = ctypes.windll.kernel32
+    size = ctypes.c_ulong(0)
+    k32.GetLogicalProcessorInformationEx(0xFFFF, None, ctypes.byref(size))  # RelationAll
+    if not size.value:
+        return None, None
+    buf = ctypes.create_string_buffer(size.value)
+    if not k32.GetLogicalProcessorInformationEx(0xFFFF, buf, ctypes.byref(size)):
+        return None, None
+    return parse_topology(buf.raw[: size.value])
+
+
+def parse_topology(raw: bytes) -> tuple[bool | None, bool | None]:
+    """SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX records: Relationship, Size, then the union.
+    A core (0) has its EfficiencyClass at byte 9; a cache (2) its Level at 8, size at 12."""
+    import struct
+
+    classes, l3 = set(), []
+    off = 0
+    while off + 8 <= len(raw):
+        rel, size = struct.unpack_from("<II", raw, off)
+        if size < 8:
+            break
+        if rel == 0 and off + 10 <= len(raw):
+            classes.add(raw[off + 9])
+        elif rel == 2 and off + 16 <= len(raw) and raw[off + 8] == 3:
+            l3.append(struct.unpack_from("<I", raw, off + 12)[0])
+        off += size
+    if not classes:
+        return None, None
+    mb = [n / 2**20 for n in l3]
+    dual = len(mb) >= 2 and max(mb) >= 96 and min(mb) < max(mb)
+    return dual, len(classes) > 1
+
+
+def _laptop() -> bool | None:
+    """A system battery (GetSystemPowerStatus: BatteryFlag 128 is none, 255 unknown)."""
+    import ctypes
+
+    class Status(ctypes.Structure):
+        _fields_ = [
+            ("ac", ctypes.c_ubyte), ("flag", ctypes.c_ubyte), ("percent", ctypes.c_ubyte),
+            ("saver", ctypes.c_ubyte), ("life", ctypes.c_ulong), ("full", ctypes.c_ulong),
+        ]  # fmt: skip
+
+    st = Status()
+    if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(st)) or st.flag == 255:
+        return None
+    return st.flag != 128
+
+
+def _ram_gb() -> float | None:
+    import ctypes
+
+    kb = ctypes.c_ulonglong(0)
+    if not ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kb)):
+        return None
+    return kb.value / 2**20
+
+
+def _system_ssd() -> bool | None:
+    """Whether the system drive has no seek penalty (IOCTL_STORAGE_QUERY_PROPERTY with
+    StorageDeviceSeekPenaltyProperty), as Windows itself tells an SSD from a hard disk.
+    Opened with no access rights, so it works without administrator rights."""
+    import ctypes
+    from ctypes import wintypes
+
+    k32 = ctypes.windll.kernel32
+    k32.CreateFileW.restype = wintypes.HANDLE
+    drive = os.environ.get("SystemDrive", "C:")
+    h = k32.CreateFileW(f"\\\\.\\{drive}", 0, 3, None, 3, 0, None)  # share rw, open
+    if not h or h == wintypes.HANDLE(-1).value:
+        return None
+    try:
+        query = (ctypes.c_ulong * 3)(7, 0, 0)  # PropertyId, QueryType, AdditionalParameters
+        out = (ctypes.c_ulong * 3)()  # Version, Size, IncursSeekPenalty (a BOOLEAN)
+        got = ctypes.c_ulong(0)
+        ok = k32.DeviceIoControl(
+            wintypes.HANDLE(h), 0x2D1400, query, 12, out, 12, ctypes.byref(got), None
+        )
+        if not ok or got.value < 9:
+            return None
+        return not (out[2] & 0xFF)
+    finally:
+        k32.CloseHandle(wintypes.HANDLE(h))
+
+
+def detect() -> Machine:
+    """This PC, for the gates. Off Windows, or where a probe fails, its answer is None."""
+    if sys.platform != "win32":
+        return Machine()
+    found: dict = {}
+    probes = (
+        (("x3d_dual", "hybrid"), _cpu_topology), (("laptop",), _laptop),
+        (("ram_gb",), _ram_gb), (("ssd",), _system_ssd),
+    )  # fmt: skip
+    for names, fn in probes:
+        try:
+            got = fn()
+        except (OSError, AttributeError, ValueError):
+            continue
+        values = got if len(names) > 1 else (got,)
+        found.update(zip(names, values))
+    try:
+        found["build"] = sys.getwindowsversion().build
+    except AttributeError:
+        pass
+    return Machine(**found)
+
+
 def backend():
     """The Windows backend, or None on another OS."""
     return WindowsBackend() if sys.platform == "win32" else None
@@ -1458,7 +1693,9 @@ RESULT_NAME = "tweaks-result.json"
 
 def run_elevated(args: list[str], timeout: float = 120) -> dict:
     """Run ``python -m frametrace tweaks ARGS`` as administrator (one UAC prompt) and wait.
-    Returns its result: {"ok": bool, "error": str, "done": [ids]}."""
+    Returns its result: {"ok": bool, "error": str, "done": [ids]}. The helper gets this
+    user's tweaks.json (--store): a standard user who approves UAC with an administrator's
+    password runs it as that administrator, whose APPDATA and HKCU are not this user's."""
     import ctypes
     from ctypes import wintypes
 
@@ -1481,7 +1718,9 @@ def run_elevated(args: list[str], timeout: float = 120) -> dict:
 
     exe = Path(sys.executable)
     pyw = exe.with_name("pythonw.exe")
-    params = subprocess.list2cmdline(["-m", "frametrace", "tweaks", *args, "--result", str(result)])
+    params = subprocess.list2cmdline(
+        ["-m", "frametrace", "tweaks", *args, "--store", str(STORE_PATH), "--result", str(result)]
+    )
     info = SHELLEXECUTEINFOW()
     info.cbSize = ctypes.sizeof(info)
     info.fMask = 0x00000040  # SEE_MASK_NOCLOSEPROCESS
@@ -1503,14 +1742,17 @@ def run_elevated(args: list[str], timeout: float = 120) -> dict:
 # --- command line: python -m frametrace tweaks ... ---------------------------------------------
 
 
-def execute(action: str, ids: list[str], every: bool = False, b=None, store=None) -> dict:
+def execute(action: str, ids: list[str], every: bool = False, b=None, store=None, m=None) -> dict:
     """Switch (on, off) or restore tweaks: {"ok", "error", "done": [ids]}. Stops at the
-    first error; what was done before it stays done (and restorable)."""
+    first error; what was done before it stays done (and restorable). A tweak gated for this
+    PC (`m`, detected when not given) is never switched on."""
     b = b or backend()
     store = store or Store.load()
     outcome: dict = {"ok": True, "error": "", "done": []}
     if b is None:
         return {"ok": False, "error": "Tweaks work on Windows only.", "done": []}
+    if action == "on" and m is None:
+        m = detect()
     try:
         if action == "restore" and every:
             restore_all(b, store, outcome["done"])
@@ -1520,6 +1762,9 @@ def execute(action: str, ids: list[str], every: bool = False, b=None, store=None
                 if action == "restore":
                     restore(tw, b, store)
                 elif action in ("on", "off"):
+                    why = gate(tw, m) if action == "on" else None
+                    if why:
+                        raise TweakError(f"{tw.setting} is not for this PC. {why}")
                     switch(tw, action == "on", b, store)
                 else:
                     raise TweakError(f"Unknown action {action!r}.")
@@ -1531,20 +1776,38 @@ def execute(action: str, ids: list[str], every: bool = False, b=None, store=None
     return outcome
 
 
-def needs_admin(action: str, ids: list[str], every: bool = False) -> bool:
-    """Whether this action changes anything only an administrator may."""
-    if is_admin():
-        return False
+def newest_first(store: Store) -> list[str]:
+    return sorted(store.applied, key=lambda tid: -store.applied[tid].get("at", 0))
+
+
+def split_admin(action: str, ids: list[str], every: bool, store: Store) -> tuple[list, list]:
+    """(the ids this user's process does, the ids the administrator helper does). HKCU tweaks
+    always run in this process, so they land in this user's registry even when the helper
+    runs as another account; no tweak mixes HKCU with a change that needs an administrator."""
     if action == "restore" and every:
-        return any(BY_ID[t].admin for t in Store.load().applied if t in BY_ID)
-    return any(get(t).admin for t in ids)
+        ids = [t for t in newest_first(store) if t in BY_ID]
+    mine = [t for t in ids if not get(t).admin]
+    theirs = [t for t in ids if get(t).admin]
+    return mine, theirs
 
 
 def run(action: str, ids: list[str], every: bool = False) -> dict:
-    """execute(), through the administrator helper (one UAC prompt) when Windows needs it."""
-    if sys.platform == "win32" and needs_admin(action, ids, every):
-        return run_elevated([action, *ids, *(["--all"] if every else [])])
-    return execute(action, ids, every)
+    """execute(), with the changes that need an administrator going through the helper (one
+    UAC prompt) when Frametrace isn't elevated."""
+    if sys.platform != "win32" or is_admin():
+        return execute(action, ids, every)
+    mine, theirs = split_admin(action, ids, every, Store.load())
+    outcome: dict = {"ok": True, "error": "", "done": []}
+    if mine:
+        outcome = execute(action, mine)
+    if theirs and outcome["ok"]:
+        helper = run_elevated([action, *theirs])
+        outcome = {
+            "ok": bool(helper.get("ok")),
+            "error": helper.get("error", ""),
+            "done": [*outcome["done"], *(helper.get("done") or [])],
+        }
+    return outcome
 
 
 def cli(argv: list[str]) -> int:
@@ -1556,12 +1819,13 @@ def cli(argv: list[str]) -> int:
     ap.add_argument("ids", nargs="*")
     ap.add_argument("--all", action="store_true", help="restore every tweak Frametrace changed")
     ap.add_argument("--result", help=argparse.SUPPRESS)  # where the elevated helper reports
+    ap.add_argument("--store", help=argparse.SUPPRESS)  # the user's tweaks.json, for the helper
     args = ap.parse_args(argv)
     b = backend()
     if b is None:
         print("Tweaks work on Windows only.")
         return 1
-    store = Store.load()
+    store = Store.load(Path(args.store) if args.store else None)
     if args.action == "list":
         reconcile(b, store)
         booted = boot_time()

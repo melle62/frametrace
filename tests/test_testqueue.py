@@ -37,7 +37,8 @@ def test_plan_switches_off_what_is_on_and_skips_what_it_cant(q):
         ("tweak", "dynamic_tick", "on"),
         ("again", None, None),
     ]
-    assert set(q.skipped) == {"fullscreen_optimizations", "sysmain"}
+    assert q.skipped == {"fullscreen_optimizations": "taken out of Frametrace",
+                         "sysmain": "not on this PC"}  # fmt: skip
     assert q.benchmark == "Mirage Benchmark" and q.ids == [
         "core_parking", "mpo", "dynamic_tick",
     ]  # fmt: skip
@@ -151,8 +152,8 @@ def _test(wake=60.0, work=1.0, pace=0.4):
 
 
 def test_quick_mode_runs_its_own_test_and_compares(tmp_path):
-    states = {"core_parking": "off", "notifications": "off"}
-    q = Queue.plan(["core_parking", "notifications"], states, 2, "", mode=testqueue.QUICK)
+    states = {"core_parking": "off", "background_apps": "off"}
+    q = Queue.plan(["core_parking", "background_apps"], states, 2, "", mode=testqueue.QUICK)
     assert q.quick and q.todo(states) == (testqueue.TEST, None)
     assert "Leave the PC alone" in q.instruction(testqueue.TEST, None, "F10")
     q.add_test(_test(wake=60))
@@ -169,11 +170,11 @@ def test_quick_mode_runs_its_own_test_and_compares(tmp_path):
     states["core_parking"] = "off"
     q.advance()
     q.step.switched = True
-    states["notifications"] = "on"
+    states["background_apps"] = "on"
     q.add_test(_test(wake=61))
     q.add_test(_test(wake=63))
     q.step.switched = False
-    states["notifications"] = "off"
+    states["background_apps"] = "off"
     q.advance()
     q.add_test(_test(wake=61, work=1.3))
     q.add_test(_test(wake=60, work=1.31))
@@ -187,7 +188,7 @@ def test_quick_mode_runs_its_own_test_and_compares(tmp_path):
     assert q.drift() == ["CPU work per frame, median"]
     text = q.results_text()
     assert "- Core parking default → off: Timer wake-up delay, 99th percentile 61 → 40" in text
-    assert "- Notification toasts on → off: no clear change" in text
+    assert "- Background apps on → off: no clear change" in text
     assert "Drift: the last baseline differed" in text
     record = q.as_record()
     assert record["results"][0]["tweak"] == "core_parking" and record["text"] == text
@@ -258,15 +259,13 @@ def test_quick_entries_only_for_finished_steps():
 
 
 def test_a_plan_step_doesnt_ask_other_power_tweaks_for_their_start_states():
-    # High performance active: the other plan reads custom and core parking reads on
-    states = {"power_plan_high": "off", "power_plan_ultimate": "off", "core_parking": "off",
-              "mpo": "on"}  # fmt: skip
+    # High performance active: core parking reads the new plan's value
+    states = {"power_plan_high": "off", "core_parking": "off", "mpo": "on"}
     q = Queue.plan(list(states), states, 2, "x")
     plan_step = next(s for s in q.steps if s.tweak == "power_plan_high")
-    during = {**states, "power_plan_high": "on", "power_plan_ultimate": "custom",
-              "core_parking": "on"}  # fmt: skip
+    during = {**states, "power_plan_high": "on", "core_parking": "on"}
     assert q.mismatch(during, plan_step) == []
     assert q.mismatch({**during, "mpo": "off"}, plan_step) == ["mpo"]  # others still count
     parking = next(s for s in q.steps if s.tweak == "core_parking")
-    assert q.mismatch({**states, "core_parking": "on", "power_plan_ultimate": "custom"},
-                      parking) == ["power_plan_ultimate"]  # fmt: skip
+    assert q.mismatch({**states, "core_parking": "on", "power_plan_high": "on"},
+                      parking) == ["power_plan_high"]  # fmt: skip

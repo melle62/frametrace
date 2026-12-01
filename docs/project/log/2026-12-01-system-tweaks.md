@@ -57,5 +57,24 @@
   no high-resolution one. Tests for the first three. Left for Melvin: with a separate admin
   account, the UAC helper writes HKCU tweaks and `tweaks.json` to that account; and
   `notifications` and `auto_maintenance` also silence Defender alerts and scheduled scans.
+- Safety review (Melvin, 15:05: "Do the tweak safety review above", drop `notifications` and
+  `auto_maintenance`, fix the separate-admin-account case): each finding checked against its
+  source where it could be reached (Microsoft's MMCSS page, valleyofdoom's kernel reads,
+  djdallmann's registry traces). 19 tweaks taken out (the review's 17, plus `notifications`
+  and `visual_effects`, whose registry value alone changes
+  no effect): the catalog is 20. They stay in `tweaks.RETIRED`, restore only, so a PC that
+  switched one can still be put back. Hardware gates (`tweaks.GATES`, `Tweak.avoid`,
+  `tweaks.detect`: CPU topology, battery, RAM, the system drive's seek penalty, the build): a
+  gated tweak reads "not for this PC" with its reason and no switch, the helper refuses it,
+  and `preset_switch` never applies a gated or unknown one, nor a `preset=False` fix
+  (multiplane overlay, dynamic tick, search indexer, Print Spooler). Corrections:
+  `ntfs_last_access` writes 0x80000003; wording for `hags`, `game_mode`, `timer_global`,
+  `mpo`, `background_apps`. HKCU tweaks run in the window's process and the helper gets the
+  user's store (`--store`), so a separate administrator account no longer takes them. Docs:
+  "Safety review" in `docs/project/system-tweaks.md` (every verdict, its gate and source, and
+  what was left out), AGENTS.md, the design model and components.md (the gated row). Tests for
+  the gates, presets, the topology parser, retired tweaks, the split and `--store`.
+  `pytest` 240 pass, 25 skip; with `xvfb-run` on Python 3.12 (Tk) 260 pass, 5 skip; `ruff
+  check .`, `sync_skills.py --check` and hue's validator clean. On Windows: no.
 - Open: the list in `docs/project/system-tweaks.md` ("Not checked on Windows"), then the
   follow-ups there.
