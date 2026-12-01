@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from frametrace import testqueue
+from frametrace import systest, testqueue
 from frametrace.testqueue import NEXT, RECORD, RESTART, RESTORE, SWITCH, Queue
 
 
@@ -205,3 +205,53 @@ def test_a_saved_bench_queue_from_before_quick_mode_still_loads(tmp_path):
     path.write_text(json.dumps(old))
     q = Queue.load(path)
     assert q is not None and not q.quick and q.todo({"mpo": "off"}) == (RECORD, None)
+
+
+def test_the_page_remembers_each_tweaks_newest_result(tmp_path):
+    path = tmp_path / "results.json"
+    hw = {"cpu": "AMD Ryzen 7 7800X3D", "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"}
+    a = testqueue.entry(testqueue.QUICK, 5, "Core parking default → off", "better", "x", hw)
+    testqueue.remember({"core_parking": a}, path)
+    b = testqueue.entry(testqueue.BENCH, 3, "MPO on → off", "same", "y", hw, benchmark="Mirage")
+    testqueue.remember({"mpo": b}, path)
+    got = testqueue.load_results(path)
+    assert set(got) == {"core_parking", "mpo"} and got["mpo"]["benchmark"] == "Mirage"
+    newer = {**a, "verdict": "same"}
+    testqueue.remember({"core_parking": newer}, path)
+    assert testqueue.load_results(path)["core_parking"]["verdict"] == "same"
+    assert testqueue.load_results(tmp_path / "missing.json") == {}
+    line = testqueue.tested_line(a, hw)
+    assert line.startswith("Tested ") and "quick test, `5` runs · x" in line
+    assert "benchmark in Mirage, `3` runs · y" in testqueue.tested_line(b, hw)
+    other = {**hw, "gpu": "NVIDIA GeForce RTX 5080"}
+    assert testqueue.stale(a, other) and testqueue.tested_line(a, other).startswith(
+        "Tested on another CPU or GPU"
+    )
+    assert not testqueue.stale(a, {})  # this PC's hardware not read yet: not stale
+
+
+def test_verdict_of_rows():
+    rows = systest.compare([_test(wake=60), _test(wake=61)], [_test(wake=40), _test(wake=41)])
+    assert testqueue.verdict_of(rows) == "better"
+    worse = systest.compare(
+        [_test(work=1.0), _test(work=1.01)], [_test(work=1.3), _test(work=1.31)]
+    )
+    assert testqueue.verdict_of(worse) == "worse"
+    mixed = systest.compare(
+        [_test(wake=60, work=1.0), _test(wake=61, work=1.01)],
+        [_test(wake=40, work=1.3), _test(wake=41, work=1.31)],
+    )
+    assert testqueue.verdict_of(mixed) == "mixed"
+    assert testqueue.verdict_of([]) == "same"
+
+
+def test_quick_entries_only_for_finished_steps():
+    states = {"core_parking": "off", "mpo": "off"}
+    q = Queue.plan(["core_parking", "mpo"], states, 2, "", mode=testqueue.QUICK)
+    q.steps[0].tests = [_test(), _test()]
+    q.steps[1].tests = [_test(wake=40), _test(wake=41)]  # done and put back
+    q.steps[2].tests = [_test()]  # half done
+    q.steps[2].switched = True
+    got = q.quick_entries({"cpu": "x"})
+    assert list(got) == ["core_parking"] and got["core_parking"]["verdict"] == "better"
+    assert got["core_parking"]["hardware"] == {"cpu": "x", "gpu": None}

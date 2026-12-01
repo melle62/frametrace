@@ -172,6 +172,10 @@ def test_the_queue_records_a_baseline_each_tweak_and_the_baseline_again(
         user = app.result_for(f)["user"]
         assert user["baseline"] == b1.name and user["benchmark"] == "Mirage Benchmark"
     assert app.result_for(h2)["user"]["bundle"] == h1.name
+    kept = testqueue.load_results()
+    assert kept["hags"]["mode"] == "bench" and kept["hags"]["benchmark"] == "Mirage Benchmark"
+    assert kept["hags"]["runs"] == 2 and kept["mpo"]["label"] == "Multiplane overlay on → off"
+    assert kept["hags"]["layer"] == b1.name and kept["hags"]["line"]
     app.queue_results()
     assert app.profile_key == gui.LAYER_PAGE + b1.name and app.shown == "Baseline"
     assert app.tweak_queue is None and not testqueue.QUEUE_PATH.exists()
@@ -244,6 +248,14 @@ def test_a_quick_queue_tests_every_tweak_without_a_game(tk_root, tmp_path, monke
     app.handle("done", {"folder": root / "nothing", "report": "r"})  # captures don't count
     app.close_queue()
     assert app.tweak_queue is None
+    kept = testqueue.load_results()  # the page remembers what was tested
+    assert kept["core_parking"]["verdict"] == "better" and kept["core_parking"]["mode"] == "quick"
+    assert kept["notifications"]["verdict"] == "same"
+    tk_root.update()
+    texts = _texts(app.page_tweaks.inner)
+    assert "1 of 8 on" not in texts and "· 1 tested" in texts  # Power and Background
+    assert "Tested" in _rich(app.page_tweaks.inner) and "quick test" in _rich(app.page_tweaks.inner)
+    assert "  Tested " in app.shown_text  # Copy tweaks carries the results
     app.on_close()
 
 
@@ -273,6 +285,13 @@ def test_presets_apply_and_restore_in_one_go(tk_root, tmp_path, monkeypatch):
     _settle(app)
     assert calls[-1] == ("restore", ["core_parking", "mpo"], False)
     app.on_close()
+
+
+def _rich(w) -> str:
+    """Every RichText's text under a widget."""
+    from frametrace.instruments import RichText
+
+    return " ".join(c.get("1.0", "end") for c in _walk(w) if isinstance(c, RichText))
 
 
 def _texts(w) -> str:

@@ -144,6 +144,18 @@ When a quick queue finishes, the window saves every test, the comparisons and th
 restart of Windows the test waits until 90 s after start, so startup work doesn't read as a
 tweak's cost.
 
+## What the page remembers
+
+When a queue finishes (or is stopped), each tweak it finished keeps its result in
+`%APPDATA%\Frametrace\tweak-results.json` (`testqueue.remember`): the mode, runs, the step's
+label, a verdict (better, worse, mixed or same) and one line. In quick mode the line is what
+moved (`systest.summary_line`); in benchmark mode it's the goal's deciding metric against the
+baseline, as the baseline page ranks it. Each tweak's row then reads `Tested 1 Dec · quick
+test, 5 runs · Timer wake-up delay, 99th percentile 61 → 40 µs (−34%, better)`, each group's
+header counts `· 2 tested`, and Copy tweaks carries the lines. A result from another CPU or GPU
+than the PC has now reads `Tested on another CPU or GPU …`. A newer test of a tweak replaces
+the older one.
+
 ## The test queue (`frametrace/testqueue.py`)
 
 Melvin's tool for measuring tweaks, behind the `test_queue` setting. Test with **Quick test**

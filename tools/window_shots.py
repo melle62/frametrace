@@ -314,6 +314,20 @@ def _no_real_tweaks(tmp: Path) -> None:
     """Screenshots never read or change the PC's tweaks: a demo store and fake states."""
     tweaks.STORE_PATH = tmp / "tweaks.json"
     testqueue.QUEUE_PATH = tmp / "queue.json"
+    testqueue.RESULTS_PATH = tmp / "tweak-results.json"
+    hw = {"cpu": "AMD Ryzen 7 7800X3D 8-Core Processor", "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"}
+    testqueue.remember(
+        {
+            "core_parking": testqueue.entry(
+                testqueue.QUICK, 5, "Core parking default → off", "better",
+                "Timer wake-up delay, 99th percentile 61 → 40 µs (−34%, better)", hw,
+            ),
+            "min_processor_state": testqueue.entry(
+                testqueue.QUICK, 5, "Minimum processor state default → 100%", "same",
+                "no clear change", hw,
+            ),
+        }
+    )  # fmt: skip
     tweaks.probe = demo_tweaks
 
     def refuse(*_a, **_k):
@@ -547,6 +561,7 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
 
         # the quick test: running, then finished with results
         app.queue_note = None
+
         def result(wake, work=1.02, pace=0.41):
             return {"metrics": {"sleep_mean": 1.02, "sleep_p99": 1.09, "wake_p50": wake * 0.6,
                                 "wake_p99": wake, "work_p50": work, "pace_p99": pace}}  # fmt: skip

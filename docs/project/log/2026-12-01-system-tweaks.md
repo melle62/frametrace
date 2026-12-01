@@ -44,5 +44,10 @@
   clock, the verdict rule, drift, quick mode in the queue and a whole quick queue in the
   window; on CI's Windows a 1 s real test. `pytest` 221 pass, 24 skip; with `xvfb-run` 240
   pass, 5 skip.
+- What was tested (Melvin, 14:21): when a queue finishes or is stopped, each finished tweak's
+  result stays in `tweak-results.json` and on its row (`Tested 1 Dec · quick test, 5 runs ·
+  …`); groups count tested tweaks; a result from other hardware says so; Copy tweaks carries
+  them. Benchmark mode takes the baseline page's verdict for the goal. Tests for the store, the
+  line and both modes in the window. Sharing quick tests with the dataset is its own PR.
 - Open: the list in `docs/project/system-tweaks.md` ("Not checked on Windows"), then the
   follow-ups there.

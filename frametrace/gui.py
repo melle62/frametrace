@@ -15,6 +15,7 @@ import ctypes
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -3537,6 +3538,7 @@ class App:
         if q is None:
             return
         step = q.step
+        self.remember_queue(q)  # the tweaks it finished keep their results
         self.tweak_queue, self.queue_paused, self.queue_note = None, False, None
         q.drop()
         if step is not None and step.kind == "tweak" and step.switched and step.tweak:
@@ -3605,8 +3607,11 @@ class App:
             self.tweak_action(q.put_back(arg), [arg], doing=doing)
         elif action == testqueue.TEST:
             self.run_quick_test()
-        elif action == testqueue.DONE and q.quick and not q.saved_to:
-            self.save_quick_results(q)
+        elif action == testqueue.DONE:
+            if q.quick and not q.saved_to:
+                self.save_quick_results(q)
+            if not q.remembered:
+                self.remember_queue(q)
         elif action == testqueue.RECORD:
             tag = self.benchmark_var.get().casefold().split()
             if tag != q.benchmark.casefold().split():
@@ -3675,6 +3680,58 @@ class App:
         except OSError as e:
             self.tweak_error = f"Couldn't save the results: {e}"
 
+    def hardware(self) -> dict:
+        """This PC's CPU and main GPU, to tell a result from another PC's (or an old GPU)."""
+        info = self.system
+        if info is None:
+            return {}
+        names = [g.name for g in info.gpus if g.name]
+        discrete = [n for n in names if re.search(r"\b(RTX|GTX|Radeon RX|RX \d|Arc [AB]\d)", n)]
+        return {"cpu": info.cpu, "gpu": (discrete or names or [None])[0]}
+
+    def remember_queue(self, q: testqueue.Queue) -> None:
+        """Put each finished tweak's result on the System tweaks page (tweak-results.json)."""
+        hw = self.hardware()
+        entries = q.quick_entries(hw) if q.quick else self.bench_entries(q, hw)
+        try:
+            testqueue.remember(entries)
+        except OSError as e:
+            self.tweak_error = f"Couldn't keep the results: {e}"
+            return
+        q.remembered = True
+        if self.tweak_queue is q:
+            q.save()
+
+    def bench_entries(self, q: testqueue.Queue, hw: dict) -> dict[str, dict]:
+        """Benchmark mode: each finished tweak as the baseline page ranks it for the goal."""
+        found = self.layer_for(LAYER_PAGE + self.renamed.get(q.layer or "", q.layer or ""))
+        if not q.layer or found is None:
+            return {}
+        h, layer = found
+        ls = feed.layer_summary(h, layer, goals.get(self.goal_key()), self.target_fps())
+        out = {}
+        for step in q.finished():
+            first = step.runs[0] if step.runs else None
+            row = next(
+                (
+                    r for r in ls.rows
+                    if r.setup.bundle == first or first in {f.name for f, _ in r.setup.runs}
+                ),
+                None,
+            )  # fmt: skip
+            if row is None or not step.tweak:
+                continue
+            if row.status in ("better", "worse", "same"):
+                verdict = row.status
+                line = f"{ls.decides or 'goal'} {row.change_text} ({row.status})"
+            else:
+                verdict, line = "same", "not comparable with the baseline"
+            out[step.tweak] = testqueue.entry(
+                testqueue.BENCH, len(step.runs), q.label(step), verdict, line, hw,
+                benchmark=q.benchmark, layer=q.layer,
+            )  # fmt: skip
+        return out
+
     def open_quick_results(self) -> None:
         q = self.tweak_queue
         if q is not None and q.saved_to:
@@ -3712,12 +3769,16 @@ class App:
         if states is None:
             return ""
         lines = ["System tweaks on this PC (Frametrace)"]
+        results, hw = testqueue.load_results(), self.hardware()
         for group in tweaks.GROUPS:
             lines.append(f"{group}:")
             for tw in (tw for tw in tweaks.CATALOG if tw.group == group):
                 st = states.get(tw.id, tweaks.UNKNOWN)
                 mark = " (changed by Frametrace)" if tw.id in store.applied else ""
                 lines.append(f"- {tw.setting}: {tw.word(st)}{mark}")
+                if tw.id in results:
+                    tested = testqueue.tested_line(results[tw.id], hw).replace("`", "")
+                    lines.append(f"  {tested}")
         return "\n".join(lines)
 
     def render_tweaks(self) -> None:
@@ -3772,6 +3833,7 @@ class App:
                 page, "warn", f"Restart Windows to finish switching {', '.join(pending)}."
             )
         running = self.tweak_queue is not None
+        results, hw = testqueue.load_results(), self.hardware()
         for group in tweaks.GROUPS:
             items = [tw for tw in tweaks.CATALOG if tw.group == group]
             box = frame(page, t, "surface1", border="border")
@@ -3780,13 +3842,16 @@ class App:
             head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
             silk(head, t, group, bg="surface1").pack(side="left")
             on = sum(states.get(tw.id) == tweaks.ON for tw in items)
-            label(
-                head, t, f"{on} of {len(items)} on", font="mono_xs", fg="text3", bg="surface1"
-            ).pack(side="right")
+            tested = sum(tw.id in results for tw in items)
+            count = f"{on} of {len(items)} on" + (f" · {tested} tested" if tested else "")
+            label(head, t, count, font="mono_xs", fg="text3", bg="surface1").pack(side="right")
             for i, tw in enumerate(items):
                 if i:
                     rule(box, t).pack(fill="x", padx=sp("md"))
-                self._tweak_row(box, tw, states.get(tw.id, tweaks.UNKNOWN), store, running)
+                self._tweak_row(
+                    box, tw, states.get(tw.id, tweaks.UNKNOWN), store, running,
+                    results.get(tw.id), hw,
+                )  # fmt: skip
             frame(box, t, "surface1", height=sp("sm")).pack()
         foot = frame(page, t)
         foot.pack(fill="x", pady=(0, sp("md")))
@@ -3816,7 +3881,14 @@ class App:
         )
 
     def _tweak_row(
-        self, box, tw: tweaks.Tweak, st: str, store: tweaks.Store, running: bool
+        self,
+        box,
+        tw: tweaks.Tweak,
+        st: str,
+        store: tweaks.Store,
+        running: bool,
+        result: dict | None = None,
+        hw: dict | None = None,
     ) -> None:
         """Tick (queue), switch, name and state, then what it changes and what it costs."""
         t = self.t
@@ -3862,10 +3934,13 @@ class App:
         for tag in tags:
             silk(line, t, tag, bg="surface1").pack(side="right", padx=(sp("sm"), 0))
         extra = f"Guides say: {tw.claim}" + (f" {tw.note}" if tw.note else "")
-        for i, (words, fg) in enumerate(((tw.does, "text2"), (extra, "text3"))):
-            note = RichText(text, t, words, fg=fg, mono_fg="text1" if i == 0 else fg)
+        lines = [(tw.does, "text2", "text1"), (extra, "text3", "text3")]
+        if result:  # what Frametrace measured on this PC
+            lines.append((testqueue.tested_line(result, hw or {}), "text2", "text1"))
+        for i, (words, fg, mono) in enumerate(lines):
+            note = RichText(text, t, words, fg=fg, mono_fg=mono)
             note.configure(spacing2=0)  # a two-line note fits its lines exactly, no spare one
-            note.pack(fill="x", pady=(sp("2xs") if i == 0 else 0, 0))
+            note.pack(fill="x", pady=(sp("2xs") if i in (0, 2) else 0, 0))
 
     def _presets_panel(self, page, states: dict, store: tweaks.Store) -> None:
         """Presets: tweaks that measured better together for a goal, applied in one go."""

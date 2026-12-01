@@ -50,6 +50,7 @@ def no_real_tweaks(tmp_path, monkeypatch):
 
     monkeypatch.setattr(tweaks, "STORE_PATH", tmp_path / "tweaks-test.json")
     monkeypatch.setattr(testqueue, "QUEUE_PATH", tmp_path / "queue-test.json")
+    monkeypatch.setattr(testqueue, "RESULTS_PATH", tmp_path / "tweak-results-test.json")
 
     def refuse(*args, **kwargs):
         raise AssertionError("a test tried to switch a real tweak as administrator")

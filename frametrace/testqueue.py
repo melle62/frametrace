@@ -27,6 +27,8 @@ from frametrace import summary, systest, tweaks
 from frametrace.tweaks import MISSING, OFF, ON, PENDING, UNKNOWN
 
 QUEUE_PATH = Path(os.environ.get("APPDATA", Path.home())) / "Frametrace" / "queue.json"
+# Each tested tweak's latest result, for the System tweaks page (remember(), load_results()).
+RESULTS_PATH = QUEUE_PATH.with_name("tweak-results.json")
 RUN_CHOICES = (2, 3, 5)
 DEFAULT_RUNS = 3
 QUICK, BENCH = "quick", "bench"
@@ -63,6 +65,7 @@ class Queue:
     held: list[str] = field(default_factory=list)  # tested tweaks Frametrace had switched
     mode: str = BENCH  # quick: Frametrace's own system test; bench: the user's benchmark runs
     saved_to: str = ""  # quick mode: where the window saved the finished results
+    remembered: bool = False  # the finished steps' results are on the System tweaks page
     path: Path | None = None
 
     # --- making, saving, loading ---
@@ -129,6 +132,7 @@ class Queue:
             list(d.get("held") or []),
             d.get("mode") or BENCH,
             d.get("saved_to") or "",
+            bool(d.get("remembered")),
             path,
         )
 
@@ -332,6 +336,22 @@ class Queue:
             lines.append(f"Not tested: {tweaks.get(tid).setting}, {why}.")
         return "\n".join(lines)
 
+    def finished(self) -> list[Step]:
+        """Tweak steps whose runs are all counted and whose tweak is back."""
+        return [s for s in self.tested if self.done(s) >= self.runs and not s.switched]
+
+    def quick_entries(self, hardware: dict) -> dict[str, dict]:
+        """What the page remembers of each finished step (quick mode): tweak id -> entry."""
+        done = {id(s) for s in self.finished()}
+        out = {}
+        for step, rows in self.results():
+            if id(step) in done and step.tweak:
+                out[step.tweak] = entry(
+                    QUICK, len(step.tests), self.label(step), verdict_of(rows),
+                    systest.summary_line(rows), hardware,
+                )  # fmt: skip
+        return out
+
     def as_record(self) -> dict:
         """What the window saves when a quick queue finishes (Documents\\Frametrace\\
         system-tests): every step's tests, the comparisons and the text."""
@@ -388,3 +408,70 @@ class Queue:
         if action == RESTORE:
             return f"Putting {tweaks.get(arg).setting} back…"
         return ""
+
+
+# --- what the page remembers -----------------------------------------------------------------
+
+
+def verdict_of(rows: list[systest.Row]) -> str:
+    """better or worse (every metric that moved, moved that way), mixed, or same."""
+    moved = {r.verdict for r in rows if r.verdict != "same"}
+    if not moved:
+        return "same"
+    return moved.pop() if len(moved) == 1 else "mixed"
+
+
+def entry(
+    mode: str, runs: int, label: str, verdict: str, line: str, hardware: dict, **extra
+) -> dict:
+    """One tweak's result as the page keeps it."""
+    return {
+        "at": time.time(),
+        "mode": mode,
+        "runs": runs,
+        "label": label,
+        "verdict": verdict,
+        "line": line,
+        "hardware": {k: hardware.get(k) for k in ("cpu", "gpu")},
+        **extra,
+    }
+
+
+def load_results(path: Path | None = None) -> dict[str, dict]:
+    try:
+        data = json.loads((path or RESULTS_PATH).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    results = data.get("results") if isinstance(data, dict) else None
+    return dict(results) if isinstance(results, dict) else {}
+
+
+def remember(entries: dict[str, dict], path: Path | None = None) -> None:
+    """Keep these results: each tweak's newest replaces its older one."""
+    if not entries:
+        return
+    path = path or RESULTS_PATH
+    results = load_results(path)
+    results.update(entries)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"version": 1, "results": results}, indent=1), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def stale(result: dict, hardware: dict) -> bool:
+    """Tested on another CPU or GPU than this PC has now (unknown counts as the same)."""
+    then = result.get("hardware") or {}
+    return any(then.get(k) and hardware.get(k) and then[k] != hardware[k] for k in ("cpu", "gpu"))
+
+
+def tested_line(result: dict, hardware: dict) -> str:
+    """'Tested 1 Dec · quick test, 5 runs · Timer wake-up delay … (−34%, better)'."""
+    t = time.localtime(float(result.get("at") or 0))
+    when = f"{t.tm_mday} {time.strftime('%b', t)}"
+    how = "quick test" if result.get("mode") == QUICK else "benchmark"
+    if result.get("mode") != QUICK and result.get("benchmark"):
+        how = f"benchmark in {result['benchmark']}"
+    runs = result.get("runs") or 0
+    head = "Tested on another CPU or GPU" if stale(result, hardware) else "Tested"
+    return f"{head} {when} · {how}, `{runs}` runs · {result.get('line') or 'no result'}"

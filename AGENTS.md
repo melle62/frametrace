@@ -126,7 +126,8 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   Quick test (default: `systest.py`, Frametrace's own 12 s test of Sleep(1), timer wake-up
   delay and a 240 Hz frame loop, in its own process, unattended; results saved to
   `Documents\Frametrace\system-tests\`) and Benchmark (he records N runs per step; they land
-  under one baseline and the baseline page ranks them). Tested on Linux with a fake Windows
+  under one baseline and the baseline page ranks them). Each finished tweak's result stays on
+  its row (`testqueue.remember`, `%APPDATA%\Frametrace\tweak-results.json`). Tested on Linux with a fake Windows
   and on CI's Windows with a test key; not checked on the dev PC yet.
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
