@@ -705,6 +705,15 @@ def test_real_probe_reads_every_tweak():
     assert set(got.values()) <= {"on", "off", "custom", "unknown", "pending", "n/a"}
 
 
+@pytest.mark.real_machine
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_real_detect_reads_this_pc_without_failing():
+    m = tweaks.detect()  # read-only: CPU topology, battery, RAM, system drive, build
+    assert m.build and m.build >= 19041
+    assert m.ram_gb is None or m.ram_gb > 1
+    assert all(v is None or isinstance(v, bool) for v in (m.x3d_dual, m.hybrid, m.laptop, m.ssd))
+
+
 def test_boot_and_mmagent_and_plan_changes_say_they_need_admin():
     assert Boot("x", "y").admin and MMAgent("PageCombining").admin
     assert PowerPlan(ULTIMATE).admin and Service("x", "a", "b").admin

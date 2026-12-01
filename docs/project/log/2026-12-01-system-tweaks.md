@@ -76,5 +76,8 @@
   the gates, presets, the topology parser, retired tweaks, the split and `--store`.
   `pytest` 240 pass, 25 skip; with `xvfb-run` on Python 3.12 (Tk) 260 pass, 5 skip; `ruff
   check .`, `sync_skills.py --check` and hue's validator clean. On Windows: no.
+- CI fix (2026-12-01): on CI's Windows runner (16 GB of RAM) the gates hid a switch, so the
+  page test counted 18 or 19 of 20. Tests now see a desktop no gate stops (`conftest.py`,
+  `tweaks.detect`); a Windows-only `real_machine` test reads the real hardware once.
 - Open: the list in `docs/project/system-tweaks.md` ("Not checked on Windows"), then the
   follow-ups there.
