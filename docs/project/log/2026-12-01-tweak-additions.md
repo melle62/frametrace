@@ -26,8 +26,9 @@
 - Docs: `docs/project/system-tweaks.md` ("Additions", "Registry reads", Data, Not checked,
   Follow-ups), the design model and components.md (section 51), AGENTS.md, PRIVACY.md and
   `docs/data.md` (the per-game states), README unchanged.
-- Checked: `pytest` 249 pass, 28 skip; with `xvfb-run` on Python 3.12 (Tk) 271 pass, 6 skip;
+- Checked: `pytest` 249 pass, 29 skip; with `xvfb-run` on Python 3.12 (Tk) 271 pass, 7 skip;
   `ruff check .` clean.
   The new views seen in `tools/window_shots.py`, dark and light. hue's validator not run here.
-  On Windows: no.
+  On Windows: CI only (hardware detection with the GPU count, and the X3D probes, both
+  read-only); the dev PC: no.
 - Open: the Windows checks in the PR, and Melvin's registry trace.
