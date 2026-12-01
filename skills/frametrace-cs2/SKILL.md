@@ -223,12 +223,12 @@ matched to the menu; the rest of each range follows the menu's order and is unve
 | `aspectratiomode` | Aspect Ratio | seen 0 with 1920 × 1440 (4:3) |
 | `fullscreen` / `nowindowborder` / `coop_fullscreen` | Display Mode | seen 0 / 1 / 1 |
 | `mat_vsync` | V-Sync | seen 0 = Disabled |
-| `msaa_samples` | Multisampling Anti-Aliasing Mode | seen 2 = 2X MSAA, 4 = 4X MSAA, 0 = None (bundles `20261130-231219-cs2` and `20261130-234831-cs2` "MSAA None"); 8 = 8X unverified |
+| `msaa_samples` | Multisampling Anti-Aliasing Mode | seen 2 = 2X MSAA, 4 = 4X MSAA, 0 = None (bundles `20261130-231219-cs2` and `20261130-234831-cs2`, unlabelled); 8 = 8X unverified |
 | `r_csgo_cmaa_enable` | Multisampling Anti-Aliasing Mode: CMAA2 | seen 0; seen 1 = CMAA2 (bundles `20261130-231451-cs2` and `20261130-235343-cs2` "CMAA2") |
 | `videocfg_shadow_quality` | Global Shadow Quality | seen 2 = High; 0 Low, 1 Medium, 3 Very High |
 | `videocfg_dynamic_shadows` | Dynamic Shadows | seen 1 = All; 0 = Sun Only |
 | `videocfg_texture_detail` | Model / Texture Detail | seen 2 = High; 0 Low, 1 Medium |
-| `r_texturefilteringquality` | Texture Filtering Mode | seen 3 = Anisotropic 4X (bundle `20261130-232721-cs2` "Texture 4X") and seen 5 = 16X (Dust Benchmark Base bundle `20261130-010823-cs2`); 0 Bilinear, 1 Trilinear, 2 2X, 4 8X |
+| `r_texturefilteringquality` | Texture Filtering Mode | seen 3 = Anisotropic 4X (bundle `20261130-232721-cs2`, unlabelled) and seen 5 = 16X (Dust Benchmark Base bundle `20261130-010823-cs2`); 0 Bilinear, 1 Trilinear, 2 2X, 4 8X |
 | `shaderquality` | Shader Detail | seen 0 = Low; seen 1 = High (bundle `20261130-232226-cs2` "Shader High") |
 | `videocfg_particle_detail` | Particle Detail | seen 0 = Low; 2 was the default (High) |
 | `videocfg_ao_detail` | Ambient Occlusion | seen 0 = Disabled; seen 3 = High (run labelled "Ambient Occlusion High", bundle `20261130-012246-cs2`); 2 was the default, 1 and 2 unverified |
@@ -312,26 +312,30 @@ pairs):
   "Base" → B `20261130-011645-cs2` "msaa_samples 4".
 - Particle Detail Low → High (`videocfg_particle_detail` 0 → 2), 3 runs: −2.5% avg, 1% low
   −3.3%, CPU-side 1% low −10.2%, GPU busy +1.2%, PC latency +2.1%. A `20261130-010823-cs2`
-  "Base" → B `20261130-010514-cs2` (unlabelled), session 1 "Particle High"
-  `20261130-230639-cs2`, and session 2 "Particle High" `20261130-234142-cs2`.
+  "Base" → B `20261130-010514-cs2` (unlabelled), session 1 "Base" `20261130-230141-cs2` →
+  "Particle High" `20261130-230639-cs2`, and session 2 "Base" `20261130-233503-cs2` →
+  "Particle High" `20261130-234142-cs2`.
 - Global Shadow Quality Medium → High: −3.4% avg, 1% low −1.9%, CPU-side 1% low −1.1%,
   GPU busy +3.8%, PC latency +4.2%. A `20261130-012246-cs2` → B `20261130-013150-cs2`.
 - Global Shadow Quality High → Medium: +3.5% avg, 1% low +2.0%, CPU-side 1% low +0.6%,
   GPU busy −3.3%, PC latency −2.8%. A `20261130-013150-cs2` → B `20261130-013606-cs2`.
 - Multisampling Anti-Aliasing Mode 2X → None (`msaa_samples` 2 → 0), 2 runs: +15.1% avg,
-  1% low +2.6%, CPU-side 1% low −5.3%, GPU busy −14.3%, PC latency −17.0%. Bundles
-  "MSAA None" `20261130-231219-cs2` and `20261130-234831-cs2` (session 1 Base
-  `20261130-230141-cs2`, session 2 Base `20261130-233503-cs2`).
+  1% low +2.6%, CPU-side 1% low −5.3%, GPU busy −14.3%, PC latency −17.0%. A session 2
+  "Base" `20261130-233503-cs2` → B `20261130-234831-cs2` (unlabelled), and A "Texture 4X"
+  `20261201-000758-cs2` → B "Texture 4X, MSAA None" `20261201-002132-cs2` (taken at
+  Texture Filtering 4X).
 - CMAA2 off → on, from MSAA None (`r_csgo_cmaa_enable` 0 → 1), 1 run: −3.5% avg, 1% low
   −0.9%, CPU-side 1% low +4.5%, GPU busy +6.3%, PC latency +8.9%. Read as MSAA None →
-  CMAA2. Bundles "CMAA2" `20261130-231451-cs2` and `20261130-235343-cs2`. The two-key
-  2X → CMAA2 path changes two keys at once and is not a counted one-change pair.
+  CMAA2. A `20261130-234831-cs2` (MSAA None, unlabelled) → B "CMAA2"
+  `20261130-235343-cs2`. The two-key 2X → CMAA2 path changes two keys at once and is not
+  a counted one-change pair.
 - Texture Filtering 16X → 4X (`r_texturefilteringquality` 5 → 3), 1 run: −0.1% avg, 1% low
-  +1.6%, CPU-side 1% low +3.2%, GPU busy +0.2%, PC latency −0.8%. Keep 16X (nothing
-  measurable). Bundles "Texture 4X" `20261130-232721-cs2` and `20261201-000758-cs2`.
+  +1.6%, CPU-side 1% low +3.2%, GPU busy +0.2%, PC latency −0.8%. Keep 16X: average and
+  GPU busy are within noise (1 run). A session 2 "Base" `20261130-233503-cs2` → B
+  "Texture 4X" `20261201-000758-cs2`.
 - Shader Detail Low → High (`shaderquality` 0 → 1), 1 run: −3.8% avg, 1% low −0.8%,
-  CPU-side 1% low +2.7%, GPU busy +7.0%, PC latency +5.9%. Bundles "Shader High"
-  `20261130-232226-cs2` and `20261201-000327-cs2`.
+  CPU-side 1% low +2.7%, GPU busy +7.0%, PC latency +5.9%. A session 2 "Base"
+  `20261130-233503-cs2` → B "Shader High" `20261201-000327-cs2`.
 Particle Detail Low → High stands out on CPU-side 1% low (−10.2%), not GPU busy (+1.2%).
 Don't suggest Shadow Low for the Medium ↔ Low gain (see Visual cost). Medium is the lowest
 Global Shadow Quality to suggest; Medium ↔ High is the step the skill may advise. Don't
@@ -395,16 +399,17 @@ export `fec4eaf`).
 - **Higher average FPS** (GPU-limited, as on the reference PC): MSAA one step down while
   above 2X (8X → 4X, then 4X → 2X). MSAA 2X → 4X costs −4.9% avg and +7.9% GPU busy
   (community, 1 person) — the largest GPU cost of MSAA, Ambient Occlusion and Particle Detail.
-  At 2X already, Ambient Occlusion Disabled and Particle Detail Low come before CMAA2 or None;
-  say CMAA2 or None costs visibility behind grates (guide A). Community: 2X → None is
-  +15.1% avg / −14.3% GPU busy (2 runs); CMAA2 from None is −3.5% avg / +6.3% GPU busy
-  (1 run). Don't suggest None or CMAA2 ahead of cutting Ambient Occlusion and Particle
-  Detail. Ambient Occlusion Off → High (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and
-  +3.0% GPU busy. Particle Detail Low → High costs −2.5% avg and only +1.2% GPU busy but
-  −10.2% CPU-side 1% low. Cut together on the reference PC, the three measured −12% GPU
-  time. Then High Dynamic Range Quality → Performance (+3.0% avg, −3.9% GPU busy). Shader
+  At 2X already, Shader Detail Low, Ambient Occlusion Disabled and Particle Detail Low come
+  before CMAA2 or None; say CMAA2 or None costs visibility behind grates (guide A). Shader
   Detail Low → High costs −3.8% avg and +7.0% GPU busy (community, 1 person) — a large GPU
-  cost, close to MSAA 2X → 4X. Model / Texture Detail is still unmeasured. Then Global
+  cost, close to MSAA 2X → 4X. Community: 2X → None is +15.1% avg / −14.3% GPU busy
+  (2 runs); CMAA2 from None is −3.5% avg / +6.3% GPU busy (1 run). Don't suggest None or
+  CMAA2 ahead of cutting Shader Detail, Ambient Occlusion and Particle Detail. Ambient
+  Occlusion Off → High (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and +3.0% GPU busy.
+  Particle Detail Low → High costs −2.5% avg and only +1.2% GPU busy but −10.2% CPU-side
+  1% low. Cut together on the reference PC, MSAA 2X → 4X, Ambient Occlusion and Particle
+  Detail measured −12% GPU time. Then High Dynamic Range Quality → Performance (+3.0% avg,
+  −3.9% GPU busy). Then Model / Texture Detail (unmeasured). Then Global
   Shadow Quality one step, never below Medium: Medium → High −3.4% avg / +3.8% GPU busy,
   High → Medium +3.5% / −3.3%. Medium → Low gave +3.2% avg and −3.4% PC latency, not worth
   the visibility cost at Low (see Visual cost). Then resolution or FSR. Guide percentages
@@ -514,21 +519,23 @@ start/end cue, throw away the first pass after loading):
   High, `videocfg_ao_detail` 0 → 3);
   `20261130-010823-cs2` "Base" → `20261130-011645-cs2` "msaa_samples 4" (Multisampling
   Anti-Aliasing Mode 2X → 4X, `msaa_samples` 2 → 4);
-  `20261130-010823-cs2` "Base" → `20261130-010514-cs2` (unlabelled), session 1 "Particle High"
-  `20261130-230639-cs2`, and session 2 "Particle High" `20261130-234142-cs2` (Particle Detail
-  Low → High, 3 runs, `videocfg_particle_detail` 0 → 2);
+  `20261130-010823-cs2` "Base" → `20261130-010514-cs2` (unlabelled), session 1 "Base"
+  `20261130-230141-cs2` → "Particle High" `20261130-230639-cs2`, and session 2 "Base"
+  `20261130-233503-cs2` → "Particle High" `20261130-234142-cs2` (Particle Detail Low →
+  High, 3 runs, `videocfg_particle_detail` 0 → 2);
   `20261130-012246-cs2` → `20261130-013150-cs2` (Global Shadow Quality Medium → High);
   `20261130-013150-cs2` → `20261130-013606-cs2` (High → Medium);
-  "MSAA None" `20261130-231219-cs2` and `20261130-234831-cs2` (session 1 Base
-  `20261130-230141-cs2`, session 2 Base `20261130-233503-cs2`) (Multisampling Anti-Aliasing
-  Mode 2X → None, `msaa_samples` 2 → 0);
-  "CMAA2" `20261130-231451-cs2` and `20261130-235343-cs2` (CMAA2 off → on from MSAA None,
-  `r_csgo_cmaa_enable` 0 → 1);
-  "Shader High" `20261130-232226-cs2` and `20261201-000327-cs2` (Shader Detail Low → High,
-  `shaderquality` 0 → 1);
-  "Texture 4X" `20261130-232721-cs2` and `20261201-000758-cs2` (Texture Filtering 16X → 4X,
-  `r_texturefilteringquality` 5 → 3). RTX 4070 Ti SUPER, display 2560×1440, game 1920 × 1440,
-  1 person.
+  session 2 "Base" `20261130-233503-cs2` → `20261130-234831-cs2` (unlabelled), and
+  "Texture 4X" `20261201-000758-cs2` → "Texture 4X, MSAA None" `20261201-002132-cs2`
+  (taken at Texture Filtering 4X) (Multisampling Anti-Aliasing Mode 2X → None,
+  `msaa_samples` 2 → 0);
+  `20261130-234831-cs2` (MSAA None, unlabelled) → "CMAA2" `20261130-235343-cs2` (CMAA2
+  off → on from MSAA None, `r_csgo_cmaa_enable` 0 → 1);
+  session 2 "Base" `20261130-233503-cs2` → "Shader High" `20261201-000327-cs2` (Shader
+  Detail Low → High, `shaderquality` 0 → 1);
+  session 2 "Base" `20261130-233503-cs2` → "Texture 4X" `20261201-000758-cs2` (Texture
+  Filtering 16X → 4X, `r_texturefilteringquality` 5 → 3). RTX 4070 Ti SUPER, display
+  2560×1440, game 1920 × 1440, 1 person.
 - Guides (claims marked "guide"), all new links read 2026-11-27:
   - A: https://github.com/9Erza/CS2-Optimization-Guide (README tables; 7800X3D + RX 9070 XT,
     1280 × 960)

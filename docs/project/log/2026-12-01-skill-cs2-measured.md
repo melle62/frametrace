@@ -1,4 +1,4 @@
-# cs2 skill: one-change MSAA None, CMAA2, Shader and Texture Filtering costs
+# cs2 skill: one-change MSAA None, CMAA2, Shader and Texture Filtering costs (#42)
 
 - Why: Research's 2026-12-01 03:40 CET digest, export `fec4eaf`, counted 16 Dust Benchmark
   one-change pairs, 7 of them new or updated. The table on main is stale and is left to

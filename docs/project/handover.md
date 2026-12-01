@@ -172,7 +172,7 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 ## Next steps
 
 1. The CS2 skill's Measured costs prose cites export `fec4eaf` and the 16 usable Dust
-   Benchmark one-change pairs (this PR). Still unmeasured: Global Shadow Quality → Very
+   Benchmark one-change pairs (PR #42). Still unmeasured: Global Shadow Quality → Very
    High, Model / Texture Detail, one Trilinear run, and FSR. MSAA 2X → None and CMAA2
    from None are measured (the two-key 2X → CMAA2 path is not a counted pair); Shader
    Low → High and Texture Filtering 16X → 4X are measured. The community-data table
