@@ -33,7 +33,8 @@ RUN_CHOICES = (2, 3, 5)
 DEFAULT_RUNS = 3
 QUICK, BENCH = "quick", "bench"
 # Quick mode's verdict needs every tweak run to beat every baseline run. With 3 runs a side
-# chance alone does that 10% of the time; with 5, under 1% (2 in 252). The tests are cheap.
+# chance alone does that 10% of the time per metric; with 5, under 1% (2 in 252). The tests are
+# cheap. A tweak with six metrics can still be called better or worse by chance more often.
 QUICK_RUNS = 5
 
 # what the window has to do next (Queue.todo)
@@ -193,6 +194,11 @@ class Queue:
         want = dict(self.initial)
         if step is not None and step.kind == "tweak" and step.tweak:
             want[step.tweak] = step.target or ON
+            if _on_plan(step.tweak, tweaks.PowerPlan):
+                # another plan is active: the other power tweaks read that plan's values
+                for tid in list(want):
+                    if tid != step.tweak and _on_plan(tid, tweaks.PowerPlan, tweaks.PowerSetting):
+                        del want[tid]
         return want
 
     def mismatch(self, states: dict[str, str], step: Step | None = None) -> list[str]:
@@ -417,6 +423,12 @@ class Queue:
 
 
 # --- what the page remembers -----------------------------------------------------------------
+
+
+def _on_plan(tid: str, *kinds) -> bool:
+    """Whether a tweak changes the power plan, or a setting of it (kinds)."""
+    tw = tweaks.BY_ID.get(tid)
+    return tw is not None and any(isinstance(c, kinds) for c in tw.changes)
 
 
 def verdict_of(rows: list[systest.Row]) -> str:

@@ -255,3 +255,18 @@ def test_quick_entries_only_for_finished_steps():
     got = q.quick_entries({"cpu": "x"})
     assert list(got) == ["core_parking"] and got["core_parking"]["verdict"] == "better"
     assert got["core_parking"]["hardware"] == {"cpu": "x", "gpu": None}
+
+
+def test_a_plan_step_doesnt_ask_other_power_tweaks_for_their_start_states():
+    # High performance active: the other plan reads custom and core parking reads on
+    states = {"power_plan_high": "off", "power_plan_ultimate": "off", "core_parking": "off",
+              "mpo": "on"}  # fmt: skip
+    q = Queue.plan(list(states), states, 2, "x")
+    plan_step = next(s for s in q.steps if s.tweak == "power_plan_high")
+    during = {**states, "power_plan_high": "on", "power_plan_ultimate": "custom",
+              "core_parking": "on"}  # fmt: skip
+    assert q.mismatch(during, plan_step) == []
+    assert q.mismatch({**during, "mpo": "off"}, plan_step) == ["mpo"]  # others still count
+    parking = next(s for s in q.steps if s.tweak == "core_parking")
+    assert q.mismatch({**states, "core_parking": "on", "power_plan_ultimate": "custom"},
+                      parking) == ["power_plan_ultimate"]  # fmt: skip

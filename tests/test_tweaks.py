@@ -312,6 +312,34 @@ def test_ultimate_plan_is_added_then_removed_on_restore(win, store):
     assert win.active == BALANCED and made[0] not in win.plans
 
 
+def test_a_plan_removed_by_hand_restores_to_balanced(win, store):
+    mine = "11111111-2222-3333-4444-555555555555"
+    win.plans[mine] = "My plan"
+    win.active = mine
+    tw = tweaks.get("power_plan_high")
+    tweaks.switch(tw, True, win, store)
+    win.power_delete(mine)
+    tweaks.restore(tw, win, store)
+    assert win.active == BALANCED and not store.applied
+
+
+def test_restore_all_that_fails_says_what_it_restored(win, store, monkeypatch):
+    a = tweaks.get("foreground_boost")
+    b = tweaks.get("notifications")
+    tweaks.switch(a, True, win, store)
+    tweaks.switch(b, True, win, store)
+    real = tweaks.restore
+
+    def fail_on_a(tw, *args):
+        if tw.id == a.id:
+            raise TweakError("no")
+        return real(tw, *args)
+
+    monkeypatch.setattr(tweaks, "restore", fail_on_a)
+    out = tweaks.execute("restore", [], every=True, b=win, store=store)
+    assert not out["ok"] and out["done"] == [b.id]
+
+
 def test_an_installed_ultimate_plan_is_reused(win, store):
     win.plans["11111111-2222-3333-4444-555555555555"] = "Ultimate Performance"
     tw = tweaks.get("power_plan_ultimate")

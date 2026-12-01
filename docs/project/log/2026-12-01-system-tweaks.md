@@ -49,5 +49,13 @@
   …`); groups count tested tweaks; a result from other hardware says so; Copy tweaks carries
   them. Benchmark mode takes the baseline page's verdict for the goal. Tests for the store, the
   line and both modes in the window. Sharing quick tests with the dataset is its own PR.
+- Second review (Claude's PR task, 2026-12-01 afternoon): a queue step that switches the
+  power plan no longer asks the other power tweaks for their start states (the new plan has
+  its own values, so the step was stuck on "fix"); restoring a plan the user removed by hand
+  activates Balanced instead of failing and blocking Restore all; `restore --all` that fails
+  partway reports what it did restore; the quick test notes a coarse timer when Windows has
+  no high-resolution one. Tests for the first three. Left for Melvin: with a separate admin
+  account, the UAC helper writes HKCU tweaks and `tweaks.json` to that account; and
+  `notifications` and `auto_maintenance` also silence Defender alerts and scheduled scans.
 - Open: the list in `docs/project/system-tweaks.md` ("Not checked on Windows"), then the
   follow-ups there.
