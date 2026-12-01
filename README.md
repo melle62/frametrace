@@ -155,6 +155,15 @@ Command line: `python -m frametrace report capture.csv` analyzes an existing Pre
 and `python -m frametrace compare before after` compares two saved captures. Both take
 `--goal avg_fps|lows|latency|stutter|target` and `--target 144`.
 `python -m frametrace share-preview <capture folder>` prints exactly what sharing would send.
+`python -m frametrace tweaks` lists the system tweaks and their state.
+
+**System tweaks.** The top bar's System tweaks button lists Windows settings guides recommend
+for games (power plan, core parking, timers, HAGS, memory compression and more), each with a
+switch, what it changes and what it costs. Frametrace saves what was there before it changes
+anything, and Restore puts exactly that back. The test queue measures them for you: it records
+a baseline, switches each tweak you ticked while you record your benchmark, puts it back, and
+ranks every tweak against the baseline. No tweak turns off a security protection, and nothing
+touches the network.
 
 For PresentMon details (CSV formats, permissions, anti-cheat), see
 [docs/presentmon.md](docs/presentmon.md).
@@ -182,6 +191,8 @@ frametrace/          core package, game-agnostic (no game-specific code, ever)
   download.py        PresentMon download with hash check
   share.py           opt-in sharing: what's sent (and scrubbed), upload, delete
   quality.py         how far a shared capture, comparison or contributor can be trusted
+  tweaks.py          system tweaks: what each changes, exact snapshot and restore
+  testqueue.py       the tweak test queue: baseline, each tweak, the baseline again
   assets/            window icon; fonts/: IBM Plex Sans and Mono (SIL OFL 1.1)
 design/              the Frametrace design system (hue skill: tokens, components, previews)
 skills/              AI skills: a general one, one per tested game (CS2), the template
@@ -211,6 +222,9 @@ bin/                 PresentMon goes here (not committed)
 - [ ] Skills tested with real reports in several AIs
 - [x] Opt-in data collection: the [dataset](https://github.com/melle62/frametrace-data), quality
   scoring, community data in the game skills ([docs/data.md](docs/data.md))
+- [x] System tweaks with exact restore, and a queue that benchmarks them
+  ([docs](docs/project/system-tweaks.md))
+- [ ] Community data on system tweaks, from shared queue runs
 - [ ] Packaged `.exe` release
 
 ## Design

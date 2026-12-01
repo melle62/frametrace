@@ -38,7 +38,8 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   Steam IDs and `userdata\<id>` → `<account>`). Labels, groups, benchmark tags (`user.benchmark`, the scene the user named), `user.bundle` (the bundle the user dragged a run
   into in the captures list), `user.baseline` (the baseline the user measured the run against:
   the folder name of one of the baseline's runs, a capture ID) and `user.advice` ("Changes suggested by" in Compare) are kept. `filtered_csv()` keeps the header and the rows of the
-  game's process ID, gzipped, at most 50 MB.
+  game's process ID, gzipped, at most 50 MB. `system.tweaks` (each system tweak's state:
+  on, off, custom, unknown, pending or n/a, since 2026-12-01) goes with the rest of `system`.
 - **Comparisons.** Opening a pair in Compare (or copying its prompt) notes it.
   `comparison_bundle()` holds both capture IDs, the game, the goal and target, the goal's status
   and verdict, the notes, every delta (A, B, change, status), the settings changed, whether
@@ -145,8 +146,9 @@ same system (CPU, main GPU and driver, RAM speed), the same display mode (primar
 resolution and refresh, present mode), lengths within 10%, settings read in both, the same
 benchmark tag (`user.benchmark`, case and spaces ignored; both untagged counts as the same), and
 the same scene: the per-second FPS curves correlate at r ≥ 0.8 over at least 10 s. A comparable
-pair is **usable for costs** when exactly one setting changed and both runs are clean; a
-**baseline** when nothing changed; an **agreeing baseline** when the average and 1% low also
+pair is **usable for costs** when exactly one setting changed, no system tweak did and both runs
+are clean; **usable for tweaks** when exactly one system tweak changed (`system.tweaks`) and no
+setting did; a **baseline** when nothing changed (no setting, no tweak); an **agreeing baseline** when the average and 1% low also
 stayed inside run-to-run noise.
 
 **A contributor** is *trusted* when they have at least one agreeing baseline pair or three

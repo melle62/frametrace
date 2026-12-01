@@ -37,3 +37,21 @@ def no_live_sharing(tmp_path, monkeypatch):
         raise AssertionError("a test tried to reach the network through share.request")
 
     monkeypatch.setattr(share, "request", refuse)
+
+
+@pytest.fixture(autouse=True)
+def no_real_tweaks(tmp_path, monkeypatch):
+    """No test may change the PC's Windows settings or read the real tweaks.json.
+
+    Tests switch tweaks through a fake Windows; the one real-registry test writes a test key
+    under HKCU and passes its own store. Nothing may ask for administrator rights.
+    """
+    from frametrace import testqueue, tweaks
+
+    monkeypatch.setattr(tweaks, "STORE_PATH", tmp_path / "tweaks-test.json")
+    monkeypatch.setattr(testqueue, "QUEUE_PATH", tmp_path / "queue-test.json")
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("a test tried to switch a real tweak as administrator")
+
+    monkeypatch.setattr(tweaks, "run_elevated", refuse)

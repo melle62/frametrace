@@ -9,7 +9,7 @@ import datetime as dt
 import re
 from dataclasses import dataclass
 
-from frametrace import goals
+from frametrace import goals, tweaks
 
 PRESENT_MODE_SHORT = {
     "Hardware: Independent Flip": "INDEPENDENT FLIP",
@@ -301,6 +301,11 @@ def system_sections(lines: list[str]) -> list[tuple[str, list[tuple[str, str]]]]
     """The System tab: hardware rows, then one row per Windows setting."""
     hardware, settings = [], []
     for key, value in system_rows(lines):
+        if key == "Tweaks":  # "Core parking: off | Timer coalescing: off": one row each
+            for part in value.split(" | "):
+                name, _, word = part.partition(": ")
+                settings.append((name, word))
+            continue
         if key != "Settings":
             hardware.append((key, value))
             continue
@@ -615,6 +620,9 @@ def system_changes(a: dict, b: dict) -> list[tuple[str, str, str]]:
     db = [f"{d['width']}x{d['height']} @ {d['refresh_hz']} Hz" for d in sb.get("displays") or []]
     if da != db:
         out.append(("Display", ", ".join(da) or "unknown", ", ".join(db) or "unknown"))
+    ta, tb = sa.get("tweaks"), sb.get("tweaks")
+    if isinstance(ta, dict) and isinstance(tb, dict):  # captures from before tweaks have none
+        out.extend(tweaks.changes(ta, tb))
     return out
 
 

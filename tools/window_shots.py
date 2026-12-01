@@ -46,8 +46,10 @@ from frametrace import (
     report,
     share,
     sysinfo,
+    testqueue,
     theme,
     trace,
+    tweaks,
 )
 
 W, H = 1200, 820
@@ -296,6 +298,33 @@ class _Recording:
         return 12.4
 
 
+def demo_tweaks() -> dict[str, str]:
+    """A PC as the System tweaks page reads it: mostly Windows' defaults, a few tweaks on, one
+    the PC lacks, one waiting for a restart, one Frametrace can't read without admin rights."""
+    states = {tw.id: tweaks.OFF for tw in tweaks.CATALOG}
+    states.update(
+        power_plan_high=tweaks.ON, hags=tweaks.ON, game_mode=tweaks.ON, core_parking=tweaks.ON,
+        windowed_optimizations=tweaks.ON, foreground_boost=tweaks.CUSTOM,
+        mpo=tweaks.PENDING, dynamic_tick=tweaks.UNKNOWN, print_spooler=tweaks.MISSING,
+    )  # fmt: skip
+    return states
+
+
+def _no_real_tweaks(tmp: Path) -> None:
+    """Screenshots never read or change the PC's tweaks: a demo store and fake states."""
+    tweaks.STORE_PATH = tmp / "tweaks.json"
+    testqueue.QUEUE_PATH = tmp / "queue.json"
+    tweaks.probe = demo_tweaks
+
+    def refuse(*_a, **_k):
+        raise RuntimeError("window_shots never switches a tweak")
+
+    tweaks.run = tweaks.run_elevated = tweaks.execute = refuse
+    saved = {"power:x": {"scheme": tweaks.BALANCED, "ac": 10}}
+    store = {"applied": {"core_parking": {"at": 1.0, "saved": saved, "made": [], "on": True}}}
+    tweaks.STORE_PATH.write_text(json.dumps({"version": 1, **store}), encoding="utf-8")
+
+
 def grab(root: tk.Tk, path: Path) -> None:
     for _ in range(8):
         root.update()
@@ -328,6 +357,7 @@ def open_window(
     gui.SETTINGS_PATH.write_text(json.dumps(settings), encoding="utf-8")
     share.STATE_PATH = tmp / "shared.json"
     share.request = _offline
+    _no_real_tweaks(tmp)
     hotkey.HotkeyListener = _Listener
     sysinfo.collect = demo_system
     sysinfo.refresh_settings = lambda s: s
@@ -471,6 +501,35 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
         app.goal_var.set(goals.GOALS["avg_fps"].label)
         app.target_var.set("")
         app.apply_goal()
+        app.open_tweaks()  # the System tweaks page, from the top bar
+        for _ in range(100):
+            root.after(20)
+            root.update()
+            while not app.events.empty():
+                app.handle(*app.events.get())
+            if app.tweak_states is not None:
+                break
+        grab(root, out / f"{name}-tweaks.png")
+        app.page_tweaks.canvas.yview_moveto(1.0)
+        grab(root, out / f"{name}-tweaks-bottom.png")
+        app.page_tweaks.canvas.yview_moveto(0.0)
+        states = demo_tweaks()
+        q = testqueue.Queue.plan(
+            ["core_parking", "timer_global", "memory_compression"], states, 3, "Benchmark map"
+        )
+        q.steps[0].runs, q.steps[1].runs = ["a", "b", "c"], ["d", "e", "f"]
+        q.at, q.steps[2].switched = 2, True  # the second tweak, switched: Windows restarts
+        app.tweak_queue, app.tweak_states = q, {**states, "timer_global": tweaks.PENDING}
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-queue-restart.png")
+        q.steps[2].runs = ["g"]
+        app.tweak_states = {**states, "timer_global": tweaks.ON}
+        app.queue_note = (
+            "That run didn't count: it is tagged Dust; the queue records Benchmark map."
+        )
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-queue.png")
+        app.tweak_queue, app.queue_note = None, None
         app.select(msaa, add=False)
         app.recorder = _Recording()
         app.handle("started", {"foreground": "cs2.exe"})

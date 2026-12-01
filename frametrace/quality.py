@@ -18,7 +18,7 @@ import re
 import statistics
 from dataclasses import dataclass, field
 
-from frametrace import summary
+from frametrace import summary, tweaks
 
 MIN_SECONDS = 30
 CLEAN_HITCH_PCT = 1.0  # time in hitches at or under this is a clean run
@@ -137,6 +137,7 @@ class Pair:
 
     checks: list[Check] = field(default_factory=list)
     changes: list[tuple[str, str, str]] | None = None
+    tweak_changes: list[tuple[str, str, str]] = field(default_factory=list)  # system tweaks
     scene_r: float | None = None
     deltas: dict = field(default_factory=dict)
 
@@ -160,11 +161,26 @@ class Pair:
     @property
     def usable_for_costs(self) -> bool:
         """Isolates one settings change: same game, system, scene; both runs clean."""
-        return self.comparable and self.passed("both clean") and len(self.changes or []) == 1
+        return (
+            self.comparable
+            and self.passed("both clean")
+            and len(self.changes or []) == 1
+            and not self.tweak_changes
+        )
+
+    @property
+    def usable_for_tweaks(self) -> bool:
+        """Isolates one system tweak: no in-game setting changed, both runs clean."""
+        return (
+            self.comparable
+            and self.passed("both clean")
+            and self.changes == []
+            and len(self.tweak_changes) == 1
+        )
 
     @property
     def baseline(self) -> bool:
-        return self.comparable and self.changes == []
+        return self.comparable and self.changes == [] and not self.tweak_changes
 
     @property
     def agreeing_baseline(self) -> bool:
@@ -201,7 +217,9 @@ def judge_pair(a: dict, b: dict) -> Pair:
         db.get("present_mode"),
     )
     r = correlation(sa.get("second_fps") or [], sb.get("second_fps") or [])
-    pair = Pair(changes=changes, scene_r=r)
+    ta, tb = (a.get("system") or {}).get("tweaks"), (b.get("system") or {}).get("tweaks")
+    flipped = tweaks.changes(ta, tb) if isinstance(ta, dict) and isinstance(tb, dict) else []
+    pair = Pair(changes=changes, tweak_changes=flipped, scene_r=r)
     pair.checks = [
         Check("same game", same_game),
         # the user's tag for the scene: runs of another benchmark are another scene, even when

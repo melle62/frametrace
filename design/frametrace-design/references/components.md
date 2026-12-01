@@ -147,7 +147,7 @@ One primary button per screen. In the desktop app it is **Start capture** on eve
 | Disabled | `--text4` (COMPARE until two captures are selected) |
 
 ### Navigation Bar
-- Window top bar: 52px, `--background`, wordmark left (its trace-shaped glyph in `--text1`: it names the product, it isn't the measurement), status lamp and state text center-left; right: the Dark / Light segmented switch, then the primary action. A fixed-length recording fills a 2px `--text1` line along its bottom
+- Window top bar: 52px, `--background`, wordmark left (its trace-shaped glyph in `--text1`: it names the product, it isn't the measurement), status lamp and state text center-left; right: the System tweaks ghost button (opens section 51's page), the Dark / Light segmented switch, then the primary action. A fixed-length recording fills a 2px `--text1` line along its bottom
 - Marketing header: 64px, wordmark, four mono links, primary button
 
 ---
@@ -953,3 +953,20 @@ What a baseline's header opens: the session at a glance, every row bound to the 
 | Rows | The baseline first in `--text2` with a REF swatch and silk `BASE`, a 1px `--border` rule, then the bound rows by how much they help the goal, best first; rows on another benchmark, display or length last with `n/a`. Under a row's name, everything it changed from the baseline in mono `--text3` (when the name shows only the first change, or is the user's own words), or `same settings as the baseline`. Names and changes wrap, never clip. Hover `--surface2`, which lifts the row's `--text3` parts to `--text2`; a click opens the row (its Summary, and Compare against the baseline) |
 | Copy | `Copy baseline`: the page as text for an AI, a table of every row with its numbers, change and what it changed from the baseline |
 | Widths | One grid holds the header and every row, so each column sits at the same x down the page whatever a name holds. From 720px of page (84px more for each metric column past two) the table is one line a row: the number columns are fixed, and SETUP and the bar share the rest, the bar a third of it at 64-320px (a ±25% scale needs no more), SETUP the remainder; names and changes wrap to SETUP's width. Narrower, each row is two lines: the name, then the row's values as silk + mono pairs (`RUNS 2  AVERAGE 481.9  1% LOW 361`) with the change and lamp in fixed columns on the right; the column header goes |
+
+## 51. SYSTEM TWEAKS PAGE (main column)
+
+What the top bar's System tweaks button opens: every Windows setting Frametrace can switch, measure and put back (`frametrace/tweaks.py`), and the test queue that benchmarks them one at a time (`frametrace/testqueue.py`). No tabs, one page, like a game's profile (section 46); a click on a row in the rail leaves it.
+
+| Part | Value |
+|------|-------|
+| Header | Initials `ST`, `System tweaks`, sub-line `39 Windows settings · 1 changed by Frametrace` (`Reading this PC's settings…` until the states are read on a worker) |
+| Test queue, idle | Panel, silk `TEST QUEUE`. One paragraph on how it works in `--text2`; a row: silk `RUNS EACH` + segmented `2 / 3 / 5`, silk `BENCHMARK` + the rail's tag in `--text1` (or `set one in the rail` in `--text3`), right: `N ticked` in mono `--text3` and `Start queue` (secondary; disabled until a tweak is ticked and a benchmark is set); under it ghost `Tick all` and `Clear` (small). Not administrator: a `--text3` line saying Windows asks at each switch, with a small ghost `Run as administrator` |
+| Test queue, running | The same panel; right of the silk: `run 7 of 15` in mono `--text3`. A lamp and one sentence in `--text1`: what to do now (`Record run 2 of 3 for Global timer requests off → on: press F10 in Mirage Benchmark.`; `Restart Windows to finish switching …`; `Switching …`). Under it, in `--text3`, why the last run didn't count. Then every step: lamp (done `--success`, now `--text3`, to come `--text4`), its label (`--text1` for the step now, `--text2` otherwise), runs `2/3` in mono `--text3`; tweaks that can't be tested in `--text3`. Buttons: `Restart now` (secondary, when Windows has to restart: Frametrace reopens itself afterwards) or `Retry` (after a failed switch), then ghost `Stop queue`. Done: `Open results` (the baseline page, section 50) and ghost `Close` |
+| Banners | A `--surface1` panel with a lamp and one line: `--warning` when a tweak waits for a restart, `--error` when Windows refused a switch |
+| Groups | One panel per group (POWER, TIMERS, SCHEDULING, GRAPHICS, MEMORY, BACKGROUND), silk head, right: `2 of 8 on` in mono `--text3`; rows split by 1px `--border` rules |
+| Row | Checkbox (the queue; empty space when the tweak can't be tested), the toggle (section 9; disabled while the queue runs, when the setting isn't on this PC, or when it's on and Windows' default isn't known), the name in body-sm `--text1` with its state in mono `--text3` when it isn't plain on or off; right: silk tags `UNDOCUMENTED`, `RESTART`, and a small ghost `Restore` beside the row when Frametrace changed it. Under it what Frametrace changes (`--text2`, numbers in mono `--text1`), then `Guides say: …` and the cost in `--text3`; both wrap, line for line |
+| Foot | `Restore all` (secondary) when Frametrace changed anything, and a `--text3` sentence on how restoring works and where `restore-tweaks.cmd` is |
+| Copy | `Copy tweaks`: every tweak's state as text, marked where Frametrace changed it. `Open folder` opens `%APPDATA%\Frametrace` (tweaks.json, restore-tweaks.cmd) |
+| Colour | Nothing on the page is yellow: a tweak is a setting, not a signal. The toggle when on is `--text1`, like a checked box |
+

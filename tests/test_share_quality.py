@@ -95,6 +95,7 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     r["game"]["path"] = r"C:\Users\Melvin\Games\cs2.exe"
     r["system"]["errors"] = [r"probe failed in C:\Users\Melvin"]
     r["user"]["baseline"] = "20261126-223000-cs2"  # the run it's measured against
+    r["system"]["tweaks"] = {"core_parking": "on", "mpo": "off"}
     before = copy.deepcopy(r)
     b = share.capture_bundle(r)
     text = json.dumps(b)
@@ -103,6 +104,7 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     assert "window_title" not in b["game"] and b["system"]["errors"] == 1
     assert b["user"]["label"] == "Baseline"
     assert b["user"]["baseline"] == "20261126-223000-cs2"  # PRIVACY.md: what you arranged
+    assert b["system"]["tweaks"] == {"core_parking": "on", "mpo": "off"}  # PRIVACY.md: tweaks
     assert b["analysis"] == json.loads(json.dumps(before["analysis"]))  # numbers untouched
     assert r == before  # the saved result is untouched
 
@@ -320,6 +322,22 @@ def test_one_change_in_the_same_scene_is_usable_for_costs():
 def test_two_identical_runs_are_an_agreeing_baseline():
     pair = quality.judge_pair(capture(), capture(seed=5))
     assert pair.baseline and pair.agreeing_baseline and not pair.usable_for_costs
+
+
+def test_a_tweak_pair_is_neither_a_baseline_nor_a_settings_cost():
+    a, b = capture(), capture(seed=5)
+    a["system"]["tweaks"] = {"core_parking": "off", "mpo": "off"}
+    b["system"]["tweaks"] = {"core_parking": "on", "mpo": "off"}
+    pair = quality.judge_pair(a, b)
+    assert pair.tweak_changes == [("Core parking", "default", "off")]
+    assert pair.usable_for_tweaks and not pair.baseline and not pair.usable_for_costs
+    c = capture(settings=[("msaa_samples", "2"), ("shadows", "2")], seed=2)
+    c["system"]["tweaks"] = b["system"]["tweaks"]  # a setting and a tweak: neither counts
+    both = quality.judge_pair(a, c)
+    assert not both.usable_for_costs and not both.usable_for_tweaks
+    old = capture(seed=6)  # captures from before tweaks were recorded judge as before
+    assert quality.judge_pair(old, capture(seed=5)).baseline
+    assert quality.judge_pair(a, old).baseline
 
 
 def test_different_scene_system_or_several_changes_are_not_usable():

@@ -1,0 +1,200 @@
+"""The System tweaks page and its test queue in the window (Tk; Windows is faked)."""
+
+from __future__ import annotations
+
+import json
+import queue
+
+from test_analysis_report import fake_system
+from test_gui_parts import _saved_captures
+
+from frametrace import summary
+
+
+def _window(tk_root, tmp_path, monkeypatch, states: dict, calls: list):
+    from frametrace import gui, hotkey, presentmon, sysinfo, tweaks
+
+    class Listener:
+        def __init__(self, key, cb):
+            self.hotkey = key
+
+        def start_and_wait(self):
+            return None
+
+        def is_alive(self):
+            return True
+
+        def stop(self):
+            pass
+
+    def not_found():
+        raise presentmon.PresentMonNotFound("not here")
+
+    saved: dict = {}  # what a switch replaced: Restore puts it back
+
+    def fake_run(action, ids, every=False):
+        calls.append((action, list(ids), every))
+        for tid in list(saved) if every else ids:
+            if action == "restore":
+                states[tid] = saved.pop(tid, states[tid])
+            else:
+                saved.setdefault(tid, states[tid])
+                states[tid] = action
+        return {"ok": True, "error": "", "done": list(ids)}
+
+    monkeypatch.setattr(gui, "SETTINGS_PATH", tmp_path / "settings.json")
+    monkeypatch.setattr(hotkey, "HotkeyListener", Listener)
+    monkeypatch.setattr(sysinfo, "collect", fake_system)
+    monkeypatch.setattr(presentmon, "find_presentmon", not_found)
+    monkeypatch.setattr(tweaks, "probe", lambda: dict(states))
+    monkeypatch.setattr(tweaks, "run", fake_run)
+    root = tmp_path / "captures"
+    first = _saved_captures(root, 1, apps=("cs2.exe",))[0]
+    app = gui.App(tk_root, captures_root=root)
+    monkeypatch.setattr(app, "kick_share", lambda: None)
+    return app, root, first
+
+
+def _settle(app) -> None:
+    """Handle the window's events until its workers are quiet."""
+    for _ in range(100):
+        try:
+            kind, p = app.events.get(timeout=3)
+        except queue.Empty:
+            return
+        app.handle(kind, p)
+        if app.events.empty() and not app.tweak_busy and not app.tweak_reading:
+            return
+
+
+def test_tweaks_page_switches_and_restores(tk_root, tmp_path, monkeypatch):
+    from frametrace import tweaks
+    from frametrace.instruments import Switch
+
+    states = {tw.id: "off" for tw in tweaks.CATALOG}
+    states.update(hags="on", game_mode="on", sysmain="n/a", dynamic_tick="pending")
+    calls: list = []
+    app, _, _ = _window(tk_root, tmp_path, monkeypatch, states, calls)
+    app.open_tweaks()
+    _settle(app)
+    tk_root.update()
+    assert app.shown == "Tweaks" and app.tabs.winfo_manager() == ""
+    assert app.shown_text.startswith("System tweaks on this PC")
+    assert "- Core parking: default" in app.shown_text
+    switches = [w for w in _walk(app.page_tweaks.inner) if isinstance(w, Switch)]
+    assert len(switches) == len(tweaks.CATALOG)
+    on = next(sw for sw in switches if sw.on)  # HAGS: neutral when on, never yellow
+    assert on.itemcget(on.find_all()[0], "fill").lower() == app.t.c["text1"].lower()
+    assert not next(sw for sw in switches if not sw.enabled).on  # SysMain isn't on this PC
+
+    app.flip_tweak(tweaks.get("core_parking"))
+    _settle(app)
+    assert calls[-1] == ("on", ["core_parking"], False)
+    assert app.tweak_states["core_parking"] == "on"
+    app.flip_tweak(tweaks.get("hags"))  # on before Frametrace saw it: to Windows' default
+    _settle(app)
+    assert calls[-1] == ("off", ["hags"], False)
+    app.restore_all_tweaks()
+    _settle(app)
+    assert calls[-1] == ("restore", [], True)
+
+    app.select(app.captures[0][0], add=False)  # a row in the rail leaves the page
+    assert not app.view_tweaks and app.shown != "Tweaks"
+    app.open_tweaks()
+    _settle(app)
+    app.on_close()
+
+
+def test_the_queue_records_a_baseline_each_tweak_and_the_baseline_again(
+    tk_root, tmp_path, monkeypatch
+):
+    from frametrace import gui, testqueue, tweaks
+
+    states = {tw.id: "off" for tw in tweaks.CATALOG}
+    states.update(hags="on", game_mode="on")
+    calls: list = []
+    app, root, first = _window(tk_root, tmp_path, monkeypatch, states, calls)
+    app.open_tweaks()
+    _settle(app)
+    app.benchmark_var.set("Mirage Benchmark")
+    app.apply_benchmark()
+    app.pick_all(False)
+    app.pick_tweak("mpo", True)
+    app.pick_tweak("hags", True)
+    app.queue_runs_var.set(2)
+    app.start_queue()
+    _settle(app)
+    q = app.tweak_queue
+    assert q is not None and [s.tweak for s in q.tested] == ["hags", "mpo"]
+    assert q.todo(app.tweak_states) == (testqueue.RECORD, None)  # the baseline first
+
+    n = 0
+
+    def record(bench="Mirage Benchmark"):
+        nonlocal n
+        n += 1
+        folder = root / f"20261201-10{n:02d}00-cs2"
+        folder.mkdir()
+        r = json.loads((first / "result.json").read_text())
+        r["capture"]["started"] = f"2026-12-01T10:{n:02d}:00+01:00"
+        r["user"] = {"benchmark": bench}
+        r["system"]["tweaks"] = dict(states)
+        (folder / "result.json").write_text(json.dumps(r))
+        app.handle("done", {"folder": folder, "report": "report"})
+        _settle(app)
+        return folder
+
+    b1, b2 = record(), record()
+    assert ("off", ["hags"], False) in calls  # HAGS was on: tested by switching it off
+    assert app.tweak_queue.step.tweak == "hags" and app.view_tweaks
+    stray = record(bench="Dust Benchmark")
+    assert "tagged Dust Benchmark" in app.queue_note
+    assert summary.label(app.result_for(stray)) is None  # not counted, not touched
+    h1, h2 = record(), record()
+    assert calls[-2:] == [("restore", ["hags"], False), ("on", ["mpo"], False)]
+    m1, m2 = record(), record()
+    a1, a2 = record(), record()
+    assert app.tweak_queue.todo(app.tweak_states)[0] == testqueue.DONE
+    assert [summary.label(app.result_for(f)) for f in (b1, h1, m1, a1)] == [
+        "Baseline",
+        "HAGS on → off",
+        "Multiplane overlay on → off",
+        "Baseline again",
+    ]
+    for f in (b1, b2, h1, h2, m1, m2, a1, a2):
+        user = app.result_for(f)["user"]
+        assert user["baseline"] == b1.name and user["benchmark"] == "Mirage Benchmark"
+    assert app.result_for(h2)["user"]["bundle"] == h1.name
+    app.queue_results()
+    assert app.profile_key == gui.LAYER_PAGE + b1.name and app.shown == "Baseline"
+    assert app.tweak_queue is None and not testqueue.QUEUE_PATH.exists()
+    app.on_close()
+
+
+def test_a_queue_carries_on_after_a_restart(tk_root, tmp_path, monkeypatch):
+    from frametrace import testqueue, tweaks
+
+    states = {tw.id: "off" for tw in tweaks.CATALOG}
+    q = testqueue.Queue.plan(["dynamic_tick"], states, 2, "Mirage Benchmark")
+    q.steps[0].runs = ["20261201-100100-cs2", "20261201-100200-cs2"]
+    q.at, q.steps[1].switched = 1, True
+    q.save(testqueue.QUEUE_PATH)
+    states["dynamic_tick"] = "pending"  # switched; Windows not restarted yet
+    calls: list = []
+    app, *_ = _window(tk_root, tmp_path, monkeypatch, states, calls)
+    _settle(app)
+    tk_root.update()
+    assert app.view_tweaks and app.tweak_queue is not None
+    assert app.tweak_queue.todo(app.tweak_states)[0] == testqueue.RESTART
+    assert calls == []  # nothing to switch: Windows has to restart
+    app.stop_queue()
+    _settle(app)
+    assert calls == [("restore", ["dynamic_tick"], False)]
+    assert app.tweak_queue is None and not testqueue.QUEUE_PATH.exists()
+    app.on_close()
+
+
+def _walk(w):
+    for child in w.winfo_children():
+        yield child
+        yield from _walk(child)

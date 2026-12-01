@@ -1,0 +1,25 @@
+# System tweaks: switch, measure and put back Windows settings, with a test queue
+
+- Why: Melvin's ask (2026-12-01): the system side of tuning, built in, every tweak benchmarked.
+  His decisions: no security tweaks, no network tweaks for now, a guided test queue.
+- Changed: `frametrace/tweaks.py` (39 tweaks in six groups; exact snapshot and restore of
+  registry values, services, power settings, the power plan, boot settings and MMAgent; the
+  elevated helper; `restore-tweaks.cmd`; `python -m frametrace tweaks`),
+  `frametrace/testqueue.py` (the queue's plan, steps, run checks and fields). Every capture
+  records `system.tweaks` (`sysinfo`); runs are named after a tweak's change (`summary`), the
+  report lists the tweaks that are on, the System tab shows them; `quality` keeps tweak pairs
+  out of baselines and in-game costs. The window: a System tweaks button in the top bar opens
+  a page with a switch per tweak, Restore and Restore all, and the test queue (Restart now
+  reopens Frametrace through RunOnce). `instruments.Switch` (components.md section 9).
+  `tools/window_shots.py` shoots the page and the queue with demo states. Docs: AGENTS.md
+  (state, rules, commands, code map, Windows queue), PRIVACY.md, `docs/data.md`, README,
+  `docs/project/system-tweaks.md`, the design model (`top_bar`, `tweaks_page`) and
+  components.md (section 51).
+- Checked: `pytest` 206 pass, 18 skip; with `xvfb-run` on Python 3.12 (Tk) 223 pass, 4 skip;
+  `ruff check .` clean. New tests: switch and restore of every change kind against a fake
+  Windows, the store written before a change, conflicts, states, the restore script, the
+  catalog's rules (no security or network setting), the queue's whole run, and the window's
+  page and queue. On CI's Windows: a real HKCU round trip on a test key, and read-only power
+  and probe checks. hue's validator not run (the session couldn't run it). On Windows: no.
+- Open: the list in `docs/project/system-tweaks.md` ("Not checked on Windows"), then the
+  follow-ups there.

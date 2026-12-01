@@ -1,0 +1,132 @@
+"""The tweak test queue's decisions (any OS): plan, what to do next, which runs count."""
+
+from __future__ import annotations
+
+import pytest
+
+from frametrace import testqueue
+from frametrace.testqueue import NEXT, RECORD, RESTART, RESTORE, SWITCH, Queue
+
+
+def result(tweaks: dict | None, bench="Mirage Benchmark", app="cs2.exe") -> dict:
+    r = {"capture": {"app": app}, "user": {"benchmark": bench}, "system": {}}
+    if tweaks is not None:
+        r["system"]["tweaks"] = tweaks
+    return r
+
+
+START = {"core_parking": "off", "mpo": "on", "fullscreen_optimizations": "on",
+         "sysmain": "n/a", "dynamic_tick": "off"}  # fmt: skip
+
+
+@pytest.fixture
+def q(tmp_path):
+    ids = ["core_parking", "mpo", "fullscreen_optimizations", "sysmain", "dynamic_tick"]
+    queue = Queue.plan(ids, START, 2, " Mirage  Benchmark ")
+    queue.save(tmp_path / "queue.json")
+    return queue
+
+
+def test_plan_switches_off_what_is_on_and_skips_what_it_cant(q):
+    assert [(s.kind, s.tweak, s.target) for s in q.steps] == [
+        ("baseline", None, None),
+        ("tweak", "core_parking", "on"),
+        ("tweak", "mpo", "off"),  # already on: measured by switching to Windows' default
+        ("tweak", "dynamic_tick", "on"),
+        ("again", None, None),
+    ]
+    assert set(q.skipped) == {"fullscreen_optimizations", "sysmain"}
+    assert q.benchmark == "Mirage Benchmark" and q.ids == [
+        "core_parking", "mpo", "dynamic_tick",
+    ]  # fmt: skip
+    assert Queue.plan(["mpo"], {"mpo": "pending"}, 2, "x").skipped == {
+        "mpo": "waiting for a restart of Windows"
+    }
+
+
+def test_a_whole_queue(q, tmp_path):
+    states = dict(START)
+    assert q.todo(states) == (RECORD, None)
+    fields = q.add("run1", result(states))
+    assert fields == {
+        "bundle": "run1", "baseline": "run1", "label": "Baseline",
+        "benchmark": "Mirage Benchmark",
+    }  # fmt: skip
+    assert q.check(result(states, bench="mirage benchmark")) is None  # case and spaces
+    q.add("run2", result(states))
+    assert q.todo(states) == (NEXT, None)
+    q.advance()
+
+    # core parking: switch, record two runs, put back
+    assert q.todo(states) == (SWITCH, "core_parking")
+    assert q.check(result(states)) == "the tweak isn't switched yet"
+    q.step.switched = True
+    states["core_parking"] = "on"
+    assert q.todo(states) == (RECORD, None)
+    assert q.add("run3", result(states)) == {
+        "bundle": "run3", "baseline": "run1", "label": "Core parking default → off",
+        "benchmark": "Mirage Benchmark",
+    }  # fmt: skip
+    q.add("run4", result(states))
+    assert q.todo(states) == (RESTORE, "core_parking")
+    q.step.switched = False
+    states["core_parking"] = "off"
+    assert q.todo(states) == (NEXT, None)
+    q.advance()
+
+    # mpo is tested off; a run with it still on doesn't count
+    q.step.switched = True
+    assert q.label(q.step) == "Multiplane overlay off → on"
+    assert "was off during the run; this step needs on" in q.check(result(states))
+    states["mpo"] = "off"
+    assert q.check(result(states)) is None
+    q.add("run5", result(states))
+    q.add("run6", result(states))
+    q.step.switched = False
+    states["mpo"] = "on"
+    q.advance()
+
+    # dynamic tick needs a restart before its runs count
+    q.step.switched = True
+    states["dynamic_tick"] = "pending"
+    assert q.todo(states) == (RESTART, ["dynamic_tick"])
+    assert "Restart Windows to finish switching Dynamic tick" in q.instruction(
+        RESTART, ["dynamic_tick"], "F10"
+    )
+    q.save()
+    resumed = Queue.load(tmp_path / "queue.json")  # Windows restarted, Frametrace opened
+    states["dynamic_tick"] = "on"
+    assert resumed.todo(states) == (RECORD, None)
+    assert resumed.step.tweak == "dynamic_tick" and resumed.layer == "run1"
+
+
+def test_runs_of_another_scene_game_or_state_dont_count(q):
+    states = dict(START)
+    assert "tagged Dust Benchmark" in q.check(result(states, bench="Dust Benchmark"))
+    assert "couldn't read" in q.check(result(None))
+    q.add("run1", result(states))
+    assert "the queue's runs are cs2.exe" in q.check(result(states, app="dayz_x64.exe"))
+    states["core_parking"] = "on"  # switched by hand during the baseline
+    assert q.check(result(states)) == (
+        "Core parking was off during the run; this step needs default"
+    )
+    assert q.todo(states) == ("fix", ["core_parking"])
+
+
+def test_unknown_states_never_block(q):
+    states = {**START, "dynamic_tick": "unknown"}  # bcdedit needs admin to read
+    assert q.todo(states) == (RECORD, None)
+    assert q.check(result(states)) is None
+
+
+def test_counts_instruction_and_no_queue_file(q, tmp_path):
+    assert q.counts() == (0, 10)  # five steps of two runs
+    assert q.instruction(RECORD, None, "F10") == (
+        "Record run `1` of `2` for Baseline: press `F10` in Mirage Benchmark."
+    )
+    q.drop()
+    assert not (tmp_path / "queue.json").exists()
+    assert Queue.load(tmp_path / "queue.json") is None
+    (tmp_path / "queue.json").write_text("{broken")
+    assert Queue.load(tmp_path / "queue.json") is None
+    assert testqueue.DEFAULT_RUNS in testqueue.RUN_CHOICES
