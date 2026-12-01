@@ -87,6 +87,7 @@ DEFAULTS = {
     "bases": {},  # heading key -> a run of the setup the user pinned as that heading's base
     "chosen": {},  # heading key -> a run of the setup the user keeps as their settings
     "share": None,  # share captures with the dataset: None = not asked yet
+    "test_queue": False,  # Melvin's: the tweak test queue (users get presets instead)
     "tweak_pick": [],  # system tweaks ticked for the test queue
     "queue_runs": testqueue.DEFAULT_RUNS,  # runs per step of the test queue
 }
@@ -3358,6 +3359,12 @@ class App:
 
     # --- system tweaks: switch, measure, put back (tweaks.py, testqueue.py) -------------------
 
+    @property
+    def queue_on(self) -> bool:
+        """The test queue shows only with the test_queue setting (Melvin's, for measuring
+        tweaks to build presets) or while a queue runs. Users apply presets instead."""
+        return bool(self.settings.get("test_queue")) or self.tweak_queue is not None
+
     def open_tweaks(self) -> None:
         self.view_tweaks = True
         self.profile_key = None
@@ -3441,6 +3448,17 @@ class App:
 
     def restore_tweak(self, tw: tweaks.Tweak) -> None:
         self.tweak_action("restore", [tw.id], doing=f"Putting back {tw.setting}…")
+
+    def apply_preset(self, preset: tweaks.Preset) -> None:
+        """Switch on every tweak of a preset that isn't on yet: one UAC prompt for all."""
+        ids = tweaks.preset_switch(preset, self.tweak_states or {})
+        if ids:
+            self.tweak_action("on", ids, doing=f"Applying {preset.name}…")
+
+    def restore_preset(self, preset: tweaks.Preset) -> None:
+        ids = tweaks.preset_restore(preset, tweaks.Store.load())
+        if ids:
+            self.tweak_action("restore", ids, doing=f"Putting back {preset.name}…")
 
     def restore_all_tweaks(self) -> None:
         self.tweak_action("restore", [], every=True, doing="Putting every tweak back…")
@@ -3650,7 +3668,10 @@ class App:
         for child in page.winfo_children():
             child.destroy()
         self.queue_widgets = {}
-        self._queue_panel(page, states)
+        if tweaks.PRESETS and states is not None:
+            self._presets_panel(page, states, store)
+        if self.queue_on:
+            self._queue_panel(page, states)
         if states is None:
             if sys.platform != "win32":
                 self._tweak_banner(page, "info", "System tweaks work on Windows only.")
@@ -3715,7 +3736,7 @@ class App:
         r.pack(fill="x", padx=sp("md"), pady=sp("sm"))
         r.columnconfigure(2, weight=1)
         top = mid(t, "body_sm", px(18))
-        if not running:
+        if self.queue_on and not running:
             cell = frame(r, t, "surface1", width=px(16) + sp("sm_plus"), height=px(18))
             cell.grid(row=0, column=0, sticky="nw", pady=(top, 0))
             cell.pack_propagate(False)
@@ -3757,6 +3778,57 @@ class App:
             note = RichText(text, t, words, fg=fg, mono_fg="text1" if i == 0 else fg)
             note.configure(spacing2=0)  # a two-line note fits its lines exactly, no spare one
             note.pack(fill="x", pady=(sp("2xs") if i == 0 else 0, 0))
+
+    def _presets_panel(self, page, states: dict, store: tweaks.Store) -> None:
+        """Presets: tweaks that measured better together for a goal, applied in one go."""
+        t = self.t
+        box = frame(page, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("md")))
+        head = frame(box, t, "surface1")
+        head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
+        silk(head, t, "Presets", bg="surface1").pack(side="left")
+        busy = bool(self.tweak_busy or self.tweak_queue)
+        for i, preset in enumerate(tweaks.PRESETS):
+            if i:
+                rule(box, t).pack(fill="x", padx=sp("md"))
+            r = frame(box, t, "surface1")
+            r.pack(fill="x", padx=sp("md"), pady=sp("sm"))
+            r.columnconfigure(0, weight=1)
+            text = frame(r, t, "surface1")
+            text.grid(row=0, column=0, sticky="ew")
+            line = frame(text, t, "surface1")
+            line.pack(fill="x")
+            label(line, t, preset.name, bg="surface1").pack(side="left")
+            st = tweaks.preset_state(preset, states)
+            if st != tweaks.OFF:
+                word = "on" if st == tweaks.ON else "partly on"
+                label(line, t, word, font="mono_xs", fg="text3", bg="surface1").pack(
+                    side="left", padx=(sp("sm"), 0)
+                )
+            if preset.goal:
+                silk(line, t, goals.get(preset.goal).label, bg="surface1").pack(
+                    side="right", padx=(sp("sm"), 0)
+                )
+            names = ", ".join(tweaks.get(tid).name for tid in preset.tweaks if tid in tweaks.BY_ID)
+            for j, (words, fg) in enumerate(((names, "text2"), (preset.measured, "text3"))):
+                note = RichText(text, t, words, fg=fg, mono_fg="text1" if j == 0 else fg)
+                note.configure(spacing2=0)
+                note.pack(fill="x", pady=(sp("2xs") if j == 0 else 0, 0))
+            buttons = frame(r, t, "surface1")
+            buttons.grid(row=0, column=1, sticky="ne", padx=(sp("md"), 0))
+            apply = FlatButton(
+                buttons, t, "Apply", lambda p=preset: self.apply_preset(p), "secondary", small=True
+            )
+            apply.set_enabled(not busy and bool(tweaks.preset_switch(preset, states)))
+            apply.pack(side="left")
+            if tweaks.preset_restore(preset, store):
+                back = FlatButton(
+                    buttons, t, "Restore", lambda p=preset: self.restore_preset(p), "ghost",
+                    small=True,
+                )  # fmt: skip
+                back.set_enabled(not busy)
+                back.pack(side="left", padx=(sp("xs"), 0))
+        frame(box, t, "surface1", height=sp("sm")).pack()
 
     def _queue_panel(self, page, states: dict | None) -> None:
         """The test queue: how it works and Start, or where it is and what to do now."""

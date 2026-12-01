@@ -761,6 +761,47 @@ GROUPS = ("Power", "Timers", "Scheduling", "Graphics", "Memory", "Background")
 BY_ID = {tw.id: tw for tw in CATALOG}
 
 
+# --- presets: several tweaks, measured together, applied in one go -------------------------
+
+
+@dataclass(frozen=True)
+class Preset:
+    """Tweaks that measured better together for a goal: one Apply, one Restore. Users don't
+    benchmark each tweak; the test queue (Melvin's, behind the test_queue setting) does, and
+    a preset lists only tweaks his runs showed helping, with what they showed."""
+
+    id: str  # stable, like a tweak's
+    name: str  # "Steadier frame times"
+    goal: str | None  # the goal it serves (goals.GOALS key), None for every goal
+    tweaks: tuple[str, ...]
+    measured: str  # one line: what the runs showed, on which PC, game and scene
+
+
+# Filled from Melvin's queue runs (docs/project/system-tweaks.md, "Presets"). Empty until
+# then, and the page shows no presets.
+PRESETS: tuple[Preset, ...] = ()
+
+
+def preset_state(p: Preset, tweak_states: dict) -> str:
+    """on (every tweak it can switch is on), off (none is) or partly."""
+    usable = [t for t in p.tweaks if tweak_states.get(t) != MISSING]
+    on = [t for t in usable if tweak_states.get(t) == ON]
+    if usable and len(on) == len(usable):
+        return ON
+    return "partly" if on else OFF
+
+
+def preset_switch(p: Preset, tweak_states: dict) -> list[str]:
+    """The preset's tweaks Apply switches on: not on yet, and on this PC."""
+    return [t for t in p.tweaks if tweak_states.get(t) not in (ON, MISSING)]
+
+
+def preset_restore(p: Preset, store: Store) -> list[str]:
+    """The preset's tweaks Restore puts back: the ones Frametrace switched. A tweak that was
+    on before Frametrace touched it stays on."""
+    return [t for t in p.tweaks if t in store.applied]
+
+
 def get(tweak_id: str) -> Tweak:
     try:
         return BY_ID[tweak_id]

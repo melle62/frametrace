@@ -117,11 +117,14 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   Restore writes that back. Not elevated, a switch runs the elevated helper (one UAC prompt).
   Every capture records every tweak's state (`system.tweaks`), so runs are named after a
   tweak's change; `quality` keeps tweak pairs out of baselines and in-game costs
-  (`Pair.tweak_changes`, `usable_for_tweaks`). The test queue (`testqueue.py`, saved in
-  `queue.json`) records a baseline, switches each ticked tweak while the user records N runs of
-  the benchmark, puts it back, records the baseline again, and opens the baseline page; it
-  survives a restart of Windows (Restart now reopens Frametrace through RunOnce). Tested on
-  Linux with a fake Windows and on CI's Windows with a test key; not checked on the dev PC yet.
+  (`Pair.tweak_changes`, `usable_for_tweaks`). Presets (`tweaks.PRESETS`, shipped empty) apply
+  several tweaks in one go for a goal; they are filled from Melvin's benchmarks
+  (`docs/project/system-tweaks.md`, "Presets"). The test queue (`testqueue.py`, saved in
+  `queue.json`) is Melvin's, shown only with `"test_queue": true` in settings.json: it records
+  a baseline, switches each ticked tweak while he records N runs of the benchmark, puts it
+  back, records the baseline again, and opens the baseline page; it survives a restart of
+  Windows (Restart now reopens Frametrace through RunOnce). Tested on Linux with a fake Windows
+  and on CI's Windows with a test key; not checked on the dev PC yet.
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
 - Not yet: game skills for DayZ and Forza Horizon 6, a settings reader for Forza Horizon 6
@@ -175,7 +178,8 @@ Melvin's standing decisions (follow them, don't re-argue them):
 - System tweaks (2026-12-01): never a tweak that turns off a security protection (CPU
   mitigations, VBS or memory integrity, Defender, SEHOP, kernel patches), and no network
   tweaks until Frametrace can measure the network. Every tweak restores exactly what was there;
-  one that can't isn't added. `tests/test_tweaks.py` checks the catalog.
+  one that can't isn't added. `tests/test_tweaks.py` checks the catalog. Users don't benchmark
+  each tweak: they get presets built from Melvin's queue runs; the queue stays his.
 - Every PR ends "ready for Melvin" with its docs up to date; smaller improvements are done in
   the loop, never left as "optional" for him. He comments or merges (section 9).
 

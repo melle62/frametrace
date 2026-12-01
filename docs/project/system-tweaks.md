@@ -13,6 +13,13 @@ same night:
 - **A guided test queue**, not just switches: Frametrace switches one tweak, the user records
   the benchmark, Frametrace puts it back and moves on, restarts of Windows included.
 
+And later that day:
+
+- **The test queue is Melvin's.** Users don't benchmark each tweak: the queue shows only with
+  `"test_queue": true` in `%APPDATA%\Frametrace\settings.json` (or while a queue runs).
+- **Users get presets**: several tweaks applied in one go, chosen from Melvin's benchmarks
+  ("Presets" below). They keep the switch on every tweak, too.
+
 ## How it works
 
 **The catalog** is `frametrace/tweaks.py` `CATALOG`: 39 tweaks in six groups (Power, Timers,
@@ -79,7 +86,30 @@ tweaks that are on (`Tweaks: Core parking: off | …`), and the System tab shows
 settings. Tweaks that mirror an existing field (power plan, HAGS, Game Mode) aren't listed
 twice.
 
+## Presets (`tweaks.PRESETS`)
+
+A preset is a name, the goal it serves (a `goals.GOALS` key, or none for every goal), its
+tweaks and one line on what was measured. Apply switches on every one of its tweaks that isn't
+on yet, in one call (one UAC prompt); Restore puts back the ones Frametrace switched, so a
+tweak that was on before Frametrace touched it stays on. The page shows the Presets panel
+above the groups only when `PRESETS` has any; it ships empty.
+
+How presets get filled:
+
+1. Melvin runs the test queue over the catalog on his PC (one benchmark, the runs per step he
+   picks). Each tweak lands against the baseline, ranked for the goal on the baseline page.
+2. A tweak goes into a goal's preset only when it beat the baseline by more than the compare
+   noise band for that goal (`summary`'s bands: 1% for average FPS, 3% for 1% lows, 3%/5% for
+   PC latency) and "Baseline again" stayed within the band (no drift). A tweak that cost
+   anything on another goal is named in the measured line.
+3. A PR adds the presets to `tweaks.PRESETS`, each `measured` line naming the PC, game, scene,
+   runs and result, like a skill's measured numbers. `tests/test_tweaks.py` checks every
+   preset names real tweaks and never two that change the same setting.
+4. Later, community data (`usable_for_tweaks` pairs) confirms or corrects them across PCs.
+
 ## The test queue (`frametrace/testqueue.py`)
+
+Melvin's tool for measuring tweaks, behind the `test_queue` setting.
 
 1. The user ticks tweaks, picks runs per step (2, 3 or 5) and has a benchmark tag in the rail.
 2. **Baseline:** N runs with everything as it is. They become a bundle and a baseline layer.
@@ -120,6 +150,7 @@ tweak states and judge as before.
   what `WindowsBackend.boot_get` reads.
 - The page at 125% and 150%, and with real Plex.
 - A whole queue on the dev PC, restart tweaks included, Restart now and the RunOnce reopen.
+- A preset's Apply and Restore (once `PRESETS` has one): one UAC prompt for all its tweaks.
 
 ## Follow-ups
 

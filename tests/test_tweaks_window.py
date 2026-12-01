@@ -11,7 +11,7 @@ from test_gui_parts import _saved_captures
 from frametrace import summary
 
 
-def _window(tk_root, tmp_path, monkeypatch, states: dict, calls: list):
+def _window(tk_root, tmp_path, monkeypatch, states: dict, calls: list, queue=False):
     from frametrace import gui, hotkey, presentmon, sysinfo, tweaks
 
     class Listener:
@@ -43,6 +43,7 @@ def _window(tk_root, tmp_path, monkeypatch, states: dict, calls: list):
         return {"ok": True, "error": "", "done": list(ids)}
 
     monkeypatch.setattr(gui, "SETTINGS_PATH", tmp_path / "settings.json")
+    (tmp_path / "settings.json").write_text(json.dumps({"test_queue": queue}))
     monkeypatch.setattr(hotkey, "HotkeyListener", Listener)
     monkeypatch.setattr(sysinfo, "collect", fake_system)
     monkeypatch.setattr(presentmon, "find_presentmon", not_found)
@@ -69,7 +70,7 @@ def _settle(app) -> None:
 
 def test_tweaks_page_switches_and_restores(tk_root, tmp_path, monkeypatch):
     from frametrace import tweaks
-    from frametrace.instruments import Switch
+    from frametrace.instruments import Check, Switch
 
     states = {tw.id: "off" for tw in tweaks.CATALOG}
     states.update(hags="on", game_mode="on", sysmain="n/a", dynamic_tick="pending")
@@ -98,6 +99,10 @@ def test_tweaks_page_switches_and_restores(tk_root, tmp_path, monkeypatch):
     _settle(app)
     assert calls[-1] == ("restore", [], True)
 
+    # users don't get the test queue: no panel, no tick boxes
+    assert not app.queue_on and "start" not in app.queue_widgets
+    assert not any(isinstance(w, Check) for w in _walk(app.page_tweaks.inner))
+
     app.select(app.captures[0][0], add=False)  # a row in the rail leaves the page
     assert not app.view_tweaks and app.shown != "Tweaks"
     app.open_tweaks()
@@ -113,7 +118,7 @@ def test_the_queue_records_a_baseline_each_tweak_and_the_baseline_again(
     states = {tw.id: "off" for tw in tweaks.CATALOG}
     states.update(hags="on", game_mode="on")
     calls: list = []
-    app, root, first = _window(tk_root, tmp_path, monkeypatch, states, calls)
+    app, root, first = _window(tk_root, tmp_path, monkeypatch, states, calls, queue=True)
     app.open_tweaks()
     _settle(app)
     app.benchmark_var.set("Mirage Benchmark")
@@ -192,6 +197,41 @@ def test_a_queue_carries_on_after_a_restart(tk_root, tmp_path, monkeypatch):
     assert calls == [("restore", ["dynamic_tick"], False)]
     assert app.tweak_queue is None and not testqueue.QUEUE_PATH.exists()
     app.on_close()
+
+
+def test_presets_apply_and_restore_in_one_go(tk_root, tmp_path, monkeypatch):
+    from frametrace import tweaks
+
+    preset = tweaks.Preset(
+        "steady", "Steadier frame times", "lows", ("core_parking", "mpo", "hags"), "measured"
+    )
+    monkeypatch.setattr(tweaks, "PRESETS", (preset,))
+    states = {tw.id: "off" for tw in tweaks.CATALOG}
+    states["hags"] = "on"  # on before Frametrace: Apply leaves it, Restore leaves it
+    calls: list = []
+    app, *_ = _window(tk_root, tmp_path, monkeypatch, states, calls)
+    app.open_tweaks()
+    _settle(app)
+    tk_root.update()
+    assert "Steadier frame times" in _texts(app.page_tweaks.inner)
+    app.apply_preset(preset)
+    _settle(app)
+    assert calls == [("on", ["core_parking", "mpo"], False)]  # one call: one UAC prompt
+    assert tweaks.preset_state(preset, app.tweak_states) == "on"
+    store = tweaks.Store.load()
+    store.applied.update({"core_parking": {"saved": {}}, "mpo": {"saved": {}}})
+    store.save()
+    app.restore_preset(preset)
+    _settle(app)
+    assert calls[-1] == ("restore", ["core_parking", "mpo"], False)
+    app.on_close()
+
+
+def _texts(w) -> str:
+    """Every label's text under a widget."""
+    import tkinter as tk  # only where Tk is: the window tests skip without it
+
+    return " ".join(str(c.cget("text")) for c in _walk(w) if isinstance(c, tk.Label))
 
 
 def _walk(w):

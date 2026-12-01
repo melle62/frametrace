@@ -320,6 +320,18 @@ def _no_real_tweaks(tmp: Path) -> None:
         raise RuntimeError("window_shots never switches a tweak")
 
     tweaks.run = tweaks.run_elevated = tweaks.execute = refuse
+    tweaks.PRESETS = (  # demo presets: the real ones come from Melvin's queue runs
+        tweaks.Preset(
+            "demo_steady", "Steadier frame times", "lows",
+            ("core_parking", "timer_global", "mpo"),
+            "Demo: the line that says what the runs showed, on which PC, game and scene.",
+        ),
+        tweaks.Preset(
+            "demo_quiet", "Quieter background", None,
+            ("background_apps", "notifications", "game_capture", "search_indexer"),
+            "Demo: a preset for every goal has no goal tag.",
+        ),
+    )  # fmt: skip
     saved = {"power:x": {"scheme": tweaks.BALANCED, "ac": 10}}
     store = {"applied": {"core_parking": {"at": 1.0, "saved": saved, "made": [], "on": True}}}
     tweaks.STORE_PATH.write_text(json.dumps({"version": 1, **store}), encoding="utf-8")
@@ -513,6 +525,9 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
         app.page_tweaks.canvas.yview_moveto(1.0)
         grab(root, out / f"{name}-tweaks-bottom.png")
         app.page_tweaks.canvas.yview_moveto(0.0)
+        app.settings["test_queue"] = True  # Melvin's view: the test queue and tick boxes
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-dev.png")
         states = demo_tweaks()
         q = testqueue.Queue.plan(
             ["core_parking", "timer_global", "memory_compression"], states, 3, "Benchmark map"

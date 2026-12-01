@@ -26,5 +26,13 @@
   saved on it is applied, the queue puts back a tweak Frametrace had already switched by
   switching it again (Restore undid the user's own switch), and the restore script doubles
   `%` in saved values. Tests for each.
+- Presets and the queue (Melvin, 2026-12-01 13:31): the test queue is his, shown only with
+  `"test_queue": true` in settings.json; users get presets (`tweaks.PRESETS`, `Preset`,
+  `preset_switch`, `preset_restore`): several tweaks applied in one go (one UAC prompt) and put
+  back in one go, shown above the groups once there are any. Shipped empty: they're filled from
+  his queue runs (`docs/project/system-tweaks.md`, "Presets"). Tests for the preset rules, the
+  window's Apply and Restore, and the queue hidden by default; `window_shots` shoots demo
+  presets and his view (`tweaks-dev`). `pytest` 213 pass, 22 skip; with `xvfb-run` 231 pass,
+  4 skip.
 - Open: the list in `docs/project/system-tweaks.md` ("Not checked on Windows"), then the
   follow-ups there.

@@ -198,6 +198,29 @@ def test_catalog_has_no_security_or_network_changes():
             assert not any(bad in key for bad in FORBIDDEN), (tw.id, key)
 
 
+def test_presets_name_real_tweaks_that_can_go_together():
+    from frametrace import goals
+
+    ids = [p.id for p in tweaks.PRESETS]
+    assert len(ids) == len(set(ids))
+    for p in tweaks.PRESETS:
+        assert p.name and p.measured and p.tweaks, p.id
+        assert p.goal is None or p.goal in goals.GOALS, p.id
+        keys = [k for tid in p.tweaks for k in tweaks.get(tid).keys]
+        assert len(keys) == len(set(keys)), p.id  # never both power plans
+
+
+def test_preset_apply_and_restore_lists(store):
+    p = tweaks.Preset("t", "Test", "lows", ("core_parking", "mpo", "sysmain"), "measured")
+    states = {"core_parking": "on", "mpo": "off", "sysmain": "n/a"}
+    assert tweaks.preset_state(p, states) == "partly"
+    assert tweaks.preset_switch(p, states) == ["mpo"]  # on already or not on this PC: left
+    assert tweaks.preset_state(p, {**states, "mpo": "on"}) == "on"
+    assert tweaks.preset_state(p, {"core_parking": "off", "mpo": "custom"}) == "off"
+    store.applied["mpo"] = {"saved": {}}
+    assert tweaks.preset_restore(p, store) == ["mpo"]  # core parking was on before Frametrace
+
+
 def test_catalog_names_read_as_changes():
     tw = tweaks.get("core_parking")
     assert tw.name == "Core parking off"
