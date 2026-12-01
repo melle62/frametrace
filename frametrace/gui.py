@@ -2344,10 +2344,54 @@ class App:
             Lamp(r, t, level).pack(side="left", padx=(0, sp("sm")))
             label(r, t, name, font="caption", fg="text2").pack(side="left")
             label(r, t, value, font="mono_xs", fg="text3").pack(side="right")
+        if self.sharer.available:
+            self._contributor_row()
         if self.sharer.available and self.sharer.has_shared:
             FlatButton(
                 self.foot, t, "Delete my shared data", self.ask_forget, "ghost", small=True
             ).pack(anchor="w", pady=(sp("sm"), 0))
+
+    def _contributor_row(self) -> None:
+        """Under Sharing, with sharing on or off: the ID this install's data is filed under in
+        the public dataset, so anyone can look at what they shared, or see that nothing is
+        there. A link: it copies the ID and opens its page (open_contributor)."""
+        t = self.t
+        row = tk.Frame(
+            self.foot, bg=t.c["background"], cursor="hand2", takefocus=1, highlightthickness=1,
+            highlightbackground=t.c["background"], highlightcolor=t.c["accent"],
+        )  # fmt: skip
+        row.pack(fill="x", pady=sp("2xs"))
+        # line the words up with the status names above (lamp and its gap; the ring's 1 px)
+        indent = tk.Frame(row, bg=t.c["background"], width=px(8) + sp("sm") - 1, height=1)
+        indent.pack(side="left")
+        name = label(row, t, "Contributor ID", font="caption", fg="text2")
+        name.pack(side="left")
+        key = label(row, t, self.sharer.contributor, font="mono_xs", fg="text3")
+        key.pack(side="right")
+
+        def paint(hover: bool) -> None:
+            key.configure(fg=t.c["text1" if hover else "text3"])
+
+        for w in (row, indent, name, key):
+            w.bind("<Enter>", lambda _e: paint(True), add="+")
+            w.bind("<Leave>", lambda _e: paint(False), add="+")
+            w.bind("<Button-1>", lambda _e: self.open_contributor(), add="+")
+        row.bind("<Return>", lambda _e: self.open_contributor())
+        row.bind("<space>", lambda _e: self.open_contributor())
+
+    def open_contributor(self) -> None:
+        """Copy the contributor ID and open its page in the dataset; with nothing shared under
+        it, the list of every contributor instead, where it isn't."""
+        import webbrowser
+
+        key = self.sharer.contributor
+        self._to_clipboard(key)
+        if self.sharer.total:
+            webbrowser.open(share.contributor_url(key))
+            self.show_note("Your page in the dataset is open. ID copied.", key)
+        else:
+            webbrowser.open(share.CONTRIBUTORS_URL)
+            self.show_note("Nothing is shared under this ID. ID copied.", key, level="info")
 
     def system_line(self) -> str:
         info = self.system
@@ -4096,11 +4140,12 @@ class App:
     def do_forget(self) -> None:
         self.confirm = None
         self.render_setup()
+        old_id = self.sharer.contributor  # named in the note: its page goes at the next export
 
         def work() -> None:
             try:
                 n = self.sharer.forget()
-                self.events.put(("forgot", {"deleted": n, "error": None}))
+                self.events.put(("forgot", {"deleted": n, "error": None, "id": old_id}))
             except Exception as e:  # a failed delete must be reported, never lost  # noqa: BLE001
                 self.events.put(("forgot", {"deleted": 0, "error": str(e)}))
 
@@ -4444,7 +4489,8 @@ class App:
                 self.settings["share"] = False
                 save_settings(self.settings)
                 self.show_note(
-                    f"Deleted {n} shared item{'s' if n != 1 else ''}. Sharing is off.", ""
+                    f"Deleted {n} shared item{'s' if n != 1 else ''}. Sharing is off.",
+                    p.get("id", ""),
                 )
             self.share_status = self._share_status()
             self._render_foot()

@@ -282,6 +282,29 @@ def test_forget_deletes_on_the_server_and_starts_over(tmp_path):
     assert sharer.install_id() != first
 
 
+def test_the_contributor_id_is_made_on_the_pc_without_asking_the_server(tmp_path):
+    """Shown with sharing off: the install ID is made locally and nothing is sent."""
+    sharer = share.Sharer(tmp_path / "shared.json", "https://inbox/fn", lambda *a: pytest.fail())
+    key = sharer.contributor
+    assert len(key) == 16 and int(key, 16) >= 0
+    assert key == share.public_key(sharer.state["install"])
+    again = share.Sharer(tmp_path / "shared.json", "https://inbox/fn", lambda *a: pytest.fail())
+    assert again.contributor == key  # saved in shared.json: the same ID next start
+    sharer.reset()
+    assert sharer.contributor != key  # deleting starts over as a new contributor
+    assert share.contributor_url(key).endswith(f"/blob/data/contributors/{key}.md")
+
+
+def test_the_inbox_files_data_under_the_key_the_window_shows():
+    """The inbox's formula (WebCrypto SHA-256 in common.ts) gives this for the same ID."""
+    install = "0F8E3A52-6C1D-4B7A-9E2F-3D4C5B6A7980"
+    assert share.public_key(install) == "968ac1d32475696a"  # computed with Node's WebCrypto
+    ts = (ROOT / "server/supabase/functions/_shared/common.ts").read_text(encoding="utf-8")
+    assert f'export const KEY_PREFIX = "{share.KEY_PREFIX}";' in ts
+    assert f"export const PUBLIC_KEY_LEN = {share.PUBLIC_KEY_LEN};" in ts
+    assert "sha256(KEY_PREFIX + install.toLowerCase())" in ts
+
+
 def test_no_endpoint_means_no_sharing(tmp_path):
     sharer = share.Sharer(tmp_path / "s.json", "", lambda *a: pytest.fail("no request"))
     assert not sharer.available

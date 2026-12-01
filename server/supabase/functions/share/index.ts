@@ -13,7 +13,7 @@
 import {
   admin,
   captureColumns,
-  contributor,
+  contributorKeys,
   CSV_WAITING_PER_CONTRIBUTOR,
   CSV_WAITING_TOTAL,
   DAILY_LIMIT,
@@ -43,12 +43,23 @@ Deno.serve(async (req) => {
   if (csv && !wantCsv) return reply({ error: "bad csv description (max 50 MB)" }, 400);
 
   const db = admin();
-  const who = await contributor(db, install);
+  const [who, old] = await contributorKeys(db, install);
 
   // An install whose data was deleted starts over with a new ID (the app does that itself).
-  const { data: gone } = await db.from("deletions").select("contributor").eq("contributor", who)
-    .maybeSingle();
-  if (gone) return reply({ error: "this install's data was deleted: use a new install ID" }, 410);
+  // Deletions from before 2026-12-01 are listed under the old key.
+  const { data: gone } = await db.from("deletions").select("contributor")
+    .in("contributor", [who, old]).limit(1);
+  if (gone?.length) {
+    return reply({ error: "this install's data was deleted: use a new install ID" }, 410);
+  }
+
+  // Rows shared under the old key (before 2026-12-01) move to the new one, which the app shows
+  // as its contributor ID; the export moves their files in the dataset (renames).
+  const { error: moveError } = await db.rpc("frametrace_move_contributor", {
+    p_old: old,
+    p_new: who,
+  });
+  if (moveError) return reply({ error: "could not save", detail: moveError.message }, 500);
 
   const since = new Date(Date.now() - 86_400_000).toISOString();
   const { count } = await db

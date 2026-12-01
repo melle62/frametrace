@@ -316,6 +316,9 @@ def _offline(method, url, body, ctype):
     return 200, b'{"ok": true, "changed": true, "csv_upload": null}'
 
 
+DEMO_INSTALL = "5c0ffee0-a11d-4b0b-8f00-0123456789ab"  # not a real install
+
+
 def open_window(
     theme_name: str, captures: Path, setup_missing=False, sharing="off", height: int = H
 ):
@@ -327,6 +330,8 @@ def open_window(
         settings["share_version"] = share.CONSENT_VERSION
     gui.SETTINGS_PATH.write_text(json.dumps(settings), encoding="utf-8")
     share.STATE_PATH = tmp / "shared.json"
+    # a fixed install, so the rail's Contributor ID is the same in every image
+    share.STATE_PATH.write_text(json.dumps({"install": DEMO_INSTALL}), encoding="utf-8")
     share.request = _offline
     hotkey.HotkeyListener = _Listener
     sysinfo.collect = demo_system
