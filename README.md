@@ -128,11 +128,13 @@ unbundle, measure against a baseline, move to a group) and to rename it, set it 
 its folder, copy its report
 or delete it. Deleted captures go to the Recycle Bin.
 
-**Sharing (optional).** On first start the window asks whether to share your captures and
-comparisons with the open [Frametrace dataset](https://github.com/melle62/frametrace-data). It
-sends the measurements, the game and its settings, and your hardware, never names, account IDs,
-file paths or the other apps you had open. The reliable runs end up as **Community data** in the
-game skills, so the AI can see what a setting costs on hardware like yours. Turn it off or
+**Sharing (optional).** On first start the window asks whether to share your captures,
+comparisons and system tests with the open
+[Frametrace dataset](https://github.com/melle62/frametrace-data). It sends the measurements, the
+game and its settings, and your hardware, never names, account IDs, file paths or the other apps
+you had open. The reliable runs end up as **Community data** in the game skills, so the AI can
+see what a setting costs on hardware like yours, and system tests in
+[docs/tweak-data.md](docs/tweak-data.md), for the tweak presets. Turn it off or
 delete what you shared at any time from the left rail. Details: [PRIVACY.md](PRIVACY.md) and
 [docs/data.md](docs/data.md).
 
@@ -154,7 +156,8 @@ the screen, above the taskbar.
 Command line: `python -m frametrace report capture.csv` analyzes an existing PresentMon CSV,
 and `python -m frametrace compare before after` compares two saved captures. Both take
 `--goal avg_fps|lows|latency|stutter|target` and `--target 144`.
-`python -m frametrace share-preview <capture folder>` prints exactly what sharing would send.
+`python -m frametrace share-preview <capture folder>` prints exactly what sharing would send
+(give it a system test's `.json` file for that).
 `python -m frametrace tweaks` lists the system tweaks and their state;
 `python -m frametrace systest` runs the quick system test (timers, wake-up delay, a frame loop).
 

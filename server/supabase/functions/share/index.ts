@@ -1,11 +1,13 @@
 // POST /functions/v1/share
 //
-// {"install": "<uuid4>", "kind": "capture" | "comparison", "id": "<local id>", "schema": 1,
+// {"install": "<uuid4>", "kind": "capture" | "comparison" | "systest", "id": "<local id>",
+//  "schema": 1,
 //  "app": "<frametrace version>", "data": {...}, "csv": {"bytes": n, "sha256": "<hex>"}}
 //
 // Upserts one submission by (contributor, kind, id). A changed bundle replaces the stored one
 // and is exported again. For a capture whose CSV the server doesn't have yet, the reply carries
-// a signed upload URL (valid 2 h): PUT the gzipped CSV there.
+// a signed upload URL (valid 2 h): PUT the gzipped CSV there. A systest (a quick system test of
+// tweaks) has no game and no CSV: only its system (cpu, gpu) fills the columns.
 //
 // -> {"ok": true, "changed": bool, "csv_upload": "<url>" | null, "csv_deferred": bool}
 //    csv_deferred: too many CSVs are waiting for the export; send this one again later.
@@ -27,12 +29,14 @@ import {
   validSha,
 } from "../_shared/common.ts";
 
+const KINDS = ["capture", "comparison", "systest"];
+
 Deno.serve(async (req) => {
   const body = await readJson(req);
   if (body instanceof Response) return body;
   const { install, kind, id, schema, app, data, csv } = body as Record<string, any>;
   if (!validInstall(install)) return reply({ error: "install must be a random UUID (v4)" }, 400);
-  if (kind !== "capture" && kind !== "comparison") return reply({ error: "unknown kind" }, 400);
+  if (!KINDS.includes(kind)) return reply({ error: "unknown kind" }, 400);
   if (!validLocalId(id)) return reply({ error: "bad id" }, 400);
   if (schema !== SCHEMA) return reply({ error: `schema ${SCHEMA} expected` }, 400);
   if (!data || typeof data !== "object" || Array.isArray(data)) {
@@ -96,7 +100,8 @@ Deno.serve(async (req) => {
     local_id: id,
     schema,
     app_version: typeof app === "string" ? app.slice(0, 40) : null,
-    ...captureColumns(data), // a comparison carries its game too (no system: gpu, cpu stay null)
+    // a comparison carries its game too (no system: gpu, cpu stay null); a systest only its system
+    ...captureColumns(data),
     data,
     data_sha256: dataSha,
     updated_at: new Date().toISOString(),

@@ -221,11 +221,14 @@ def test_a_quick_queue_tests_every_tweak_without_a_game(tk_root, tmp_path, monke
         return {"metrics": {"wake_p99": wake + runs[-1] % 2, "work_p50": 1.0, "pace_p99": 0.4}}
 
     monkeypatch.setattr(systest, "run_process", fake_test)
+    shares: list = []
+    monkeypatch.setattr(app, "kick_share", lambda: shares.append(1))
     app.open_tweaks()
     _settle(app)
     app.pick_all(False)
     app.pick_tweak("core_parking", True)
     app.pick_tweak("notifications", True)
+    shared_before = len(shares)
     app.queue_mode_var.set(testqueue.QUICK)
     app.queue_runs_var.set(2)
     app.start_queue()  # no benchmark tag needed in quick mode
@@ -243,6 +246,13 @@ def test_a_quick_queue_tests_every_tweak_without_a_game(tk_root, tmp_path, monke
     assert "- Notification toasts on → off: no clear change" in text
     saved = Path(q.saved_to)
     assert saved.parent == root.parent / "system-tests" and saved.exists()
+    record = json.loads(saved.read_text(encoding="utf-8"))  # what sharing sends, before scrubbing
+    assert record["system"]["cpu"] == app.system.cpu
+    assert record["system"]["tweaks"]["core_parking"] == "off"  # put back after its test
+    assert [(r["tweak"], r["target"], r["verdict"]) for r in record["results"]] == [
+        ("core_parking", "on", "better"), ("notifications", "on", "same"),
+    ]  # fmt: skip
+    assert len(shares) > shared_before  # with sharing on, the finished test goes out
     tk_root.update()
     assert app.shown_text == text and "Copy results" in _texts(app.page_tweaks.inner)
     app.handle("done", {"folder": root / "nothing", "report": "r"})  # captures don't count

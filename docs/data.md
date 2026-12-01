@@ -1,6 +1,7 @@
 # Data collection
 
-Frametrace collects every capture and comparison its users agree to share, keeps all of it in
+Frametrace collects every capture, comparison and quick system test its users agree to share,
+keeps all of it in
 a public dataset, and lets only the reliable part into the game skills. Collecting is cheap and
 a run nobody kept can't be collected later; judging quality happens afterwards, with all the
 data in view. What's sent and how to delete it, in plain words: [PRIVACY.md](../PRIVACY.md).
@@ -8,7 +9,8 @@ data in view. What's sent and how to delete it, in plain words: [PRIVACY.md](../
 ```
 Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   asks once, then every          submissions, deletions, private CSV bucket
-  capture and comparison                │
+  capture, comparison                   │
+  and system test                       │
                                         │ daily export (GitHub Actions, OIDC), started
                                         │ by the inbox at 02:23 UTC (pg_cron)
                                         ▼
@@ -23,6 +25,8 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
                                         ▼
                          skills/frametrace-<game>/SKILL.md
                            "Community data" table, as a PR to main
+                         docs/tweak-data.md
+                           quick tests and one-tweak game pairs, same PR
 ```
 
 ## 1. In the window (`frametrace/share.py`)
@@ -50,9 +54,16 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   for that side. A pair of two scenes (another game, or another benchmark tag:
   `summary.same_scene()`) is never sent: Compare warns about it, and the aggregate couldn't use
   it anyway. It is checked when sending, so retagging the runs to one benchmark sends it.
+- **System tests** (since 2026-12-01, consent version 2). A finished quick test from the
+  System tweaks page is saved in `Documents\Frametrace\system-tests\<time>-tweaks.json` with
+  the PC's `system` (as a capture records it, with every tweak's state); `systest_bundle()`
+  keeps its version, start (UTC), runs and seconds, the steps with each run's metrics, the
+  skipped tweaks, each tweak's result (verdict and each metric's median baseline and tweak
+  value) and the drift, and `system` with its errors as a count, scrubbed like a capture. Not
+  its text (made from the rest), no game, no CSV. Kind `systest`, its file name as the ID.
 - **Sending.** `Sharer.sync()` runs on a worker thread after start, after each capture, after
-  label, group, bundle and advice edits, and after a comparison is noted. For each capture and
-  comparison it compares the SHA-256 of the bundle with what it sent last (`shared.json`) and
+  label, group, bundle and advice edits, after a comparison is noted, and after a quick test
+  finishes. For each capture, comparison and system test it compares the SHA-256 of the bundle with what it sent last (`shared.json`) and
   sends only what changed; a CSV is sent once. When the inbox answers `csv_deferred` (too many
   CSVs waiting for the export), the bundles keep going but CSVs wait 6 hours. A network or
   server error stops the round, and the rest goes next time (there is no separate queue). A
@@ -71,7 +82,7 @@ touch them. The `csv` bucket is private, 50 MB per file, `application/gzip` only
 
 | Function | Who calls it | What it does |
 |---|---|---|
-| `POST /functions/v1/share` | the app | `{install, kind, id, schema, app, data, csv?}`: validates (UUID v4, id pattern, schema 1, JSON ≤ 512 KB, CSV ≤ 50 MB), refuses deleted installs (410), allows 2,000 submissions per contributor per day (429), upserts by (contributor, kind, id), and for a new CSV returns a signed upload URL (2 h) that the app PUTs the gzip to, unless 40 of the contributor's or 250 CSVs in all from the last day are still waiting for the export (`csv_deferred`) |
+| `POST /functions/v1/share` | the app | `{install, kind, id, schema, app, data, csv?}` (kind `capture`, `comparison` or `systest`; a CSV only for a capture): validates (UUID v4, id pattern, schema 1, JSON ≤ 512 KB, CSV ≤ 50 MB), refuses deleted installs (410), allows 2,000 submissions per contributor per day (429), upserts by (contributor, kind, id), and for a new CSV returns a signed upload URL (2 h) that the app PUTs the gzip to, unless 40 of the contributor's or 250 CSVs in all from the last day are still waiting for the export (`csv_deferred`) |
 | `POST /functions/v1/forget` | the app | `{install}`: deletes the install's rows and CSVs, puts its key on the deletions list |
 | `POST /functions/v1/export` | the export workflow | `pull` (rows not exported yet, paged with an `after` cursor, signed CSV download URLs) and `ack` (marks rows exported if they didn't change since; archived CSVs are removed from the bucket). `done` (the run has published the data branch: records it in `releases`, wakes Ari once a day, starts `aggregate.yml`; "The daily release" below). Accepts only a GitHub Actions OIDC token for `melle62/frametrace-data` on `refs/heads/main` |
 
@@ -88,7 +99,8 @@ e-mails a warning first); the daily export's queries keep it active.
 ## 3. The dataset (`melle62/frametrace-data`)
 
 Its `tools/export.py` runs daily (and when the export's own code changes): pulls new rows,
-writes `captures/<game>/<contributor>/<id>.json` and `comparisons/…/<a>~<b>.json`, uploads
+writes `captures/<game>/<contributor>/<id>.json`, `comparisons/…/<a>~<b>.json` and
+`systests/<cpu>/<contributor>/<id>.json` (a system test has no game: it goes by CPU), uploads
 each CSV as an asset of the month's `csv-YYYY-MM` release (900 assets per release, then
 `csv-YYYY-MM-2`), removes deleted contributors' files and assets, writes `stats.json`,
 commits the tree as a single new root commit and force-pushes `data`, then acknowledges. The
@@ -181,18 +193,28 @@ game's own when its settings say (`gamesettings.resolution()`: Source 2 `default
 when that differs (`1920×1440 on 2560×1440`, CS2 stretched to 4:3); else the display's. The
 shared rules tell the AI how to weigh it (similar hardware and more people first).
 
+**Tweak data** (`docs/tweak-data.md`, between the `frametrace:tweak-data` markers, for the tweak
+presets): one table of the shared quick tests, per tweak and the state it was switched to, with
+how many tests said better, worse, mixed or same and each metric's median change (each
+person's tests once), leaving out a test whose last baseline drifted from its first; and one of
+game benchmark pairs in which only one tweak changed (`usable_for_tweaks`) from trusted
+contributors, with the same columns as the skills' tables plus the games. Quick tests aren't
+weighed by contributor level: a test judges itself (every run of one side beats every run of
+the other) and drift leaves it out.
+
 ```
 python tools/aggregate.py --data <checkout of the data branch>            # write the tables
 python tools/aggregate.py --data <checkout> --check                       # exit 1 if stale
 python tools/aggregate.py --data <checkout> --report                      # levels, pairs per benchmark
 ```
 
-`.github/workflows/aggregate.yml` runs it after the day's first release (the inbox dispatches it; its own 04:53 UTC schedule is a fallback) and opens a PR when a table changed.
+`.github/workflows/aggregate.yml` runs it after the day's first release (the inbox dispatches it; its own 04:53 UTC schedule is a fallback) and opens a PR when a table changed (a skill's or the tweak data).
 It needs **Settings → Actions → General → Allow GitHub Actions to create and approve pull
 requests** turned on in this repository.
 
 ## Changing what's collected
 
-Add the field to `capture_bundle()` or `comparison_bundle()` (and its test), describe it in
+Add the field to `capture_bundle()`, `comparison_bundle()` or `systest_bundle()` (and its
+test), describe it in
 PRIVACY.md, and raise `share.CONSENT_VERSION` if people would want to know before it's sent.
 Bump `share.SCHEMA` (and the server's `SCHEMA`) only for a change old readers can't handle.

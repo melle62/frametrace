@@ -363,7 +363,13 @@ class Queue:
             "steps": [asdict(s) for s in self.steps],
             "skipped": self.skipped,
             "results": [
-                {"tweak": s.tweak, "label": self.label(s), "rows": [asdict(r) for r in rows]}
+                {
+                    "tweak": s.tweak,
+                    "target": s.target,
+                    "label": self.label(s),
+                    "verdict": verdict_of(rows),
+                    "rows": [asdict(r) for r in rows],
+                }
                 for s, rows in self.results()
             ],
             "drift": self.drift(),

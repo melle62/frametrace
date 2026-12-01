@@ -5,6 +5,7 @@ python -m frametrace inspect CAPTURE.csv show how Frametrace reads a PresentMon 
 python -m frametrace report CAPTURE.csv  analyze a PresentMon CSV and print the report
 python -m frametrace compare A B         compare two captures (result.json or folders)
 python -m frametrace share-preview DIR   show exactly what sharing would send for a capture
+                                        (or a system test's .json file)
 python -m frametrace tweaks              list system tweaks; tweaks on|off|restore ID...
 python -m frametrace systest             the quick system test: timers, wake-up, a frame loop
 
@@ -91,7 +92,8 @@ def main(argv: list[str] | None = None) -> int:
     p_compare.add_argument("--goal", choices=list(goals.GOALS), help=goal_help)
     p_compare.add_argument("--target", type=int, help="target FPS for --goal target")
     p_preview = sub.add_parser(
-        "share-preview", help="show exactly what sharing would send for a capture folder"
+        "share-preview",
+        help="show exactly what sharing would send for a capture folder or a system test file",
     )
     p_preview.add_argument("folder")
     p_tweaks = sub.add_parser(
