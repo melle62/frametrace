@@ -1010,7 +1010,7 @@ class Machine:
     ram_gb: float | None = None  # installed, not usable
     ssd: bool | None = None  # the system drive has no seek penalty
     build: int | None = None  # Windows build: 19045 is Windows 10 22H2, 22000 Windows 11
-    gpus: int | None = None  # display adapters with a driver (Microsoft's basic one not counted)
+    gpus: int | None = None  # hardware adapters DXGI lists (Microsoft's software one not counted)
 
 
 def _below(v, limit):
@@ -1120,8 +1120,8 @@ def x3d_check(b) -> list[tuple[bool | None, str]]:
             True: "AMD's 3D V-Cache Performance Optimizer service is running.",
             False: "AMD's 3D V-Cache Performance Optimizer service is stopped. Reinstall AMD's "
             "chipset driver, or start the service." if running is False else
-            "AMD's 3D V-Cache Performance Optimizer isn't installed. Install AMD's chipset "
-            "driver: it brings the driver and its service.",
+            "Frametrace couldn't find AMD's 3D V-Cache Performance Optimizer service. Install "
+            "AMD's chipset driver: it brings the driver and its service.",
         }),
     ]  # fmt: skip
     return [(ok, words[ok]) for ok, words in checks]

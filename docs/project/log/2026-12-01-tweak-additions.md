@@ -28,7 +28,10 @@
   `docs/data.md` (the per-game states), README unchanged.
 - Checked: `pytest` 249 pass, 29 skip; with `xvfb-run` on Python 3.12 (Tk) 271 pass, 7 skip;
   `ruff check .` clean.
-  The new views seen in `tools/window_shots.py`, dark and light. hue's validator not run here.
+  The new views seen in `tools/window_shots.py`, dark and light. hue's validator passes (0 findings).
   On Windows: CI only (hardware detection with the GPU count, and the X3D probes, both
   read-only); the dev PC: no.
 - Open: the Windows checks in the PR, and Melvin's registry trace.
+- Review (Claude's PR task, 2026-12-01): the GPU count's comment now says it counts DXGI's
+  hardware adapters; the X3D check no longer says the AMD service isn't installed when Windows
+  only wouldn't say (`service_running` returns None for both).
