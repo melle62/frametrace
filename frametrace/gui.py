@@ -2388,7 +2388,9 @@ class App:
         self._to_clipboard(key)
         if self.sharer.total:
             webbrowser.open(share.contributor_url(key))
-            self.show_note("Your page in the dataset is open. ID copied.", key)
+            self.show_note(
+                "Your page in the dataset is open; it updates once a day. ID copied.", key
+            )
         else:
             webbrowser.open(share.CONTRIBUTORS_URL)
             self.show_note("Nothing is shared under this ID. ID copied.", key, level="info")

@@ -10,7 +10,8 @@
   made at first start instead of the first share, and is never shown. The rail's foot has a
   Contributor ID row under Sharing (`App._contributor_row`): a link that copies the ID and opens
   its page in the dataset, or the contributors list when nothing was sent under it
-  (`open_contributor`). The delete note names the old ID. Server: migration
+  (`open_contributor`; the note says the page updates once a day, since a first share shows
+  only after the next export). The delete note names the old ID. Server: migration
   `20261201000001_frametrace_contributor_key.sql` (`renames`, `frametrace_move_contributor`);
   `share` moves an install's rows from its old key and checks deletions under both keys;
   `forget` deletes and lists both; `export` returns the renames. The dataset's export

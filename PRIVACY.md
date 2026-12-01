@@ -108,5 +108,6 @@ Shared data is kept until you delete it, or until the project ends.
 
 Changes to this notice are in this repository's history. Since 2026-12-01 the contributor ID is
 computed as above, so the window can show it; before, the server made the key with a secret
-salt. Data shared before then moves to your contributor ID the next time you share. If what Frametrace shares changes in
-a way you'd want to know about, the window asks you again before sending anything new.
+salt. Data shared before then moves to your contributor ID the next time you share. If what
+Frametrace shares changes in a way you'd want to know about, the window asks you again before
+sending anything new.
