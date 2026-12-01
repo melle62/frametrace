@@ -211,6 +211,7 @@ class App:
         self.tweak_states: dict[str, str] | None = None  # tweak id -> state, read on a worker
         self.tweak_reading = False
         self.tweak_machine: tweaks.Machine | None = None  # this PC, for the gates (tweaks.GATES)
+        self.x3d_status: list[tuple[bool | None, str]] | None = None  # tweaks.x3d_check
         self.tweak_busy: str | None = None  # what the worker is switching, in words
         self.tweak_error: str | None = None
         self.test_pick: set[str] = set(self.settings.get("tweak_pick") or [])
@@ -3388,13 +3389,12 @@ class App:
             return
         self.tweak_reading = True
 
+        paths = [path for _, path in self.game_paths()]
+
         def work() -> None:
-            try:
-                states = tweaks.probe()
-            except (OSError, tweaks.TweakError):
-                states = None
             machine = self.tweak_machine or tweaks.detect()
-            self.events.put(("tweak_states", {"states": states, "machine": machine}))
+            states, x3d = self._read_tweak_states(paths, machine)
+            self.events.put(("tweak_states", {"states": states, "machine": machine, "x3d": x3d}))
 
         threading.Thread(target=work, daemon=True).start()
 
@@ -3407,20 +3407,58 @@ class App:
         self.tweak_error = None
         self._refresh_tweaks()
 
+        paths = [path for _, path in self.game_paths()]
+        machine = self.tweak_machine
+
         def work() -> None:
             try:
                 out = tweaks.run(action, ids, every)
             except (OSError, tweaks.TweakError) as e:
                 out = {"ok": False, "error": str(e), "done": []}
-            try:
-                states = tweaks.probe()
-            except (OSError, tweaks.TweakError):
-                states = None
-            self.events.put(
-                ("tweaked", {"action": action, "ids": ids, "outcome": out, "states": states})
-            )
+            states, x3d = self._read_tweak_states(paths, machine)
+            self.events.put((
+                "tweaked",
+                {"action": action, "ids": ids, "outcome": out, "states": states, "x3d": x3d},
+            ))  # fmt: skip
 
         threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def _read_tweak_states(paths: list[str], machine: tweaks.Machine | None):
+        """(every tweak's state, the per-game ones for these exes included; the X3D check on
+        a two-CCD X3D CPU), on a worker."""
+        try:
+            states = tweaks.probe()
+        except (OSError, tweaks.TweakError):
+            states = None
+        if states is not None and paths:
+            try:
+                states.update(tweaks.probe_games(paths))
+            except (OSError, tweaks.TweakError):
+                pass
+        x3d = None
+        if machine is not None and machine.x3d_dual:
+            try:
+                x3d = tweaks.probe_x3d()
+            except (OSError, tweaks.TweakError):
+                x3d = None
+        return states, x3d
+
+    def game_paths(self) -> list[tuple[str, str]]:
+        """(name, exe path) of the captured games, newest first, at most six: the games the
+        per-game tweaks are offered for."""
+        out, seen = [], set()
+        for _, r in self.captures:
+            g = r.get("game") or {}
+            path = g.get("path")
+            if not isinstance(path, str) or not path.strip() or path.casefold() in seen:
+                continue
+            seen.add(path.casefold())
+            name = g.get("name") or str(g.get("exe") or "").removesuffix(".exe") or path
+            out.append((name, path))
+            if len(out) == 6:
+                break
+        return out
 
     def tweaked(self, p: dict) -> None:
         """A switch or restore finished: new states, and the queue's next step."""
@@ -3428,6 +3466,7 @@ class App:
         out = p["outcome"]
         if p["states"] is not None:
             self.tweak_states = p["states"]
+        self.x3d_status = p.get("x3d") or self.x3d_status
         q = self.tweak_queue
         step = q.step if q else None
         if step is not None and step.kind == "tweak" and step.tweak in out.get("done", []):
@@ -3494,6 +3533,8 @@ class App:
         self.render_main()
 
     def _testable(self, tw: tweaks.Tweak, st: str | None) -> bool:
+        if tw.group == tweaks.GAME_GROUP:  # the quick test has no game; the queue is global
+            return False
         if st in (tweaks.MISSING, tweaks.PENDING) or tweaks.gate(tw, self.tweak_machine):
             return False
         return st != tweaks.ON or tw.off_known
@@ -3780,6 +3821,16 @@ class App:
                 if tw.id in results:
                     tested = testqueue.tested_line(results[tw.id], hw).replace("`", "")
                     lines.append(f"  {tested}")
+        for name, path in self.game_paths():
+            lines.append(f"Per game, {name}:")
+            for tw in tweaks.game_tweaks([path]):
+                st = states.get(tw.id, tweaks.UNKNOWN)
+                mark = " (changed by Frametrace)" if tw.id in store.applied else ""
+                lines.append(f"- {tw.setting}: {tw.word(st)}{mark}")
+        m = self.tweak_machine
+        if m is not None and m.x3d_dual and self.x3d_status:
+            lines.append("X3D check:")
+            lines += [f"- {'ok' if ok else 'check'}: {words}" for ok, words in self.x3d_status]
         return "\n".join(lines)
 
     def render_tweaks(self) -> None:
@@ -3834,6 +3885,9 @@ class App:
                 page, "warn", f"Restart Windows to finish switching {', '.join(pending)}."
             )
         running = self.tweak_queue is not None
+        m = self.tweak_machine
+        if m is not None and m.x3d_dual and self.x3d_status:
+            self._x3d_panel(page)
         results, hw = testqueue.load_results(), self.hardware()
         for group in tweaks.GROUPS:
             items = [tw for tw in tweaks.CATALOG if tw.group == group]
@@ -3854,6 +3908,11 @@ class App:
                     results.get(tw.id), hw,
                 )  # fmt: skip
             frame(box, t, "surface1", height=sp("sm")).pack()
+        games = self.game_paths()
+        if games:
+            self._games_panel(page, games, states, store, running)
+        if m is not None and m.build and m.build >= 22000:
+            self._settings_panel(page)
         foot = frame(page, t)
         foot.pack(fill="x", pady=(0, sp("md")))
         if store.applied:
@@ -3867,6 +3926,89 @@ class App:
             "administrator: Open folder shows it.",
             fg="text3", mono_fg="text3", bg="background",
         ).pack(side="left", fill="x", expand=True)  # fmt: skip
+
+    def _panel(self, page, title: str, count: str = ""):
+        """A page panel: a silk title, a count on the right, rows under it."""
+        t = self.t
+        box = frame(page, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("md")))
+        head = frame(box, t, "surface1")
+        head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
+        silk(head, t, title, bg="surface1").pack(side="left")
+        if count:
+            label(head, t, count, font="mono_xs", fg="text3", bg="surface1").pack(side="right")
+        return box
+
+    def _x3d_panel(self, page) -> None:
+        """What AMD's driver needs to keep games on the V-Cache cores: read-only."""
+        t = self.t
+        checks = self.x3d_status or []
+        held = sum(ok is True for ok, _ in checks)
+        box = self._panel(page, "X3D check", f"{held} of {len(checks)} hold")
+        self._note(
+            box,
+            "A two-CCD X3D CPU keeps games on its V-Cache cores only when these hold. "
+            "Frametrace checks them; it doesn't change them here.",
+        ).pack(fill="x", padx=sp("md"))
+        for ok, words in checks:
+            row = frame(box, t, "surface1")
+            row.pack(fill="x", padx=sp("md"), pady=(sp("sm"), 0))
+            level = "ok" if ok else ("warn" if ok is False else "idle")
+            Lamp(row, t, level, bg="surface1").pack(
+                side="left", anchor="n", pady=(mid(t, "body_sm", px(8)), 0)
+            )
+            self._note(row, words, fg="text1").pack(
+                side="left", fill="x", expand=True, padx=(sp("sm"), 0)
+            )
+        frame(box, t, "surface1", height=sp("sm_plus")).pack()
+
+    def _note(self, parent, words: str, fg="text2", mono="text1") -> RichText:
+        """Wrapped words on a panel, its lines exactly (no spare line under a wrapped one)."""
+        note = RichText(parent, self.t, words, fg=fg, mono_fg=mono, bg="surface1")
+        note.configure(spacing2=0)
+        return note
+
+    def _games_panel(self, page, games, states: dict, store: tweaks.Store, running) -> None:
+        """Per-game tweaks for the captured games: Windows keeps these per exe."""
+        t = self.t
+        box = self._panel(page, "Per game", f"{len(games)} game{'s' if len(games) != 1 else ''}")
+        self._note(
+            box,
+            "Settings Windows keeps for one program, for the games you captured. Change one "
+            "only for a game that needs it.",
+        ).pack(fill="x", padx=sp("md"), pady=(0, sp("sm")))
+        for name, path in games:
+            rule(box, t).pack(fill="x", padx=sp("md"))
+            head = frame(box, t, "surface1")
+            head.pack(fill="x", padx=sp("md"), pady=(sp("sm"), 0))
+            label(head, t, name, bg="surface1").pack(anchor="w")
+            self._note(head, f"`{path}`", fg="text3", mono="text3").pack(fill="x")  # wraps
+            for tw in tweaks.game_tweaks([path]):
+                self._tweak_row(box, tw, states.get(tw.id, tweaks.UNKNOWN), store, running)
+        frame(box, t, "surface1", height=sp("sm")).pack()
+
+    def _settings_panel(self, page) -> None:
+        """Settings Frametrace points to instead of switching: Windows keeps them in a form
+        Frametrace can't put back exactly."""
+        t = self.t
+        box = self._panel(page, "In Windows Settings")
+        row = frame(box, t, "surface1")
+        row.pack(fill="x", padx=sp("md"), pady=(0, sp("sm_plus")))
+        FlatButton(
+            row, t, "Open Settings", lambda: self.open_settings("ms-settings:notifications"),
+            "ghost", small=True,
+        ).pack(side="right", anchor="n", padx=(sp("sm"), 0))  # fmt: skip
+        self._note(
+            row,
+            "Do Not Disturb while you play: under Notifications, turn on Do Not Disturb "
+            "automatically when playing a game. Alerts wait until you stop instead of going "
+            "away for good. Windows stores this rule in a form Frametrace can't put back "
+            "exactly, so it doesn't switch it.",
+        ).pack(side="left", fill="x", expand=True)
+
+    def open_settings(self, uri: str) -> None:
+        if sys.platform == "win32":
+            os.startfile(uri)  # a fixed ms-settings: page
 
     def _tweak_banner(self, parent, level: str, text: str) -> None:
         t = self.t
@@ -5339,6 +5481,7 @@ class App:
         elif kind == "tweak_states":
             self.tweak_reading = False
             self.tweak_machine = p.get("machine") or self.tweak_machine
+            self.x3d_status = p.get("x3d") or self.x3d_status
             if p["states"] is not None:
                 self.tweak_states = p["states"]
             self.queue_next()

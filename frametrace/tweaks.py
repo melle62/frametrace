@@ -24,6 +24,7 @@ import subprocess
 import sys
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -128,7 +129,11 @@ class Reg:
 
 @dataclass(frozen=True)
 class RegPair:
-    """One ``name=value`` pair inside a ``a=1;b=0;`` string value (DirectX's user settings)."""
+    """One ``name=value`` pair inside a ``a=1;b=0;`` string value (DirectX's user settings).
+
+    The snapshot is the whole string, but restore puts back only this pair (set as it was, or
+    removed), so two tweaks that set pairs of one value restore in any order. A value or key
+    that didn't exist is removed again once nothing is left in it."""
 
     hive: str
     path: str
@@ -149,7 +154,21 @@ class RegPair:
         return Reg(self.hive, self.path, self.name, "", kind=SZ).snapshot(b)
 
     def restore(self, b, snap: dict) -> None:
-        Reg(self.hive, self.path, self.name, "", kind=SZ).restore(b, snap)
+        was = snap.get("value") if isinstance(snap.get("value"), str) else ""
+        got = b.reg_get(self.hive, self.path, self.name)
+        now = got[1] if got is not None and isinstance(got[1], str) else ""
+        text = with_pair(now, self.pair, pairs(was).get(self.pair))
+        if pairs(text) == pairs(was):
+            Reg(self.hive, self.path, self.name, "", kind=SZ).restore(b, snap)  # exactly as was
+        elif not text:  # nothing left: no value means Windows' defaults, as an empty one does
+            b.reg_delete(self.hive, self.path, self.name)
+        else:  # another tweak's pair is still set in it: keep that, put this one back
+            b.reg_set(self.hive, self.path, self.name, snap.get("type", SZ), text)
+
+    def same(self, b, snap: dict) -> bool:
+        """This pair is as the snapshot had it (the rest of the string may have changed)."""
+        was = snap.get("value") if isinstance(snap.get("value"), str) else ""
+        return self.current(b) == pairs(was).get(self.pair)
 
     def current(self, b):
         got = b.reg_get(self.hive, self.path, self.name)
@@ -174,6 +193,73 @@ def pairs(text: str) -> dict[str, str]:
         if eq and name.strip():
             out[name.strip()] = value.strip()
     return out
+
+
+@dataclass(frozen=True)
+class RegToken:
+    """One flag in a compatibility-layer string ("~ DISABLEDXMAXIMIZEDWINDOWEDMODE RUNASADMIN"),
+    the value Windows writes for the Compatibility tab of a program's Properties. Restore puts
+    back only this flag; a value that didn't exist is removed once no flag is left."""
+
+    hive: str
+    path: str
+    name: str
+    token: str
+
+    @property
+    def key(self) -> str:
+        return f"token:{self.hive}\\{self.path}\\{self.name}\\{self.token}".lower()
+
+    @property
+    def admin(self) -> bool:
+        return self.hive == HKLM
+
+    def snapshot(self, b) -> dict:
+        return Reg(self.hive, self.path, self.name, "", kind=SZ).snapshot(b)
+
+    def restore(self, b, snap: dict) -> None:
+        was = snap.get("value") if isinstance(snap.get("value"), str) else ""
+        got = b.reg_get(self.hive, self.path, self.name)
+        now = got[1] if got is not None and isinstance(got[1], str) else ""
+        want = [f for f in tokens(now) if f != self.token.upper()]
+        if self.token.upper() in tokens(was):
+            want.append(self.token.upper())
+        if sorted(want) == sorted(tokens(was)):
+            Reg(self.hive, self.path, self.name, "", kind=SZ).restore(b, snap)  # exactly as was
+        else:  # the user changed other flags since: keep those
+            self._write(b, self.token.upper() in tokens(was))
+
+    def same(self, b, snap: dict) -> bool:
+        was = snap.get("value") if isinstance(snap.get("value"), str) else ""
+        return self.current(b) == (self.token.upper() in tokens(was))
+
+    def current(self, b):
+        got = b.reg_get(self.hive, self.path, self.name)
+        text = got[1] if got is not None and isinstance(got[1], str) else ""
+        return self.token.upper() in tokens(text)
+
+    def value(self, on: bool):
+        return on
+
+    def set(self, b, on: bool) -> None:
+        self._write(b, on)
+
+    def _write(self, b, on: bool) -> None:
+        got = b.reg_get(self.hive, self.path, self.name)
+        text = got[1] if got is not None and isinstance(got[1], str) else ""
+        flags = [f for f in tokens(text) if f != self.token.upper()]
+        if on:
+            flags.append(self.token.upper())
+        if flags:
+            b.reg_set(self.hive, self.path, self.name, SZ, "~ " + " ".join(flags))
+        else:
+            b.reg_delete(self.hive, self.path, self.name)
+
+
+def tokens(text: str) -> list[str]:
+    """'~ DISABLEDXMAXIMIZEDWINDOWEDMODE HIGHDPIAWARE' -> the flags, upper case, in order.
+    The leading ~ (and the older $ and #) only say how the string was written."""
+    return [t.upper() for t in text.split() if t not in ("~", "$", "#")]
 
 
 def with_pair(text: str, name: str, value: str | None) -> str:
@@ -360,6 +446,20 @@ class Boot:
 
 
 @dataclass(frozen=True)
+class BootRemoved(Boot):
+    """A boot setting an older tool forced, deleted so Windows decides again. On means
+    it is gone; off is the forced value (Frametrace never forces it: off_known=False)."""
+
+    on: str = "yes"
+
+    def value(self, on: bool):
+        return None if on else self.on.casefold()
+
+    def set(self, b, on: bool) -> None:
+        b.boot_set(self.name, None if on else self.on)
+
+
+@dataclass(frozen=True)
 class MMAgent:
     """A memory-manager feature (Enable-MMAgent / Disable-MMAgent): on means it is off."""
 
@@ -498,6 +598,18 @@ CATALOG: tuple[Tweak, ...] = (
         source="https://github.com/valleyofdoom/PC-Tuning/blob/main/docs/research.md",
     ),
     Tweak(
+        "platform_clock", "Timers", "Forced platform clock", "removed", "forced",
+        "Deletes useplatformclock and useplatformtick from the boot settings when an older "
+        "tool forced them, so Windows picks its timer again.",
+        "Forcing HPET as the clock makes every time read slower; tests measured lower FPS.",
+        (BootRemoved("useplatformclock"), BootRemoved("useplatformtick")),
+        restart=True, off_known=False, preset=False,
+        note="A fix: on a PC where neither is set there is nothing to do, and Frametrace never "
+        "forces them.",
+        source="https://forums.guru3d.com/threads/another-look-at-hpet-high-precision-event-"
+        "timer.368604/page-40",
+    ),
+    Tweak(
         "dynamic_tick", "Timers", "Dynamic tick", "off", "on",
         "Sets the boot option disabledynamictick to yes.",
         "The timer ticks at a fixed rate instead of skipping ticks when idle.",
@@ -559,6 +671,16 @@ CATALOG: tuple[Tweak, ...] = (
         avoid=("win11_22h2",),
         source="https://devblogs.microsoft.com/directx/"
         "optimizations-for-windowed-games-in-windows-11/",
+    ),
+    Tweak(
+        "vrr_optimize", "Graphics", "VRR for games without it", "on", "default",
+        "Sets VRROptimizeEnable in DirectX's user settings: DirectX 11 fullscreen games that "
+        "don't support variable refresh get it.",
+        "No tearing and no stutter below the refresh rate in older DX11 games.",
+        (RegPair(HKCU, r"Software\Microsoft\DirectX\UserGpuPreferences",
+                 "DirectXUserGlobalSettings", "VRROptimizeEnable", "1"),),
+        note="Does nothing without a G-Sync or FreeSync display.",
+        source="https://devblogs.microsoft.com/directx/os-variable-refresh-rate/",
     ),
     Tweak(
         "mpo", "Graphics", "Multiplane overlay", "off", "on",
@@ -802,6 +924,79 @@ BY_ID = {tw.id: tw for tw in (*CATALOG, *RETIRED)}
 RETIRED_IDS = frozenset(tw.id for tw in RETIRED)
 
 
+# --- per-game tweaks: set for one game's exe, as Windows' own per-app settings are -----------
+
+LAYERS = r"Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers"
+GPU_PREFS = r"Software\Microsoft\DirectX\UserGpuPreferences"
+GAME_GROUP = "Per game"
+
+
+@dataclass(frozen=True)
+class GameTweak:
+    """A tweak Windows keeps per program, made for one game's exe with bind(). The bound
+    tweak's id is "<id>@<exe path>", so tweaks.json can put it back without the captures."""
+
+    id: str
+    setting: str
+    on_word: str
+    off_word: str
+    does: str
+    claim: str
+    make: Callable[[str], tuple]  # exe path -> its changes
+    note: str = ""
+    source: str = ""
+    avoid: tuple[str, ...] = ()
+
+    def bind(self, path: str) -> Tweak:
+        return Tweak(
+            f"{self.id}@{path}", GAME_GROUP, self.setting, self.on_word, self.off_word,
+            self.does, self.claim, self.make(path), note=self.note, source=self.source,
+            avoid=self.avoid, preset=False,
+        )  # fmt: skip
+
+
+GAME_TWEAKS: tuple[GameTweak, ...] = (
+    GameTweak(
+        "game_fso", "Fullscreen optimizations", "off", "on",
+        "Ticks Disable fullscreen optimizations in the game's Properties › Compatibility "
+        "(the DISABLEDXMAXIMIZEDWINDOWEDMODE flag).",
+        "Real exclusive fullscreen for a game that stutters or tears in Windows' borderless "
+        "path.",
+        lambda path: (RegToken(HKCU, LAYERS, path, "DISABLEDXMAXIMIZEDWINDOWEDMODE"),),
+        note="Only for a game that misbehaves: Microsoft measured no difference for almost "
+        "every game, and Alt-Tab and the Game Bar overlay work worse.",
+        source="https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations/",
+    ),
+    GameTweak(
+        "game_gpu", "GPU preference", "high performance", "let Windows decide",
+        "Sets the game's GPU preference to high performance, as Settings › Display › Graphics "
+        "does.",
+        "The game runs on the dedicated GPU, not the integrated one.",
+        lambda path: (RegPair(HKCU, GPU_PREFS, path, "GpuPreference", "2"),),
+        note="Matters on a PC with two GPUs, a laptop's most of all.",
+        source="https://devblogs.microsoft.com/directx/navigating-the-redesigned-graphics-"
+        "settings-page/",
+        avoid=("one_gpu",),
+    ),
+)  # fmt: skip
+GAME_BY_ID = {g.id: g for g in GAME_TWEAKS}
+
+
+def find(tweak_id: str) -> Tweak | None:
+    """A catalog, retired or per-game tweak by id ("game_fso@C:\\...\\cs2.exe")."""
+    if tweak_id in BY_ID:
+        return BY_ID[tweak_id]
+    base, at, path = tweak_id.partition("@")
+    if at and path and base in GAME_BY_ID:
+        return GAME_BY_ID[base].bind(path)
+    return None
+
+
+def game_tweaks(paths: list[str]) -> list[Tweak]:
+    """Every per-game tweak, bound to each game's exe."""
+    return [g.bind(path) for path in paths for g in GAME_TWEAKS]
+
+
 # --- hardware gates: where a tweak is not for this PC --------------------------------------
 
 
@@ -815,6 +1010,7 @@ class Machine:
     ram_gb: float | None = None  # installed, not usable
     ssd: bool | None = None  # the system drive has no seek penalty
     build: int | None = None  # Windows build: 19045 is Windows 10 22H2, 22000 Windows 11
+    gpus: int | None = None  # display adapters with a driver (Microsoft's basic one not counted)
 
 
 def _below(v, limit):
@@ -861,7 +1057,74 @@ GATES = {
         lambda m: _below(m.build, 22621),
         "Needs Windows 11 22H2 or later.",
     ),
+    "one_gpu": (
+        lambda m: _below(m.gpus, 2),
+        "One GPU: Windows has nothing to choose from.",
+    ),
 }
+
+
+# --- the X3D check: what AMD's driver needs to keep games on the V-Cache cores ---------------
+
+PACKAGES = (
+    r"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel"
+    r"\Repository\Packages"
+)
+X3D_SERVICE = "amd3dvcacheSvc"
+
+
+def x3d_check(b) -> list[tuple[bool | None, str]]:
+    """On a two-CCD X3D CPU: (holds, what Frametrace found and what to do) for each thing
+    AMD's 3D V-Cache Performance Optimizer needs to park the other CCD while a game runs.
+    None: Windows didn't say. Read-only; Frametrace switches none of it here."""
+    try:
+        plan = b.power_active()
+        balanced = plan_matches(b, plan, BALANCED, [])
+    except (TweakError, OSError):
+        plan, balanced = None, None
+    other = PLAN_NAMES.get((plan or "").lower(), "another plan")
+    gm = _read(Reg(HKCU, r"Software\Microsoft\GameBar", "AutoGameModeEnabled", 1, absent=1), b)
+    try:
+        names = b.reg_subkeys(HKCU, PACKAGES)
+    except (TweakError, OSError):
+        names = None
+    bar = (
+        None
+        if names is None
+        else any(n.lower().startswith("microsoft.xboxgamingoverlay_") for n in names)
+    )
+    try:
+        running = b.service_running(X3D_SERVICE)
+    except (TweakError, OSError):
+        running = None
+    checks = [
+        (balanced, {
+            True: "The power plan is Balanced, which the driver needs.",
+            False: f"The power plan is {other}. The driver parks the second CCD only on "
+            "Balanced: restore Frametrace's power tweaks, or pick Balanced in Power Options.",
+            None: "Frametrace couldn't read the power plan. It should be Balanced.",
+        }),
+        (None if gm == UNKNOWN else gm == 1, {
+            True: "Game Mode is on, so Windows tells the driver when a game runs.",
+            False: "Game Mode is off. Switch it on under Graphics: without it the driver "
+            "doesn't see the game.",
+            None: "Frametrace couldn't read Game Mode. It should be on.",
+        }),
+        (bar, {
+            True: "Xbox Game Bar is installed; it recognises the games.",
+            False: "Xbox Game Bar isn't installed. Install it from the Microsoft Store: the "
+            "driver relies on it to recognise games.",
+            None: "Frametrace couldn't tell whether Xbox Game Bar is installed.",
+        }),
+        (bool(running), {
+            True: "AMD's 3D V-Cache Performance Optimizer service is running.",
+            False: "AMD's 3D V-Cache Performance Optimizer service is stopped. Reinstall AMD's "
+            "chipset driver, or start the service." if running is False else
+            "AMD's 3D V-Cache Performance Optimizer isn't installed. Install AMD's chipset "
+            "driver: it brings the driver and its service.",
+        }),
+    ]  # fmt: skip
+    return [(ok, words[ok]) for ok, words in checks]
 
 
 def gate(tw: Tweak, m: Machine | None) -> str | None:
@@ -931,10 +1194,10 @@ def preset_restore(p: Preset, store: Store) -> list[str]:
 
 
 def get(tweak_id: str) -> Tweak:
-    try:
-        return BY_ID[tweak_id]
-    except KeyError:
-        raise TweakError(f"No tweak called {tweak_id!r}.") from None
+    tw = find(tweak_id)
+    if tw is None:
+        raise TweakError(f"No tweak called {tweak_id!r}.")
+    return tw
 
 
 # --- the store: what Frametrace changed and what was there before ----------------------------
@@ -1057,22 +1320,26 @@ def changes(a: dict, b: dict) -> list[tuple[str, str, str]]:
         vb = b.get(tid)
         if vb is None or va == vb or UNKNOWN in (va, vb):
             continue
-        tw = BY_ID.get(tid)
+        tw = BY_ID.get(tid) or (GAME_BY_ID[tid].bind("") if tid in GAME_BY_ID else None)
         if tw is None:
             out.append((tid, va, vb))
         elif tw.mirrors is None:
-            out.append((tw.setting, tw.word(va), tw.word(vb)))
+            out.append((_named(tw), tw.word(va), tw.word(vb)))
     return out
+
+
+def _named(tw: Tweak) -> str:
+    return f"{tw.setting} (this game)" if tw.group == GAME_GROUP else tw.setting
 
 
 def active(tweak_states: dict) -> list[tuple[str, str]]:
     """(setting, value) for the tweaks that are on, custom or waiting for a restart in one
     capture, in catalog order; ones a sysinfo field already shows are left out."""
     out = []
-    for tw in CATALOG:
-        st = tweak_states.get(tw.id)
+    for tw in (*CATALOG, *(g.bind("") for g in GAME_TWEAKS)):
+        st = tweak_states.get(tw.id.removesuffix("@"))
         if tw.mirrors is None and st in (ON, CUSTOM, PENDING):
-            out.append((tw.setting, tw.word(st)))
+            out.append((_named(tw), tw.word(st)))
     return out
 
 
@@ -1164,7 +1431,7 @@ def restore(tw: Tweak, b, store: Store) -> None:
         return
     users = plan_users(tw, store)
     if users:
-        names = ", ".join(get(t).name if t in BY_ID else t for t in users)
+        names = ", ".join(get(t).name if find(t) else t for t in users)
         raise TweakError(f"{names} changed the plan {tw.setting} added. Restore that first.")
     saved = entry.get("saved") or {}
     for c in reversed(tw.changes):
@@ -1183,7 +1450,7 @@ def restore_all(b, store: Store, done: list[str] | None = None) -> list[str]:
     as it goes, so a caller still knows what was restored when one fails."""
     done = [] if done is None else done
     for tid in newest_first(store):
-        tw = BY_ID.get(tid)
+        tw = find(tid)
         if tw is not None:
             restore(tw, b, store)
             done.append(tid)
@@ -1195,12 +1462,12 @@ def reconcile(b, store: Store) -> list[str]:
     restore script, or by hand). Returns their ids."""
     gone = []
     for tid in list(store.applied):
-        tw = BY_ID.get(tid)
+        tw = find(tid)
         saved = store.applied[tid].get("saved") or {}
         if tw is None:
             continue
         try:
-            same = all(_same(c.snapshot(b), saved.get(c.key)) for c in tw.changes)
+            same = all(_back(c, b, saved.get(c.key)) for c in tw.changes)
         except (TweakError, OSError):
             continue
         if same and not (store.applied[tid].get("made")):
@@ -1209,6 +1476,16 @@ def reconcile(b, store: Store) -> list[str]:
     if gone:
         store.save()
     return gone
+
+
+def _back(c, b, saved: dict | None) -> bool:
+    """This change's setting is back as saved. A pair or a flag looks only at itself: the
+    rest of its string may belong to another tweak or to the user."""
+    if saved is None:
+        return False
+    if isinstance(c, (RegPair, RegToken)):
+        return c.same(b, saved)
+    return _same(c.snapshot(b), saved)
 
 
 def _same(now: dict, saved: dict | None) -> bool:
@@ -1235,7 +1512,7 @@ def restore_lines(tw: Tweak, entry: dict) -> list[str]:
         snap = saved.get(c.key)
         if snap is None:
             continue
-        if isinstance(c, (Reg, RegPair)):
+        if isinstance(c, (Reg, RegPair, RegToken)):
             where = _q(f"{c.hive}\\{c.path}")
             if "type" in snap:
                 kind = {DWORD: "REG_DWORD", SZ: "REG_SZ"}.get(snap["type"])
@@ -1286,10 +1563,11 @@ def write_restore_script(store: Store, path: Path) -> None:
     ]
     order = sorted(store.applied, key=lambda tid: -store.applied[tid].get("at", 0))
     for tid in order:
-        tw = BY_ID.get(tid)
+        tw = find(tid)
         if tw is None:
             continue
-        lines.append(f"rem {tw.name}")
+        game = tid.partition("@")[2]
+        lines.append(f"rem {tw.name}" + (f" for {game}" if game else ""))
         lines.extend(restore_lines(tw, store.applied[tid]))
     lines.append("echo Done. Restart Windows to finish.")
     lines.append("pause")
@@ -1377,6 +1655,52 @@ class WindowsBackend:
             pass
 
     # services
+    def reg_subkeys(self, hive: str, path: str) -> list[str] | None:
+        """The key's subkey names, or None when it can't be opened."""
+        try:
+            with self._open(hive, path) as k:
+                out, i = [], 0
+                while True:
+                    try:
+                        out.append(self.winreg.EnumKey(k, i))
+                    except OSError:
+                        return out
+                    i += 1
+        except (OSError, TweakError):
+            return None
+
+    def service_running(self, name: str) -> bool | None:
+        """Whether a service runs now; None when it isn't installed or Windows won't say."""
+        import ctypes
+        from ctypes import wintypes
+
+        class STATUS(ctypes.Structure):
+            _fields_ = [(f, wintypes.DWORD) for f in
+                        ("type", "state", "accepted", "exit", "svc_exit", "check", "wait")]  # fmt: skip
+
+        adv = ctypes.WinDLL("advapi32", use_last_error=True)
+        adv.OpenSCManagerW.restype = adv.OpenServiceW.restype = ctypes.c_void_p
+        adv.OpenSCManagerW.argtypes = [wintypes.LPCWSTR, wintypes.LPCWSTR, wintypes.DWORD]
+        adv.OpenServiceW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR, wintypes.DWORD]
+        adv.QueryServiceStatus.argtypes = [ctypes.c_void_p, ctypes.POINTER(STATUS)]
+        adv.CloseServiceHandle.argtypes = [ctypes.c_void_p]
+        scm = adv.OpenSCManagerW(None, None, 0x0001)  # SC_MANAGER_CONNECT
+        if not scm:
+            return None
+        try:
+            svc = adv.OpenServiceW(scm, name, 0x0004)  # SERVICE_QUERY_STATUS
+            if not svc:
+                return None
+            try:
+                st = STATUS()
+                if not adv.QueryServiceStatus(svc, ctypes.byref(st)):
+                    return None
+                return st.state == 4  # SERVICE_RUNNING
+            finally:
+                adv.CloseServiceHandle(svc)
+        finally:
+            adv.CloseServiceHandle(scm)
+
     def service_get(self, name: str) -> str | None:
         got = self.reg_get(HKLM, rf"SYSTEM\CurrentControlSet\Services\{name}", "Start")
         if got is None:
@@ -1663,7 +1987,64 @@ def detect() -> Machine:
         found["build"] = sys.getwindowsversion().build
     except AttributeError:
         pass
+    try:
+        found["gpus"] = _gpu_count()
+    except (OSError, AttributeError, ValueError):
+        pass
     return Machine(**found)
+
+
+def _gpu_count() -> int | None:
+    """Hardware GPUs as DirectX lists them (CreateDXGIFactory1, EnumAdapters1): the list
+    Windows' per-app GPU preference chooses from. Microsoft's software adapter doesn't count.
+    A laptop's dedicated GPU counts even with no display on it."""
+    import ctypes
+    from ctypes import wintypes
+
+    class LUID(ctypes.Structure):
+        _fields_ = [("low", wintypes.DWORD), ("high", ctypes.c_long)]
+
+    class DESC1(ctypes.Structure):  # DXGI_ADAPTER_DESC1
+        _fields_ = [
+            ("description", ctypes.c_wchar * 128), ("vendor", ctypes.c_uint),
+            ("device", ctypes.c_uint), ("subsys", ctypes.c_uint), ("revision", ctypes.c_uint),
+            ("video_mem", ctypes.c_size_t), ("system_mem", ctypes.c_size_t),
+            ("shared_mem", ctypes.c_size_t), ("luid", LUID), ("flags", ctypes.c_uint),
+        ]  # fmt: skip
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("d1", ctypes.c_ulong), ("d2", ctypes.c_ushort), ("d3", ctypes.c_ushort),
+                    ("d4", ctypes.c_ubyte * 8)]  # fmt: skip
+
+    def method(obj, index, *argtypes):
+        vtbl = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        return ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, *argtypes)(vtbl[index])
+
+    u = uuid.UUID("770aae78-f26f-4dba-a829-253c83d1b387")  # IID_IDXGIFactory1
+    iid = GUID(u.fields[0], u.fields[1], u.fields[2], (ctypes.c_ubyte * 8)(*u.bytes[8:]))
+    factory = ctypes.c_void_p()
+    dxgi = ctypes.WinDLL("dxgi")
+    if dxgi.CreateDXGIFactory1(ctypes.byref(iid), ctypes.byref(factory)) != 0:
+        return None
+    n = 0
+    try:
+        enum = method(factory, 12, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))  # EnumAdapters1
+        i = 0
+        while i < 16:
+            adapter = ctypes.c_void_p()
+            if enum(factory, i, ctypes.byref(adapter)) != 0:  # DXGI_ERROR_NOT_FOUND: the end
+                break
+            i += 1
+            try:
+                desc = DESC1()
+                if method(adapter, 10, ctypes.POINTER(DESC1))(adapter, ctypes.byref(desc)) == 0:
+                    software = desc.flags & 2 or desc.vendor == 0x1414  # Microsoft's
+                    n += not software
+            finally:
+                method(adapter, 2)(adapter)  # Release
+    finally:
+        method(factory, 2)(factory)
+    return n
 
 
 def backend():
@@ -1677,6 +2058,31 @@ def probe() -> dict[str, str] | None:
     if b is None:
         return None
     return states(b, Store.load())
+
+
+def probe_x3d() -> list[tuple[bool | None, str]] | None:
+    """The X3D check on this PC (x3d_check), None off Windows."""
+    b = backend()
+    return None if b is None else x3d_check(b)
+
+
+def probe_games(paths: list[str], b=None, store: Store | None = None) -> dict[str, str]:
+    """Each per-game tweak's state for these games' exes, keyed by its bound id."""
+    b = b or backend()
+    if b is None or not paths:
+        return {}
+    store = store or Store.load()
+    booted = boot_time()
+    return {tw.id: state(tw, b, store, booted) for tw in game_tweaks(paths)}
+
+
+def game_states(path: str | None, b=None) -> dict[str, str]:
+    """The captured game's per-game tweaks, keyed without the path ("game_fso"), for its
+    result.json's system.tweaks: so runs are named after them and aren't baselines."""
+    if not path:
+        return {}
+    got = probe_games([path], b)
+    return {tid.partition("@")[0]: st for tid, st in got.items()}
 
 
 # --- elevation ---------------------------------------------------------------------------------
@@ -1785,7 +2191,7 @@ def split_admin(action: str, ids: list[str], every: bool, store: Store) -> tuple
     always run in this process, so they land in this user's registry even when the helper
     runs as another account; no tweak mixes HKCU with a change that needs an administrator."""
     if action == "restore" and every:
-        ids = [t for t in newest_first(store) if t in BY_ID]
+        ids = [t for t in newest_first(store) if find(t)]
     mine = [t for t in ids if not get(t).admin]
     theirs = [t for t in ids if get(t).admin]
     return mine, theirs
