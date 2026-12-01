@@ -30,7 +30,8 @@
   commands, code map), `server/supabase/README.md`, `docs/project/system-tweaks.md` (Data,
   Presets step 4, follow-ups).
 - Checked: `pytest` 228 pass, 24 skip; with `xvfb-run` on Python 3.12 247 pass, 5 skip;
-  `ruff check .` clean; the dataset repo's tests 12 pass. New tests: the bundle and its
+  after merging #44's safety review, 244 pass, 26 skip (Tk not installed); `ruff check .`
+  clean; `tools/aggregate.py --check` against the dataset clean; the dataset repo's tests 12 pass. New tests: the bundle and its
   upload, sent once; the window's saved record and share kick; the dataset's systest path,
   stats and deletion; the tweak tables and the doc's markers. The TypeScript change wasn't
   type-checked here (no Deno). On Windows: no.
