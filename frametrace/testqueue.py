@@ -1,5 +1,9 @@
 """The tweak test queue: benchmark a list of system tweaks one at a time. Stdlib only.
 
+Two ways to measure each step: **quick** (Frametrace runs its own system test, `systest.py`,
+with no game and no one at the PC) and **bench** (the user records runs of a benchmark with
+the hotkey; the runs land in the captures list under one baseline).
+
 The queue records a baseline, then for each tweak: switches it, waits for a restart when the
 tweak needs one, counts the runs the user records of the benchmark, and puts the tweak back.
 It ends with the baseline again, so drift over the session shows. Every counted run is
@@ -19,16 +23,20 @@ import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from frametrace import summary, tweaks
+from frametrace import summary, systest, tweaks
 from frametrace.tweaks import MISSING, OFF, ON, PENDING, UNKNOWN
 
 QUEUE_PATH = Path(os.environ.get("APPDATA", Path.home())) / "Frametrace" / "queue.json"
 RUN_CHOICES = (2, 3, 5)
 DEFAULT_RUNS = 3
+QUICK, BENCH = "quick", "bench"
+# Quick mode's verdict needs every tweak run to beat every baseline run. With 3 runs a side
+# chance alone does that 10% of the time; with 5, under 1% (2 in 252). The tests are cheap.
+QUICK_RUNS = 5
 
 # what the window has to do next (Queue.todo)
-SWITCH, RESTORE, RESTART, FIX, RECORD, NEXT, DONE = (
-    "switch", "restore", "restart", "fix", "record", "next", "done",
+SWITCH, RESTORE, RESTART, FIX, RECORD, TEST, NEXT, DONE = (
+    "switch", "restore", "restart", "fix", "record", "test", "next", "done",
 )  # fmt: skip
 
 
@@ -39,6 +47,7 @@ class Step:
     target: str | None = None  # the state a tweak step switches it to: on, or off
     runs: list[str] = field(default_factory=list)  # counted capture folders, by name
     switched: bool = False  # the tweak is switched and not yet put back
+    tests: list[dict] = field(default_factory=list)  # quick mode: the system tests' results
 
 
 @dataclass
@@ -52,6 +61,8 @@ class Queue:
     game: str | None = None  # the exe of the first counted run: every run must be this game
     started: float = 0.0
     held: list[str] = field(default_factory=list)  # tested tweaks Frametrace had switched
+    mode: str = BENCH  # quick: Frametrace's own system test; bench: the user's benchmark runs
+    saved_to: str = ""  # quick mode: where the window saved the finished results
     path: Path | None = None
 
     # --- making, saving, loading ---
@@ -64,6 +75,7 @@ class Queue:
         runs: int,
         benchmark: str,
         applied: list[str] | tuple[str, ...] = (),
+        mode: str = BENCH,
     ) -> Queue:
         """A queue for these tweaks, from their states now. A tweak already on is tested by
         switching it to Windows' default, when that is known. `applied` are the tweaks
@@ -95,7 +107,7 @@ class Queue:
             steps.append(Step("tweak", tid, target))
         steps.append(Step("again"))
         bench = " ".join(benchmark.split())  # as the rail's Benchmark field saves it
-        return cls(runs, bench, initial, steps, skipped, started=time.time(), held=held)
+        return cls(runs, bench, initial, steps, skipped, started=time.time(), held=held, mode=mode)
 
     def to_dict(self) -> dict:
         d = asdict(self)
@@ -115,6 +127,8 @@ class Queue:
             d.get("game"),
             float(d.get("started") or 0),
             list(d.get("held") or []),
+            d.get("mode") or BENCH,
+            d.get("saved_to") or "",
             path,
         )
 
@@ -186,18 +200,27 @@ class Queue:
                 out.append(tid)
         return out
 
+    @property
+    def quick(self) -> bool:
+        return self.mode == QUICK
+
+    def done(self, step: Step) -> int:
+        """Runs counted for a step: system tests in quick mode, captures otherwise."""
+        return len(step.tests) if self.quick else len(step.runs)
+
     def todo(self, states: dict[str, str]) -> tuple[str, object]:
         """What has to happen next: (SWITCH, id), (RESTORE, id), (RESTART, [ids]),
-        (FIX, [ids]), (RECORD, None), (NEXT, None) or (DONE, None)."""
+        (FIX, [ids]), (RECORD, None), (TEST, None), (NEXT, None) or (DONE, None). TEST: run
+        the system test now (quick mode); RECORD: wait for the user's run."""
         step = self.step
         if step is None:
             return DONE, None
         if step.kind == "tweak":
-            if len(step.runs) >= self.runs:
+            if self.done(step) >= self.runs:
                 return (RESTORE, step.tweak) if step.switched else (NEXT, None)
             if not step.switched:
                 return SWITCH, step.tweak
-        elif len(step.runs) >= self.runs:
+        elif self.done(step) >= self.runs:
             return NEXT, None
         pending = [tid for tid in self.ids if states.get(tid) == PENDING]
         if pending:
@@ -205,7 +228,7 @@ class Queue:
         wrong = self.mismatch(states)
         if wrong:
             return FIX, wrong
-        return RECORD, None
+        return (TEST if self.quick else RECORD), None
 
     def advance(self) -> None:
         self.at += 1
@@ -262,9 +285,70 @@ class Queue:
 
     # --- words for the window ---
 
+    def add_test(self, result: dict) -> None:
+        """Count a system test for the step (quick mode)."""
+        step = self.step
+        assert step is not None
+        step.tests.append(result)
+
     def counts(self) -> tuple[int, int]:
         """(runs counted, runs the whole queue needs)."""
-        return sum(len(s.runs) for s in self.steps), self.runs * len(self.steps)
+        return sum(self.done(s) for s in self.steps), self.runs * len(self.steps)
+
+    # --- quick mode's results ---
+
+    def results(self) -> list[tuple[Step, list[systest.Row]]]:
+        """Each tested tweak against the first baseline, metric by metric."""
+        base = self.steps[0].tests if self.steps else []
+        return [(s, systest.compare(base, s.tests)) for s in self.tested if s.tests]
+
+    def drift(self) -> list[str]:
+        """Metrics that moved between the first baseline and the last one."""
+        again = self.steps[-1] if self.steps and self.steps[-1].kind == "again" else None
+        if not self.steps or again is None or not again.tests:
+            return []
+        return systest.drifted(self.steps[0].tests, again.tests)
+
+    def results_text(self) -> str:
+        """The quick test's results as text: for building presets, or for an AI."""
+        lines = [
+            (
+                f"Frametrace quick test of system tweaks ({self.runs} runs of "
+                f"{systest.SECONDS:g} s each, against one baseline)"
+            ),
+            "Better or worse means every tweak run beat (or lost to) every baseline run.",
+        ]
+        for step, rows in self.results():
+            lines.append(f"- {self.label(step)}: {systest.summary_line(rows)}")
+        moved = self.drift()
+        if moved:
+            lines.append(
+                "Drift: the last baseline differed from the first in "
+                f"{', '.join(moved)}: treat small results with care."
+            )
+        elif self.steps and self.steps[-1].tests:
+            lines.append("No drift: the last baseline matched the first.")
+        for tid, why in self.skipped.items():
+            lines.append(f"Not tested: {tweaks.get(tid).setting}, {why}.")
+        return "\n".join(lines)
+
+    def as_record(self) -> dict:
+        """What the window saves when a quick queue finishes (Documents\\Frametrace\\
+        system-tests): every step's tests, the comparisons and the text."""
+        return {
+            "version": 1,
+            "started": self.started,
+            "runs": self.runs,
+            "seconds": systest.SECONDS,
+            "steps": [asdict(s) for s in self.steps],
+            "skipped": self.skipped,
+            "results": [
+                {"tweak": s.tweak, "label": self.label(s), "rows": [asdict(r) for r in rows]}
+                for s, rows in self.results()
+            ],
+            "drift": self.drift(),
+            "text": self.results_text(),
+        }
 
     def instruction(self, action: str, arg, hotkey: str) -> str:
         """One sentence: what the user does now."""
@@ -272,6 +356,13 @@ class Queue:
         if action == DONE:
             n = len(self.tested)
             return f"Done: {n} tweak{'s' if n != 1 else ''} measured against the baseline."
+        if action == TEST:
+            n = len(step.tests) + 1 if step else 1
+            what = self.label(step) if step else ""
+            return (
+                f"Testing {what}: run `{n}` of `{self.runs}`, about `{systest.SECONDS:g}` s. "
+                "Leave the PC alone until the queue is done."
+            )
         if step is None:
             return ""
         if action == RECORD:

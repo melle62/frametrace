@@ -19,6 +19,9 @@ And later that day:
   `"test_queue": true` in `%APPDATA%\Frametrace\settings.json` (or while a queue runs).
 - **Users get presets**: several tweaks applied in one go, chosen from Melvin's benchmarks
   ("Presets" below). They keep the switch on every tweak, too.
+- **Test tweaks without a game** (14:00): a game is a noisy instrument for effects under 1%, and
+  a GPU benchmark can't see CPU-side changes. Frametrace has its own quick system test, and the
+  queue runs it unattended ("The quick test" below). A game benchmark confirms what it finds.
 
 ## How it works
 
@@ -107,9 +110,45 @@ How presets get filled:
    preset names real tweaks and never two that change the same setting.
 4. Later, community data (`usable_for_tweaks` pairs) confirms or corrects them across PCs.
 
+## The quick test (`frametrace/systest.py`)
+
+`python -m frametrace systest` (and the queue's Quick test mode) measures what the tweaks claim
+to change, with no game: 12 s, in its own process so the window's thread can't disturb it.
+
+| Metric | What it reads | Tweaks it should move |
+|---|---|---|
+| `sleep_mean`, `sleep_p99` | how long `Sleep(1)` really takes with a 1 ms timer request (as games ask) | dynamic tick, TSC sync, timer coalescing, idle states |
+| `wake_p50`, `wake_p99` | how late a thread wakes after a high-resolution timer set 1 ms ahead fires (µs) | idle states, core parking, minimum processor state, power throttling, PCIe link power saving |
+| `work_p50` | a fixed piece of CPU work per frame (ms) | the power plan, minimum processor state, boost |
+| `pace_p99` | how late each frame of a 240 Hz loop starts after its deadline (ms) | background work (SysMain, indexer, maintenance), scheduling, MMCSS |
+
+Every metric is lower-is-better. A tweak is **better** on a metric only when every one of its
+runs beat every baseline run, **worse** when every one lost, and **same** otherwise: no noise
+band to guess, and the more runs, the stronger the claim: with 3 runs a side chance alone
+separates them 10% of the time, with 5 under 1% (2 in 252). Quick mode defaults to 5 runs
+(`testqueue.QUICK_RUNS`); across 39 tweaks and six metrics, 3 runs would flag about 23 changes
+by chance, 5 about two. The queue's last step tests the baseline again; if the
+wake-up, work or pacing metrics moved, the panel says the PC drifted.
+
+What it can't see: DPC and ISR times (LatencyMon shows them), anything on the GPU (HAGS, MPO,
+flip queue, frame latency), the boost Windows gives the focused window (the test runs in a
+background process), a cross-process timer request (global timer requests changes what one
+app's request does to the others), and the network. Those tweaks read "no clear change" here
+and need the benchmark mode.
+
+A preset's rule stays: it lists tweaks that showed in frame times. The quick test narrows the
+list (drop what moves nothing, confirm the rest in the benchmark), it doesn't replace it.
+
+When a quick queue finishes, the window saves every test, the comparisons and the text to
+`Documents\Frametrace\system-tests\<time>-tweaks.json`. Copy results copies the text. After a
+restart of Windows the test waits until 90 s after start, so startup work doesn't read as a
+tweak's cost.
+
 ## The test queue (`frametrace/testqueue.py`)
 
-Melvin's tool for measuring tweaks, behind the `test_queue` setting.
+Melvin's tool for measuring tweaks, behind the `test_queue` setting. Test with **Quick test**
+(the default: each step runs the system test itself, no game, no one at the PC) or
+**Benchmark** (each step waits for the runs he records with the hotkey).
 
 1. The user ticks tweaks, picks runs per step (2, 3 or 5) and has a benchmark tag in the rail.
 2. **Baseline:** N runs with everything as it is. They become a bundle and a baseline layer.
@@ -151,6 +190,8 @@ tweak states and judge as before.
 - The page at 125% and 150%, and with real Plex.
 - A whole queue on the dev PC, restart tweaks included, Restart now and the RunOnce reopen.
 - A preset's Apply and Restore (once `PRESETS` has one): one UAC prompt for all its tweaks.
+- The quick test on the dev PC: run-to-run spread of each metric over five idle runs, and a
+  quick queue of a few tweaks, a restart tweak among them (the 90 s settling wait).
 
 ## Follow-ups
 

@@ -120,10 +120,13 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   (`Pair.tweak_changes`, `usable_for_tweaks`). Presets (`tweaks.PRESETS`, shipped empty) apply
   several tweaks in one go for a goal; they are filled from Melvin's benchmarks
   (`docs/project/system-tweaks.md`, "Presets"). The test queue (`testqueue.py`, saved in
-  `queue.json`) is Melvin's, shown only with `"test_queue": true` in settings.json: it records
-  a baseline, switches each ticked tweak while he records N runs of the benchmark, puts it
-  back, records the baseline again, and opens the baseline page; it survives a restart of
-  Windows (Restart now reopens Frametrace through RunOnce). Tested on Linux with a fake Windows
+  `queue.json`) is Melvin's, shown only with `"test_queue": true` in settings.json: a
+  baseline, each ticked tweak switched, measured and put back, then the baseline again; it
+  survives a restart of Windows (Restart now reopens Frametrace through RunOnce). Two modes:
+  Quick test (default: `systest.py`, Frametrace's own 12 s test of Sleep(1), timer wake-up
+  delay and a 240 Hz frame loop, in its own process, unattended; results saved to
+  `Documents\Frametrace\system-tests\`) and Benchmark (he records N runs per step; they land
+  under one baseline and the baseline page ranks them). Tested on Linux with a fake Windows
   and on CI's Windows with a test key; not checked on the dev PC yet.
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
@@ -200,6 +203,7 @@ python -m frametrace inspect CAPTURE.csv
 python -m frametrace share-preview CAPTURE_FOLDER
 python -m frametrace tweaks         # every system tweak and its state; on|off|restore ID...
 python -m frametrace tweaks restore --all   # put back everything Frametrace changed
+python -m frametrace systest        # the quick system test (Windows): timers, wake-up, frame loop
 
 python tools/sync_skills.py         # after editing the shared rules or a skill's process names
 python tools/sync_skills.py --check
@@ -236,7 +240,7 @@ comparisons → `summary` words the window → `gui` shows it.
 | `game.py`, `gamesettings.py` | game name (Steam manifest, exe version, title), engine, settings readers |
 | `sysinfo.py` | CPU, GPU, RAM vs kit, BIOS, displays, power plan, Game Mode, HAGS, memory integrity |
 | `share.py`, `quality.py` | opt-in sharing (scrubbing, upload, delete); trust scores |
-| `tweaks.py`, `testqueue.py` | system tweaks: catalog, exact snapshot and restore, elevation; the test queue |
+| `tweaks.py`, `testqueue.py`, `systest.py` | system tweaks: catalog, exact snapshot and restore, elevation; the test queue; the quick system test |
 | `skill_index.py` | generated: process name → game skill, for the report's `Skill:` line |
 
 Elsewhere: `skills/` (AI skills), `design/frametrace-design/` (design system), `server/supabase/`

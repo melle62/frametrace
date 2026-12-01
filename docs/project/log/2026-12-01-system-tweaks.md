@@ -34,5 +34,15 @@
   window's Apply and Restore, and the queue hidden by default; `window_shots` shoots demo
   presets and his view (`tweaks-dev`). `pytest` 213 pass, 22 skip; with `xvfb-run` 231 pass,
   4 skip.
+- The quick test (Melvin, 2026-12-01 14:00: test tweaks fast, in the software, without a game):
+  `frametrace/systest.py` (Sleep(1) with a 1 ms request, high-resolution timer wake-up delay,
+  a 240 Hz frame loop's CPU work and start delay; 12 s in its own process;
+  `python -m frametrace systest`). The queue's Quick test mode (the default) runs it per step
+  unattended, waits 90 s after Windows starts, compares every tweak against the baseline
+  (better or worse only when every run beat or lost to every baseline run), flags drift, and
+  saves the results to `Documents\Frametrace\system-tests\`. Tests: the metrics against a fake
+  clock, the verdict rule, drift, quick mode in the queue and a whole quick queue in the
+  window; on CI's Windows a 1 s real test. `pytest` 221 pass, 24 skip; with `xvfb-run` 240
+  pass, 5 skip.
 - Open: the list in `docs/project/system-tweaks.md` ("Not checked on Windows"), then the
   follow-ups there.

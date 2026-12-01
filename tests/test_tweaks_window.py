@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import queue
+from pathlib import Path
 
 from test_analysis_report import fake_system
 from test_gui_parts import _saved_captures
@@ -127,6 +128,7 @@ def test_the_queue_records_a_baseline_each_tweak_and_the_baseline_again(
     app.pick_tweak("mpo", True)
     app.pick_tweak("hags", True)
     app.queue_runs_var.set(2)
+    app.queue_mode_var.set(testqueue.BENCH)  # you record the runs
     app.start_queue()
     _settle(app)
     q = app.tweak_queue
@@ -196,6 +198,52 @@ def test_a_queue_carries_on_after_a_restart(tk_root, tmp_path, monkeypatch):
     _settle(app)
     assert calls == [("restore", ["dynamic_tick"], False)]
     assert app.tweak_queue is None and not testqueue.QUEUE_PATH.exists()
+    app.on_close()
+
+
+def test_a_quick_queue_tests_every_tweak_without_a_game(tk_root, tmp_path, monkeypatch):
+    from frametrace import systest, testqueue, tweaks
+
+    states = {tw.id: "off" for tw in tweaks.CATALOG}
+    calls: list = []
+    app, root, _ = _window(tk_root, tmp_path, monkeypatch, states, calls, queue=True)
+    monkeypatch.setattr(tweaks, "boot_time", lambda: 0.0)  # long ago: no settling wait
+
+    runs: list[int] = []
+
+    def fake_test(seconds=systest.SECONDS):
+        runs.append(len(runs))
+        wake = 40.0 if states["core_parking"] == "on" else 60.0  # core parking helps here
+        return {"metrics": {"wake_p99": wake + runs[-1] % 2, "work_p50": 1.0, "pace_p99": 0.4}}
+
+    monkeypatch.setattr(systest, "run_process", fake_test)
+    app.open_tweaks()
+    _settle(app)
+    app.pick_all(False)
+    app.pick_tweak("core_parking", True)
+    app.pick_tweak("notifications", True)
+    app.queue_mode_var.set(testqueue.QUICK)
+    app.queue_runs_var.set(2)
+    app.start_queue()  # no benchmark tag needed in quick mode
+    _settle(app)
+    q = app.tweak_queue
+    assert q is not None and q.quick
+    assert q.todo(app.tweak_states)[0] == testqueue.DONE  # ran through on its own
+    assert calls == [
+        ("on", ["core_parking"], False), ("restore", ["core_parking"], False),
+        ("on", ["notifications"], False), ("restore", ["notifications"], False),
+    ]  # fmt: skip
+    assert [len(s.tests) for s in q.steps] == [2, 2, 2, 2]
+    text = q.results_text()
+    assert "- Core parking default → off: Timer wake-up delay, 99th percentile" in text
+    assert "- Notification toasts on → off: no clear change" in text
+    saved = Path(q.saved_to)
+    assert saved.parent == root.parent / "system-tests" and saved.exists()
+    tk_root.update()
+    assert app.shown_text == text and "Copy results" in _texts(app.page_tweaks.inner)
+    app.handle("done", {"folder": root / "nothing", "report": "r"})  # captures don't count
+    app.close_queue()
+    assert app.tweak_queue is None
     app.on_close()
 
 

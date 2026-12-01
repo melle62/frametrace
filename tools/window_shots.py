@@ -544,6 +544,32 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
         )
         app.render_main()
         grab(root, out / f"{name}-tweaks-queue.png")
+
+        # the quick test: running, then finished with results
+        app.queue_note = None
+        def result(wake, work=1.02, pace=0.41):
+            return {"metrics": {"sleep_mean": 1.02, "sleep_p99": 1.09, "wake_p50": wake * 0.6,
+                                "wake_p99": wake, "work_p50": work, "pace_p99": pace}}  # fmt: skip
+
+        q = testqueue.Queue.plan(
+            ["core_parking", "timer_global", "memory_compression", "notifications"], states, 3,
+            "", mode=testqueue.QUICK,
+        )  # fmt: skip
+        q.steps[0].tests = [result(62), result(60), result(61)]
+        q.steps[1].tests = [result(41), result(43), result(40)]
+        q.at, q.steps[2].switched = 2, True
+        app.tweak_queue, app.tweak_states = q, {**states, "timer_global": tweaks.ON}
+        app.tweak_busy = q.instruction(testqueue.TEST, None, "F10")
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-quick.png")
+        app.tweak_busy = None
+        q.steps[2].tests = [result(60, 1.02, 0.30), result(61, 1.01, 0.29), result(62, 1.0, 0.31)]
+        q.steps[3].tests = [result(61, 1.10), result(62, 1.11), result(60, 1.12)]
+        q.steps[4].tests = [result(60), result(62), result(61)]
+        q.steps[5].tests = [result(61), result(60), result(62)]
+        q.at, q.saved_to = len(q.steps), "demo.json"
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-quick-done.png")
         app.tweak_queue, app.queue_note = None, None
         app.select(msaa, add=False)
         app.recorder = _Recording()

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from frametrace import testqueue
@@ -142,3 +144,64 @@ def test_a_tweak_frametrace_had_switched_goes_back_by_switching_again():
     assert Queue.from_dict({k: v for k, v in q.to_dict().items() if k != "held"}).held == []
     odd = Queue.plan(["mpo"], {"mpo": "custom"}, 2, "x", applied=["mpo"])
     assert "Restore it first" in odd.skipped["mpo"] and not odd.tested
+
+
+def _test(wake=60.0, work=1.0, pace=0.4):
+    return {"metrics": {"wake_p99": wake, "work_p50": work, "pace_p99": pace, "sleep_mean": 1.0}}
+
+
+def test_quick_mode_runs_its_own_test_and_compares(tmp_path):
+    states = {"core_parking": "off", "notifications": "off"}
+    q = Queue.plan(["core_parking", "notifications"], states, 2, "", mode=testqueue.QUICK)
+    assert q.quick and q.todo(states) == (testqueue.TEST, None)
+    assert "Leave the PC alone" in q.instruction(testqueue.TEST, None, "F10")
+    q.add_test(_test(wake=60))
+    q.add_test(_test(wake=62))
+    assert q.todo(states) == (NEXT, None) and q.counts() == (2, 8)
+    q.advance()
+    q.step.switched = True
+    states["core_parking"] = "on"
+    assert q.todo(states) == (testqueue.TEST, None)
+    q.add_test(_test(wake=40))
+    q.add_test(_test(wake=41))
+    assert q.todo(states) == (RESTORE, "core_parking")
+    q.step.switched = False
+    states["core_parking"] = "off"
+    q.advance()
+    q.step.switched = True
+    states["notifications"] = "on"
+    q.add_test(_test(wake=61))
+    q.add_test(_test(wake=63))
+    q.step.switched = False
+    states["notifications"] = "off"
+    q.advance()
+    q.add_test(_test(wake=61, work=1.3))
+    q.add_test(_test(wake=60, work=1.31))
+    q.advance()
+    assert q.todo(states) == (testqueue.DONE, None)
+    (park, park_rows), (_, toast_rows) = q.results()
+    assert park.tweak == "core_parking" and {r.key: r.verdict for r in park_rows}["wake_p99"] == (
+        "better"
+    )
+    assert all(r.verdict == "same" for r in toast_rows)
+    assert q.drift() == ["CPU work per frame, median"]
+    text = q.results_text()
+    assert "- Core parking default → off: Timer wake-up delay, 99th percentile 61 → 40" in text
+    assert "- Notification toasts on → off: no clear change" in text
+    assert "Drift: the last baseline differed" in text
+    record = q.as_record()
+    assert record["results"][0]["tweak"] == "core_parking" and record["text"] == text
+    q.save(tmp_path / "queue.json")
+    back = Queue.load(tmp_path / "queue.json")
+    assert back.quick and back.steps[1].tests == q.steps[1].tests
+
+
+def test_a_saved_bench_queue_from_before_quick_mode_still_loads(tmp_path):
+    path = tmp_path / "queue.json"
+    old = Queue.plan(["mpo"], {"mpo": "off"}, 2, "Mirage Benchmark").to_dict()
+    del old["mode"], old["saved_to"]
+    for s in old["steps"]:
+        del s["tests"]
+    path.write_text(json.dumps(old))
+    q = Queue.load(path)
+    assert q is not None and not q.quick and q.todo({"mpo": "off"}) == (RECORD, None)

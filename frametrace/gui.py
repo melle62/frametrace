@@ -18,6 +18,7 @@ import queue
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
@@ -33,6 +34,7 @@ from frametrace import (
     share,
     summary,
     sysinfo,
+    systest,
     testqueue,
     theme,
     tweaks,
@@ -89,7 +91,8 @@ DEFAULTS = {
     "share": None,  # share captures with the dataset: None = not asked yet
     "test_queue": False,  # Melvin's: the tweak test queue (users get presets instead)
     "tweak_pick": [],  # system tweaks ticked for the test queue
-    "queue_runs": testqueue.DEFAULT_RUNS,  # runs per step of the test queue
+    "queue_runs": None,  # runs per step of the test queue (None: 5 for quick, 3 for bench)
+    "queue_mode": testqueue.QUICK,  # quick: Frametrace's own system test; bench: benchmark runs
 }
 LENGTHS = ["10", "20", "30", "60", "90", "100", "120", "180", "300"]
 RAIL_MIN, RAIL_MAX = 280, 640  # the rail's width range, 100% pixels
@@ -246,10 +249,15 @@ class App:
         self.goal_var = tk.StringVar(value=goals.get(self.settings.get("goal")).label)
         self.target_var = tk.StringVar(value=str(self.settings.get("target_fps") or ""))
         self.share_var = tk.BooleanVar(value=self.sharing())
-        runs = self.settings.get("queue_runs")
-        self.queue_runs_var = tk.IntVar(
-            value=runs if runs in testqueue.RUN_CHOICES else testqueue.DEFAULT_RUNS
+        mode = self.settings.get("queue_mode")
+        self.queue_mode_var = tk.StringVar(
+            value=mode if mode in (testqueue.QUICK, testqueue.BENCH) else testqueue.QUICK
         )
+        runs = self.settings.get("queue_runs")
+        if runs not in testqueue.RUN_CHOICES:
+            quick = self.queue_mode_var.get() == testqueue.QUICK
+            runs = testqueue.QUICK_RUNS if quick else testqueue.DEFAULT_RUNS
+        self.queue_runs_var = tk.IntVar(value=runs)
         self.hotkey_note = ("", "text3")
 
         self.build()
@@ -3494,21 +3502,24 @@ class App:
             return
         states = self.tweak_states or {}
         n = sum(1 for tw in tweaks.CATALOG if tw.id in self.test_pick)
-        ok = bool(n and self.benchmark_var.get().strip() and states and not self.tweak_busy)
+        quick = self.queue_mode_var.get() == testqueue.QUICK
+        bench = quick or bool(self.benchmark_var.get().strip())
+        ok = bool(n and bench and states and not self.tweak_busy)
         w["start"].set_enabled(ok)
         w["count"].configure(text=f"{n} ticked")
 
     def start_queue(self) -> None:
         states = self.tweak_states or {}
         ids = [tw.id for tw in tweaks.CATALOG if tw.id in self.test_pick]
+        mode = self.queue_mode_var.get()
         bench = self.benchmark_var.get().strip()
-        if not ids or not bench or not states:
+        if not ids or not states or (mode == testqueue.BENCH and not bench):
             return
         runs = int(self.queue_runs_var.get())
-        self.settings["queue_runs"] = runs
+        self.settings["queue_runs"], self.settings["queue_mode"] = runs, mode
         save_settings(self.settings)
         held = list(tweaks.Store.load().applied)
-        q = testqueue.Queue.plan(ids, states, runs, bench, held)
+        q = testqueue.Queue.plan(ids, states, runs, bench, held, mode)
         if not q.tested:
             why = "; ".join(f"{tweaks.get(t).setting}: {r}" for t, r in q.skipped.items())
             self.tweak_error = f"None of the ticked tweaks can be tested ({why})."
@@ -3592,15 +3603,88 @@ class App:
         elif action == testqueue.RESTORE:
             doing = q.instruction(action, arg, self.hotkey_var.get())
             self.tweak_action(q.put_back(arg), [arg], doing=doing)
+        elif action == testqueue.TEST:
+            self.run_quick_test()
+        elif action == testqueue.DONE and q.quick and not q.saved_to:
+            self.save_quick_results(q)
         elif action == testqueue.RECORD:
             tag = self.benchmark_var.get().casefold().split()
             if tag != q.benchmark.casefold().split():
                 self.benchmark_var.set(q.benchmark)  # the queue's runs carry its benchmark tag
                 self.apply_benchmark()
 
+    QUICK_SETTLE_S = 90  # after Windows starts, startup work would read as the tweak's cost
+
+    def run_quick_test(self) -> None:
+        """One system test (systest.py) in its own process, on a worker; its result counts
+        for the queue's step when it comes back."""
+        q = self.tweak_queue
+        if q is None or self.tweak_busy:
+            return
+        booted = tweaks.boot_time()
+        wait = self.QUICK_SETTLE_S - (time.time() - booted) if booted else 0
+        if wait > 0:
+            self.tweak_busy = (
+                f"Windows started a moment ago: the test starts in `{int(wait) + 1}` s, once "
+                "startup work has settled."
+            )
+            self.root.after(int(wait * 1000) + 500, self._settled)
+            self._refresh_tweaks()
+            return
+        self.tweak_busy = q.instruction(testqueue.TEST, None, self.hotkey_var.get())
+
+        def work() -> None:
+            try:
+                out = {"ok": True, "result": systest.run_process()}
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                out = {"ok": False, "error": str(e)}
+            self.events.put(("systest", out))
+
+        threading.Thread(target=work, daemon=True).start()
+        self._refresh_tweaks()
+
+    def _settled(self) -> None:
+        self.tweak_busy = None
+        self.queue_next()
+        self._refresh_tweaks()
+
+    def quick_tested(self, p: dict) -> None:
+        """A system test came back: count it, then the queue's next step."""
+        self.tweak_busy = None
+        q = self.tweak_queue
+        if q is not None and q.step is not None:
+            if p.get("ok"):
+                q.add_test(p["result"])
+                q.save()
+                self.queue_paused = False
+                self.queue_next()
+            else:
+                self.tweak_error = f"The system test failed: {p.get('error') or 'no result'}"
+                self.queue_paused = True
+        self._refresh_tweaks()
+
+    def save_quick_results(self, q: testqueue.Queue) -> None:
+        """Documents\\Frametrace\\system-tests\\<time>.json: the finished quick queue."""
+        folder = (self.captures_root or capture.DEFAULT_ROOT).parent / "system-tests"
+        path = folder / f"{systest.now_stamp()}-tweaks.json"
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(q.as_record(), indent=1), encoding="utf-8")
+            q.saved_to = str(path)
+            q.save()
+        except OSError as e:
+            self.tweak_error = f"Couldn't save the results: {e}"
+
+    def open_quick_results(self) -> None:
+        q = self.tweak_queue
+        if q is not None and q.saved_to:
+            _open(Path(q.saved_to).parent)
+
     def queue_capture(self, folder: Path) -> None:
         """A capture finished while the queue runs: count it for the step, or say why not."""
         q = self.tweak_queue
+        if q is not None and q.quick:  # the quick test counts its own runs, not captures
+            return
         try:
             result = self.result_for(folder)
         except StopIteration:
@@ -3658,6 +3742,10 @@ class App:
         self.shown = "Tweaks"
         self.shown_text = self.tweaks_text(states, store)
         self.copy_btn.set_text("Copy tweaks")
+        q = self.tweak_queue
+        if q is not None and q.quick and q.step is None:
+            self.shown_text = q.results_text()
+            self.copy_btn.set_text("Copy results")
         self.copy_btn.set_enabled(states is not None)
         self.folder_btn.set_enabled(True)
         self.compare_btn.set_enabled(False)
@@ -3842,26 +3930,40 @@ class App:
         head.pack(fill="x", pady=(0, sp("sm")))
         silk(head, t, "Test queue", bg="surface1").pack(side="left")
         if q is None:
-            RichText(
-                inner, t,
-                "Tick the tweaks to test, then start. Frametrace records a baseline, switches "
-                "each tweak in turn while you record your benchmark, puts it back, and records "
-                "the baseline again at the end. Every tweak lands under one baseline, ranked "
-                "for your goal.",
-                bg="surface1",
-            ).pack(fill="x")  # fmt: skip
+            quick = self.queue_mode_var.get() == testqueue.QUICK
+            how = (
+                "Tick the tweaks to test, then start. Frametrace runs its own system test "
+                "(timers, wake-up delay, a steady frame loop; no game) on a baseline, switches "
+                "each tweak in turn and tests it, puts it back, and tests the baseline again "
+                "at the end. Leave the PC alone while it runs. Use 5 runs: with fewer, chance "
+                "alone can make a tweak look better."
+                if quick
+                else "Tick the tweaks to test, then start. Frametrace records a baseline, "
+                "switches each tweak in turn while you record your benchmark, puts it back, "
+                "and records the baseline again at the end. Every tweak lands under one "
+                "baseline, ranked for your goal."
+            )
+            RichText(inner, t, how, bg="surface1").pack(fill="x")
             row = frame(inner, t, "surface1")
             row.pack(fill="x", pady=(sp("md"), 0))
-            silk(row, t, "Runs each", bg="surface1").pack(side="left", padx=(0, sp("sm")))
+            silk(row, t, "Test with", bg="surface1").pack(side="left", padx=(0, sp("sm")))
+            Segmented(
+                row, t, [("Quick test", testqueue.QUICK), ("Benchmark", testqueue.BENCH)],
+                self.queue_mode_var, self.render_main,
+            ).pack(side="left")  # fmt: skip
+            silk(row, t, "Runs each", bg="surface1").pack(side="left", padx=(sp("lg"), sp("sm")))
             Segmented(
                 row, t, [(str(n), n) for n in testqueue.RUN_CHOICES], self.queue_runs_var
             ).pack(side="left")
-            silk(row, t, "Benchmark", bg="surface1").pack(side="left", padx=(sp("lg"), sp("sm")))
-            bench = self.benchmark_var.get().strip()
-            label(
-                row, t, bench or "set one in the rail", font="body_sm",
-                fg="text1" if bench else "text3", bg="surface1",
-            ).pack(side="left")  # fmt: skip
+            if not quick:
+                silk(row, t, "Benchmark", bg="surface1").pack(
+                    side="left", padx=(sp("lg"), sp("sm"))
+                )
+                bench = self.benchmark_var.get().strip()
+                label(
+                    row, t, bench or "set one in the rail", font="body_sm",
+                    fg="text1" if bench else "text3", bg="surface1",
+                ).pack(side="left")  # fmt: skip
             start = FlatButton(row, t, "Start queue", self.start_queue, "secondary")
             start.pack(side="right")
             count = label(row, t, "", font="mono_xs", fg="text3", bg="surface1")
@@ -3918,6 +4020,9 @@ class App:
             RichText(inner, t, self.queue_note, fg="text3", mono_fg="text3", bg="surface1").pack(
                 fill="x", pady=(sp("xs"), 0)
             )
+        if action == testqueue.DONE and q.quick:
+            self._quick_results(inner, q)
+            return
         steps = frame(inner, t, "surface1")
         steps.pack(fill="x", pady=(sp("md"), 0))
         steps.columnconfigure(1, weight=1)
@@ -3928,7 +4033,7 @@ class App:
                 steps, t, q.label(step), fg="text1" if i == q.at else "text2", bg="surface1"
             ).grid(row=i, column=1, sticky="w", padx=(sp("sm"), 0), pady=sp("2xs"))
             label(
-                steps, t, f"{len(step.runs)}/{q.runs}", font="mono_xs", fg="text3", bg="surface1"
+                steps, t, f"{q.done(step)}/{q.runs}", font="mono_xs", fg="text3", bg="surface1"
             ).grid(row=i, column=2, sticky="e")
         for tid, why in q.skipped.items():
             RichText(
@@ -3955,6 +4060,62 @@ class App:
         stop = FlatButton(buttons, t, "Stop queue", self.stop_queue, "ghost")
         stop.set_enabled(not self.tweak_busy)
         stop.pack(side="left", padx=(sp("sm"), 0) if first is not None else 0)
+
+    def _quick_results(self, inner, q: testqueue.Queue) -> None:
+        """A finished quick queue: each tweak against the baseline, what moved and how far."""
+        t = self.t
+        table = frame(inner, t, "surface1")
+        table.pack(fill="x", pady=(sp("md"), 0))
+        table.columnconfigure(1, weight=1)
+        for i, (step, rows) in enumerate(q.results()):
+            moved = [r for r in rows if r.verdict != "same"]
+            lamp = (
+                "idle" if not moved
+                else "ok" if all(r.verdict == "better" for r in moved)
+                else "error" if all(r.verdict == "worse" for r in moved)
+                else "warn"
+            )  # fmt: skip
+            Lamp(table, t, lamp, bg="surface1").grid(
+                row=i, column=0, sticky="nw", pady=(mid(t, "body_sm", px(8)) + sp("2xs"), 0)
+            )
+            cell = frame(table, t, "surface1")
+            cell.grid(row=i, column=1, sticky="ew", padx=(sp("sm"), 0), pady=sp("2xs"))
+            label(cell, t, q.label(step), bg="surface1").pack(anchor="w")
+            line = RichText(
+                cell, t, systest.summary_line(rows), fg="text2" if moved else "text3",
+                mono_fg="text1" if moved else "text3", bg="surface1",
+            )  # fmt: skip
+            line.configure(spacing2=0)
+            line.pack(fill="x")
+        moved = q.drift()
+        drift = (
+            f"Drift: the last baseline differed from the first in {', '.join(moved)}. Treat "
+            "small results with care."
+            if moved
+            else "No drift: the last baseline matched the first. Better or worse means every "
+            "tweak run beat, or lost to, every baseline run."
+        )
+        RichText(inner, t, drift, fg="text3", mono_fg="text3", bg="surface1").pack(
+            fill="x", pady=(sp("sm"), 0)
+        )
+        for tid, why in q.skipped.items():
+            RichText(
+                inner, t, f"Not tested: {tweaks.get(tid).setting}, {why}.",
+                fg="text3", mono_fg="text3", bg="surface1",
+            ).pack(fill="x", pady=(sp("xs"), 0))  # fmt: skip
+        buttons = frame(inner, t, "surface1")
+        buttons.pack(fill="x", pady=(sp("md"), 0))
+        FlatButton(
+            buttons, t, "Copy results",
+            lambda: self.copy_shown(note="Results copied to the clipboard."), "secondary",
+        ).pack(side="left")  # fmt: skip
+        if q.saved_to:
+            FlatButton(buttons, t, "Open folder", self.open_quick_results, "ghost").pack(
+                side="left", padx=(sp("sm"), 0)
+            )
+        FlatButton(buttons, t, "Close", self.close_queue, "ghost").pack(
+            side="left", padx=(sp("sm"), 0)
+        )
 
     # --- a baseline's page: every row bound to it, against it ---------------------------------
 
@@ -5098,6 +5259,8 @@ class App:
             self._refresh_tweaks()
         elif kind == "tweaked":
             self.tweaked(p)
+        elif kind == "systest":
+            self.quick_tested(p)
         elif kind == "trace":
             self.traces[p["folder"]] = p["trace"]
             self.loading.discard(p["folder"])
