@@ -80,10 +80,10 @@ class WindowsClock:
         self._qpc = ctypes.c_longlong()
         self._due = ctypes.c_longlong()
         # CREATE_WAITABLE_TIMER_HIGH_RESOLUTION (Windows 10 1803+); a plain timer before that
-        self.timer = k32.CreateWaitableTimerExW(None, None, 0x2, 0x1F0003) or (
-            k32.CreateWaitableTimerExW(None, None, 0, 0x1F0003)
-        )
+        self.timer = k32.CreateWaitableTimerExW(None, None, 0x2, 0x1F0003)
         self.high_resolution = bool(self.timer)
+        if not self.timer:
+            self.timer = k32.CreateWaitableTimerExW(None, None, 0, 0x1F0003)
 
     def now(self) -> float:
         self.k32.QueryPerformanceCounter(self.ct.byref(self._qpc))

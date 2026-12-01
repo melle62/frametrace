@@ -278,8 +278,16 @@ class PowerPlan:
         return {"scheme": b.power_active()}
 
     def restore(self, b, snap: dict) -> None:
-        if snap.get("scheme"):
-            b.power_set_active(snap["scheme"])
+        scheme = snap.get("scheme")
+        if not scheme:
+            return
+        schemes = b.power_schemes()
+        if schemes and scheme not in schemes:
+            # the saved plan was removed by hand while another was active: Balanced instead
+            if BALANCED not in schemes:
+                return
+            scheme = BALANCED
+        b.power_set_active(scheme)
 
     def current(self, b):
         return b.power_active()
@@ -1048,9 +1056,10 @@ def restore(tw: Tweak, b, store: Store) -> None:
     store.save()
 
 
-def restore_all(b, store: Store) -> list[str]:
-    """Restore every tweak Frametrace changed, newest first. Returns their ids."""
-    done = []
+def restore_all(b, store: Store, done: list[str] | None = None) -> list[str]:
+    """Restore every tweak Frametrace changed, newest first. Returns their ids; `done` fills
+    as it goes, so a caller still knows what was restored when one fails."""
+    done = [] if done is None else done
     order = sorted(store.applied, key=lambda tid: -store.applied[tid].get("at", 0))
     for tid in order:
         tw = BY_ID.get(tid)
@@ -1504,7 +1513,7 @@ def execute(action: str, ids: list[str], every: bool = False, b=None, store=None
         return {"ok": False, "error": "Tweaks work on Windows only.", "done": []}
     try:
         if action == "restore" and every:
-            outcome["done"] = restore_all(b, store)
+            restore_all(b, store, outcome["done"])
         else:
             for tid in ids:
                 tw = get(tid)
