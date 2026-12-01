@@ -407,8 +407,9 @@ export `fec4eaf`).
   CMAA2 ahead of cutting Shader Detail, Ambient Occlusion and Particle Detail. Ambient
   Occlusion Off → High (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and +3.0% GPU busy.
   Particle Detail Low → High costs −2.5% avg and only +1.2% GPU busy but −10.2% CPU-side
-  1% low. Cut together on the reference PC, MSAA 2X → 4X, Ambient Occlusion and Particle
-  Detail measured −12% GPU time. Then High Dynamic Range Quality → Performance (+3.0% avg,
+  1% low. Added up, the one-change GPU busy costs of MSAA 2X → 4X (+7.9%), Ambient
+  Occlusion Off → High (+3.0%) and Particle Detail Low → High (+1.2%) come to about
+  12%; they were not measured together. Then High Dynamic Range Quality → Performance (+3.0% avg,
   −3.9% GPU busy). Then Model / Texture Detail (unmeasured). Then Global
   Shadow Quality one step, never below Medium: Medium → High −3.4% avg / +3.8% GPU busy,
   High → Medium +3.5% / −3.3%. Medium → Low gave +3.2% avg and −3.4% PC latency, not worth
