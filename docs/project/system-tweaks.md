@@ -19,18 +19,23 @@ And later that day:
   `"test_queue": true` in `%APPDATA%\Frametrace\settings.json` (or while a queue runs).
 - **Users get presets**: several tweaks applied in one go, chosen from Melvin's benchmarks
   ("Presets" below). They keep the switch on every tweak, too.
+- **The safety review** (15:05): check the deep-research review posted on PR #44 against its
+  sources and apply what holds up: removals, hardware gates, corrections ("Safety review"
+  below). No security tweaks also means no `notifications` (it hides Defender and Windows
+  Security alerts) and no `auto_maintenance` (it stops scheduled scans). HKCU tweaks run
+  unelevated, and the helper gets the user's `tweaks.json` (`--store`).
 - **Test tweaks without a game** (14:00): a game is a noisy instrument for effects under 1%, and
   a GPU benchmark can't see CPU-side changes. Frametrace has its own quick system test, and the
   queue runs it unattended ("The quick test" below). A game benchmark confirms what it finds.
 
 ## How it works
 
-**The catalog** is `frametrace/tweaks.py` `CATALOG`: 39 tweaks in six groups (Power, Timers,
-Scheduling, Graphics, Memory, Background). `python -m frametrace tweaks` lists them with their
+**The catalog** is `frametrace/tweaks.py` `CATALOG`: 20 tweaks in six groups (Power, Timers,
+Scheduling, Graphics, Memory, Background), down from 39 after the safety review. `python -m frametrace tweaks` lists them with their
 state on this PC. Each tweak is a list of changes of six kinds: a registry value (or one
 `name=value` pair inside DirectX's settings string), a service's start type, a setting of the
 active power plan (through the power API, so hidden settings work), the active power plan
-(Ultimate Performance is added when Windows hides it), a boot setting (`bcdedit {current}`) and
+(High performance is added when Windows hides it), a boot setting (`bcdedit {current}`) and
 a memory-manager feature (`Enable/Disable-MMAgent`). Every tweak says what it changes, what
 guides claim it does (the claim the benchmark checks), what it costs, whether it needs a
 restart, and whether Microsoft documents the value at all. The wording is Frametrace's own,
@@ -54,9 +59,10 @@ What a catalog tweak must be:
 Some values guides repeat do nothing by Microsoft's own documentation: `SystemResponsiveness`
 below 10 counts as 20, and the Games task's `GPU Priority` and `SFIO Priority` are documented
 as unused. Frametrace sets `SystemResponsiveness` to 10 (the lowest that counts) and leaves the
-unused values alone. Undocumented values (`MaxFrameLatency`, `HwFlipQueueLength`,
-`CoalescingTimerInterval`, `NoLazyMode`, DWM throttling, the fullscreen-optimization flags) are
-in the catalog marked UNDOCUMENTED: measuring them is the point.
+unused values alone. The undocumented values the first catalog carried to measure them
+(`MaxFrameLatency`, `HwFlipQueueLength`, `CoalescingTimerInterval`, `NoLazyMode`, DWM
+throttling, the fullscreen-optimization flags) were taken out in the safety review: traces show
+Windows doesn't read most of them, and none showed a gain anywhere.
 
 **State.** Each tweak reads as on, off (Windows' default), custom (neither), unknown (Windows
 won't say: `bcdedit` and `Get-MMAgent` need administrator rights, so without them a boot or
@@ -68,8 +74,7 @@ every setting the tweak changes (the value and its type, or that there was none,
 the registry key existed) in `%APPDATA%\Frametrace\tweaks.json`, written before Windows is
 changed. Restore writes that back, never an assumed default; a plan Frametrace added is
 removed. A tweak that was on before Frametrace saw it switches to Windows' default (off) only
-when that default is known. Two tweaks that change the same setting (the two power plans)
-can't both be applied. A power setting is saved for the plan that was active when Frametrace first
+when that default is known. Two tweaks that change the same setting can't both be applied. A power setting is saved for the plan that was active when Frametrace first
 switched it: while it is applied, Frametrace won't switch it again on another plan (a plan no
 one saved), and Restore won't remove a plan Frametrace added while a setting saved on that
 plan is still applied (`tweaks.plan_moved`, `tweaks.plan_users`). Next to `tweaks.json`, `restore-tweaks.cmd` holds every saved value as
@@ -77,10 +82,28 @@ a `reg`/`sc`/`powercfg`/`bcdedit`/PowerShell line, for a PC where Frametrace won
 next start Frametrace notices restored settings and forgets them (`tweaks.reconcile`).
 
 **Administrator rights.** HKLM values, services, the power plan, boot and memory settings need
-them; HKCU values (Game Mode, notifications, background recording) don't. When the window
-isn't elevated, a switch runs `python -m frametrace tweaks on|off|restore ID` as administrator
-(one UAC prompt each) and reads its result from `tweaks-result.json`. The queue panel offers
-Run as administrator to answer once.
+them; HKCU values (Game Mode, background recording, windowed optimizations, background apps)
+don't, and no tweak mixes the two (a test checks). When the window isn't elevated, HKCU tweaks
+switch in the window's own process, and the rest run through `python -m frametrace tweaks
+on|off|restore ID… --store <the user's tweaks.json>` as administrator (one UAC prompt for the
+lot), which reports in `tweaks-result.json` beside it (`tweaks.run`, `split_admin`). So a
+standard user who approves UAC with an administrator's password still gets the HKCU change in
+their own registry and the saved values in their own `tweaks.json` and `restore-tweaks.cmd`.
+The queue panel offers Run as administrator to answer once; that restarts the whole window
+elevated, so with a separate administrator account it runs as that account (a known limit:
+use the per-switch prompt there).
+
+**Hardware gates** (`tweaks.GATES`, `Tweak.avoid`, `tweaks.detect`). Each tweak names the PCs
+it is not for; Frametrace reads this PC once when the page opens: the cores' efficiency
+classes and the L3 caches (`GetLogicalProcessorInformationEx`: Intel hybrid; a two-CCD X3D has
+two L3 domains of different size, one 96 MB or more), a system battery
+(`GetSystemPowerStatus`), installed RAM (`GetPhysicallyInstalledSystemMemory`), whether the
+system drive has a seek penalty (`IOCTL_STORAGE_QUERY_PROPERTY`, Windows' own SSD test) and the
+build. A gated tweak reads "not for this PC" with the reason and has no switch; the helper
+refuses to switch it on too (`execute`). A gate Windows didn't answer leaves the switch, but a
+preset never applies that tweak (`preset_switch`, tested). Tweaks marked `preset=False` are a
+fix or an opt-in and never go in a preset: multiplane overlay, dynamic tick, the search
+indexer and the Print Spooler.
 
 **Every capture records every tweak's state** (`system.tweaks` in result.json, an id → state
 map; older captures have none). So a run is named after the tweak it changed ("Core parking
@@ -119,21 +142,21 @@ to change, with no game: 12 s, in its own process so the window's thread can't d
 
 | Metric | What it reads | Tweaks it should move |
 |---|---|---|
-| `sleep_mean`, `sleep_p99` | how long `Sleep(1)` really takes with a 1 ms timer request (as games ask) | dynamic tick, TSC sync, timer coalescing, idle states |
-| `wake_p50`, `wake_p99` | how late a thread wakes after a high-resolution timer set 1 ms ahead fires (µs) | idle states, core parking, minimum processor state, power throttling, PCIe link power saving |
+| `sleep_mean`, `sleep_p99` | how long `Sleep(1)` really takes with a 1 ms timer request (as games ask) | dynamic tick, global timer requests |
+| `wake_p50`, `wake_p99` | how late a thread wakes after a high-resolution timer set 1 ms ahead fires (µs) | core parking, minimum processor state, PCIe link power saving |
 | `work_p50` | a fixed piece of CPU work per frame (ms) | the power plan, minimum processor state, boost |
-| `pace_p99` | how late each frame of a 240 Hz loop starts after its deadline (ms) | background work (SysMain, indexer, maintenance), scheduling, MMCSS |
+| `pace_p99` | how late each frame of a 240 Hz loop starts after its deadline (ms) | background work (SysMain, indexer), MMCSS |
 
 Every metric is lower-is-better. A tweak is **better** on a metric only when every one of its
 runs beat every baseline run, **worse** when every one lost, and **same** otherwise: no noise
 band to guess, and the more runs, the stronger the claim: with 3 runs a side chance alone
 separates them 10% of the time, with 5 under 1% (2 in 252). Quick mode defaults to 5 runs
-(`testqueue.QUICK_RUNS`); across 39 tweaks and six metrics, 3 runs would flag about 23 changes
-by chance, 5 about two. The queue's last step tests the baseline again; if the
+(`testqueue.QUICK_RUNS`); across 20 tweaks and six metrics, 3 runs would flag about 12 changes
+by chance, 5 about one. The queue's last step tests the baseline again; if the
 wake-up, work or pacing metrics moved, the panel says the PC drifted.
 
 What it can't see: DPC and ISR times (LatencyMon shows them), anything on the GPU (HAGS, MPO,
-flip queue, frame latency), the boost Windows gives the focused window (the test runs in a
+windowed optimizations), the boost Windows gives the focused window (the test runs in a
 background process), a cross-process timer request (global timer requests changes what one
 app's request does to the others), and the network. Those tweaks read "no clear change" here
 and need the benchmark mode.
@@ -184,6 +207,77 @@ runs get `user.bundle` (the step's first run), `user.baseline` (the first baseli
 after every step; Restart now writes a RunOnce entry so Frametrace opens itself after the
 restart and carries on. Stop puts back a tweak the queue switched.
 
+## Safety review (2026-12-01)
+
+A deep-research review (posted on PR #44) asked of every tweak: is it safe, on which hardware,
+and what do public measurements show. Melvin asked for what holds up to be applied. Each
+finding was checked against its source where the source could be reached; "checked" below
+means the source was read and says so. The "not read" verdicts rest on registry-access traces
+from Windows 10 (djdallmann's, no build named): a ProcMon boot trace on the dev PC (26H2)
+would settle them for current Windows, and is Melvin's to run.
+
+| id | Verdict | Gate or change | Source |
+|---|---|---|---|
+| power_plan_high | Kept, gated | not on a two-CCD X3D, a laptop, or Intel hybrid on Windows 10 | [Bitsum X3D guide](https://bitsum.com/amd-x3d-ccd-affinity/), [Alois Kraus on hybrid CPUs](https://aloiskraus.wordpress.com/2024/02/08/hybrid-cpu-performance-on-windows-10-and-11/) |
+| power_plan_ultimate | Removed | no gain shown over High performance; leaves a copied plan | none found |
+| core_parking | Kept, gated | not on a two-CCD X3D (parking is the steering) or a laptop; AC only | [HWBusters on 7950X3D parking](https://hwbusters.com/cpu/amd-ryzen-9-7950x3d-core-parking-problem-solution/3/) |
+| min_processor_state | Kept, gated | as High performance; AC only | none |
+| processor_idle | Removed | heat and power; Ryzen loses boost when no core reaches C6 | [Level1Techs on C6](https://forum.level1techs.com/t/ryzen-and-disabling-c6-c-state-the-curse-of-c6/153167) |
+| pcie_aspm | Kept, gated | not on a laptop; AC only | none |
+| usb_suspend | Kept | a fix for devices that drop out; AC only | none |
+| power_throttling | Removed | the focused game isn't throttled; on Intel hybrid it keeps background work off the E-cores | [ThreadPilot EcoQoS test](https://github.com/PrimeBuild-pc/ThreadPilot/issues/66) |
+| timer_global | Kept, gated | Windows 11 / Server 2022 or later (build 20348); wording: it doesn't raise resolution by itself | checked: [valleyofdoom research](https://github.com/valleyofdoom/PC-Tuning/blob/main/docs/research.md) |
+| dynamic_tick | Kept, never in a preset | not on a laptop; Microsoft lists it as a debugging option | [bcdedit /set](https://learn.microsoft.com/windows-hardware/drivers/devtest/bcdedit--set) |
+| tsc_sync | Removed | Windows uses "default", not "enhanced"; no gain shown | checked: valleyofdoom (kernel debugger reads) |
+| timer_coalescing | Removed | undocumented; nothing shows Windows reads it | none found |
+| foreground_boost | Removed | 0x26 is short, variable, 3:1: the same as the client default 2 | checked: valleyofdoom's quantum table |
+| mmcss_games | Removed | only threads registered to the Games task are affected | checked: [Microsoft MMCSS](https://learn.microsoft.com/windows/win32/procthread/multimedia-class-scheduler-service) |
+| system_responsiveness | Kept | 10, never lower: below 10 is clamped to 20 (a test checks) | checked: Microsoft MMCSS |
+| mmcss_lazy_mode | Removed | no gain shown; one report of audio artifacts | [djdallmann MMCSS](https://github.com/djdallmann/GamingPCSetup/blob/master/CONTENT/RESEARCH/WINSERVICES/README.md) |
+| hags | Kept | wording: on by default on Windows 11 where offered; DLSS Frame Generation needs it. Gate on "offered" not built (see below) | [CD Projekt Red](https://support.cdprojektred.com/en/witcher-3/pc/sp-technical/issue/2278/dlss-frame-generation-how-to-enable-hardware-accelerated-gpu-scheduling) |
+| game_mode | Kept | wording: on by default; a two-CCD X3D needs it. Never off in a preset (presets only switch on) | Bitsum guide |
+| game_capture | Kept | leaves Game Bar itself alone | — |
+| fullscreen_optimizations | Removed | Microsoft measured equal performance to exclusive fullscreen; a global switch breaks Alt-Tab and overlays. A per-game flag is a follow-up | [Microsoft DirectX blog](https://devblogs.microsoft.com/directx/demystifying-full-screen-optimizations/) |
+| windowed_optimizations | Kept, gated | Windows 11 22H2 or later (build 22621) | [Microsoft graphics settings](https://devblogs.microsoft.com/directx/navigating-the-redesigned-graphics-settings-page/) |
+| mpo | Kept as a fix, never in a preset | note: windowed games lose independent flip; 24H2 and later may ignore `OverlayTestMode` (reports, not verified). `Dwm\OverlayMinFPS` is not used | [NVIDIA KB 5157](https://nvidia.custhelp.com/app/answers/detail/a_id/5157), [Winhance #494](https://github.com/memstechtips/Winhance/issues/494) |
+| max_frame_latency | Removed | frame latency is a per-app API (default 3); no trace shows a registry value read | [SetMaximumFrameLatency](https://learn.microsoft.com/windows/win32/api/dxgi/nf-dxgi-idxgidevice1-setmaximumframelatency) |
+| flip_queue | Removed | not in the GraphicsDrivers trace; the depth comes from the driver | checked: [djdallmann GraphicsDrivers trace](https://djdallmann.github.io/GamingPCSetup/CONTENT/RESEARCH/FINDINGS/registrykeys_graphicsdrivers.txt), [hardware flip queue](https://learn.microsoft.com/windows-hardware/drivers/display/hardware-flip-queue) |
+| dwm_throttling | Removed | not in the DWM trace | checked: [djdallmann DWM trace](https://djdallmann.github.io/GamingPCSetup/CONTENT/RESEARCH/FINDINGS/registrykeys_dwm.txt) |
+| memory_compression | Kept, gated | 32 GB of RAM or more | none rigorous |
+| page_combining | Kept, gated | 16 GB or more | none |
+| sysmain | Kept, gated | 16 GB or more and an SSD system drive | none |
+| prefetcher | Removed | launch and boot only, no in-game effect; hurts hard disks | — |
+| paging_executive | Removed | pointless with today's RAM; pins memory on small PCs | — |
+| large_system_cache | Removed | a file-server policy that favours the file cache over applications | [Microsoft docs](https://learn.microsoft.com/previous-versions/windows/it-pro/windows-server-2012-R2-and-2012/cc785435(v=ws.11)) |
+| search_indexer | Kept, never in a preset | breaks or slows Start, Explorer and Outlook search | — |
+| background_apps | Kept | Store apps only; note that Windows 11 may not read it | — |
+| notifications | Removed | Melvin: it also hides Defender and Windows Security alerts | Melvin, PR #44 |
+| auto_maintenance | Removed | Melvin: it stops scheduled scans; also SSD retrim and cleanup | Melvin, PR #44 |
+| visual_effects | Removed | `VisualFXSetting` only picks the Performance Options choice; the effects live in `UserPreferencesMask` (binary) and related values, which the restore script can't write back. Low value on a gaming GPU | — |
+| print_spooler | Kept, never in a preset | you can't print, not even to PDF | — |
+| ntfs_last_access | Kept | now 0x80000003 (disabled, managed by Windows) instead of 0x80000001; the default since 1803 is 0x80000002; read as the raw registry value | [Microsoft IIS blog](https://techcommunity.microsoft.com/blog/iis-support-blog/iis-logs-current-active-logs-timestamp-shows-000000/786821) |
+| ntfs_short_names | Removed | no gaming gain; old installers need short names | — |
+
+Removed tweaks stay in `tweaks.RETIRED`: never shown or switched on, but Restore, Restore all
+and `restore-tweaks.cmd` still put back a PC that switched one, older captures still name them,
+and the queue skips them ("taken out of Frametrace").
+
+Left out, and why:
+
+- **A HAGS "offered" gate.** Whether the GPU and driver offer HAGS needs D3DKMT
+  (`KMTQAITYPE_WDDM_2_7_CAPS`); its registry value is missing on the dev PC even though the
+  4070 Ti Super offers it, so the registry can't tell. It is the Windows queue's item 6. Writing
+  `HwSchMode` where HAGS isn't offered does nothing.
+- **Gates the review lists that the code makes moot.** Power settings only ever write the
+  plugged-in (AC) value, so "no DC writes" holds already. `timer_global` "on battery" would be
+  a gate that changes with the cable; the laptop gate isn't applied to it.
+- **The `amd3dvcacheSvc` check for a two-CCD X3D.** The cache layout says the same without
+  depending on AMD's driver being installed.
+- **A printer check for the Print Spooler.** It stays opt-in and out of presets instead.
+- **Making `mpo` build-aware** (`GraphicsDrivers\DisableOverlays` on 24H2+). The reports
+  couldn't be checked; the note says so. PresentMon's PresentMode in a capture shows whether
+  overlays are in use.
+
 ## Data
 
 `system.tweaks` is shared with the rest of `system` (PRIVACY.md lists it). `quality.judge_pair`
@@ -204,15 +298,20 @@ them, and the game pairs where one tweak changed, into `docs/tweak-data.md`.
 ## Not checked on Windows (this PR)
 
 - The real backend beyond CI's read-only checks: switching and restoring each kind on the dev
-  PC (registry, a service, a power setting, the Ultimate plan added and removed, a boot
+  PC (registry, a service, a power setting, a hidden plan added and removed, a boot
   setting, MMAgent), elevated and not.
 - The elevated helper (UAC prompt, its result file) and the restore script run by hand.
 - A boot tweak on a non-English Windows. bcdedit translates its headers and `identifier`, but
-  element names (`disabledynamictick`, `tscsyncpolicy`) and `Yes`/`No` stay English, which is
+  element names (`disabledynamictick`) and `Yes`/`No` stay English, which is
   what `WindowsBackend.boot_get` reads.
 - The page at 125% and 150%, and with real Plex.
 - A whole queue on the dev PC, restart tweaks included, Restart now and the RunOnce reopen.
 - A preset's Apply and Restore (once `PRESETS` has one): one UAC prompt for all its tweaks.
+- The hardware gates' probes on the dev PC (`python -c "from frametrace import tweaks;
+  print(tweaks.detect())"`: expect `x3d_dual=False, hybrid=False, laptop=False, ram_gb=32.0,
+  ssd=True`), and the page reading every tweak as switchable there.
+- A standard user approving UAC with a separate administrator's password: an HKCU tweak lands
+  in the user's registry, and `tweaks.json` and `restore-tweaks.cmd` in the user's AppData.
 - The quick test on the dev PC: run-to-run spread of each metric over five idle runs, and a
   quick queue of a few tweaks, a restart tweak among them (the 90 s settling wait).
 
@@ -224,3 +323,17 @@ them, and the game pairs where one tweak changed, into `docs/tweak-data.md`.
 - App settings that cost frames while playing, each benchmarked first: Discord (Melvin's
   standing decision), the Steam overlay, a browser's hardware acceleration.
 - A ping test, so network tweaks can be measured.
+- From the safety review, new features for Melvin to decide: a per-game "disable fullscreen
+  optimizations" flag (`AppCompatFlags\Layers\<exe>`); a per-game GPU preference
+  (`UserGpuPreferences\<exe>`, for hybrid-graphics laptops); VRR for DX11 fullscreen games
+  (`VRROptimizeEnable=1;`, only with a VRR display); the Windows 11 Do Not Disturb rule "when
+  playing a game"; a read-only X3D health check (Balanced plan, Game Mode, Game Bar, the V-Cache
+  optimizer and `amd3dvcacheSvc` running); a fix that removes forced HPET
+  (`bcdedit /deletevalue useplatformclock`). Not to add: forced HPET or `useplatformtick`, MSI
+  mode or interrupt affinity, telemetry or WER services, Storage Sense, Delivery Optimization.
+- A ProcMon boot trace on the dev PC for `HwFlipQueueLength`, `DXGI\MaxFrameLatency`,
+  `DWM\DisableThrottling` and `CoalescingTimerInterval` (Melvin's): if 26H2 reads one, it can
+  come back from `RETIRED` to be measured.
+- What Frametrace can measure itself, from the review: `timer_global` through the quick test's
+  Sleep(1) with another process holding 0.5 ms; MPO from PresentMon's PresentMode; HAGS and Game
+  Mode from 1% and 0.1% lows with a background load (a browser and Discord).

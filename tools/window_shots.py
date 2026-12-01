@@ -300,14 +300,20 @@ class _Recording:
 
 def demo_tweaks() -> dict[str, str]:
     """A PC as the System tweaks page reads it: mostly Windows' defaults, a few tweaks on, one
-    the PC lacks, one waiting for a restart, one Frametrace can't read without admin rights."""
+    the PC lacks, one waiting for a restart, one Frametrace can't read without admin rights.
+    DEMO_PC has 16 GB, so memory compression reads "not for this PC"."""
     states = {tw.id: tweaks.OFF for tw in tweaks.CATALOG}
     states.update(
         power_plan_high=tweaks.ON, hags=tweaks.ON, game_mode=tweaks.ON, core_parking=tweaks.ON,
-        windowed_optimizations=tweaks.ON, foreground_boost=tweaks.CUSTOM,
+        windowed_optimizations=tweaks.ON, system_responsiveness=tweaks.CUSTOM,
         mpo=tweaks.PENDING, dynamic_tick=tweaks.UNKNOWN, print_spooler=tweaks.MISSING,
     )  # fmt: skip
     return states
+
+
+DEMO_PC = tweaks.Machine(
+    x3d_dual=False, hybrid=False, laptop=False, ram_gb=16, ssd=True, build=26100
+)
 
 
 def _no_real_tweaks(tmp: Path) -> None:
@@ -329,6 +335,7 @@ def _no_real_tweaks(tmp: Path) -> None:
         }
     )  # fmt: skip
     tweaks.probe = demo_tweaks
+    tweaks.detect = lambda: DEMO_PC
 
     def refuse(*_a, **_k):
         raise RuntimeError("window_shots never switches a tweak")
@@ -337,12 +344,12 @@ def _no_real_tweaks(tmp: Path) -> None:
     tweaks.PRESETS = (  # demo presets: the real ones come from Melvin's queue runs
         tweaks.Preset(
             "demo_steady", "Steadier frame times", "lows",
-            ("core_parking", "timer_global", "mpo"),
+            ("core_parking", "timer_global", "system_responsiveness"),
             "Demo: the line that says what the runs showed, on which PC, game and scene.",
         ),
         tweaks.Preset(
             "demo_quiet", "Quieter background", None,
-            ("background_apps", "notifications", "game_capture", "search_indexer"),
+            ("background_apps", "game_capture", "memory_compression"),
             "Demo: a preset for every goal has no goal tag.",
         ),
     )  # fmt: skip
@@ -536,6 +543,8 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
             if app.tweak_states is not None:
                 break
         grab(root, out / f"{name}-tweaks.png")
+        app.page_tweaks.canvas.yview_moveto(0.6)  # Memory: a tweak not for DEMO_PC
+        grab(root, out / f"{name}-tweaks-gated.png")
         app.page_tweaks.canvas.yview_moveto(1.0)
         grab(root, out / f"{name}-tweaks-bottom.png")
         app.page_tweaks.canvas.yview_moveto(0.0)
@@ -567,7 +576,7 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
                                 "wake_p99": wake, "work_p50": work, "pace_p99": pace}}  # fmt: skip
 
         q = testqueue.Queue.plan(
-            ["core_parking", "timer_global", "memory_compression", "notifications"], states, 3,
+            ["core_parking", "timer_global", "page_combining", "background_apps"], states, 3,
             "", mode=testqueue.QUICK,
         )  # fmt: skip
         q.steps[0].tests = [result(62), result(60), result(61)]

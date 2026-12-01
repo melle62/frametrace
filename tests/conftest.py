@@ -40,13 +40,22 @@ def no_live_sharing(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def no_real_tweaks(tmp_path, monkeypatch):
+def no_real_tweaks(request, tmp_path, monkeypatch):
     """No test may change the PC's Windows settings or read the real tweaks.json.
 
     Tests switch tweaks through a fake Windows; the one real-registry test writes a test key
-    under HKCU and passes its own store. Nothing may ask for administrator rights.
+    under HKCU and passes its own store. Nothing may ask for administrator rights. The
+    hardware gates see a desktop that no gate stops (tweaks.detect), so a test doesn't change
+    with the machine it runs on (CI's Windows runner has 16 GB of RAM); tests that need a
+    laptop or an X3D CPU patch detect themselves, and `real_machine` tests read the real one.
     """
     from frametrace import testqueue, tweaks
+
+    if request.node.get_closest_marker("real_machine") is None:
+        desktop = tweaks.Machine(
+            x3d_dual=False, hybrid=False, laptop=False, ram_gb=64, ssd=True, build=26100
+        )
+        monkeypatch.setattr(tweaks, "detect", lambda: desktop)
 
     monkeypatch.setattr(tweaks, "STORE_PATH", tmp_path / "tweaks-test.json")
     monkeypatch.setattr(testqueue, "QUEUE_PATH", tmp_path / "queue-test.json")

@@ -111,10 +111,14 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   skills' community-data tables (`docs/data.md`, "The daily release").
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
 - System tweaks (since 2026-12-01, `docs/project/system-tweaks.md`): the top bar's System
-  tweaks button opens a page with 39 Windows settings in six groups (`tweaks.CATALOG`), a switch
-  each, Restore and Restore all. Frametrace saves exactly what was there before it changes a
+  tweaks button opens a page with 20 Windows settings in six groups (`tweaks.CATALOG`; 19 more
+  taken out in the safety review sit in `tweaks.RETIRED`, restore only), a switch each, Restore
+  and Restore all. A tweak gated for this PC's hardware (`tweaks.GATES`: two-CCD X3D, laptop,
+  Intel hybrid on Windows 10, RAM, hard disk, Windows build) reads "not for this PC" and has
+  no switch; presets never apply one. Frametrace saves exactly what was there before it changes a
   setting (`%APPDATA%\Frametrace\tweaks.json`, plus `restore-tweaks.cmd` beside it) and
-  Restore writes that back. Not elevated, a switch runs the elevated helper (one UAC prompt).
+  Restore writes that back. Not elevated, HKCU tweaks switch in the window and the rest
+  run through the elevated helper (one UAC prompt, `--store` the user's `tweaks.json`).
   Every capture records every tweak's state (`system.tweaks`), so runs are named after a
   tweak's change; `quality` keeps tweak pairs out of baselines and in-game costs
   (`Pair.tweak_changes`, `usable_for_tweaks`). Presets (`tweaks.PRESETS`, shipped empty) apply
