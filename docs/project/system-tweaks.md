@@ -197,7 +197,7 @@ consent version 2): the saved record (steps, each run's metrics, each tweak's ve
 and the PC's `system` as a capture shares it, never a game or a CSV. The window saves the
 record in `Documents\Frametrace\system-tests\` and sharing sends every file there;
 `python -m frametrace share-preview <file>` shows what goes. The inbox needs migration
-`20261201000001_frametrace_systest.sql` and the new `share` function (`server/supabase/README.md`);
+`20261201000002_frametrace_systest.sql` and the new `share` function (`server/supabase/README.md`);
 the dataset writes them to `systests/<cpu>/<contributor>/<id>.json`. `tools/aggregate.py` turns
 them, and the game pairs where one tweak changed, into `docs/tweak-data.md`.
 

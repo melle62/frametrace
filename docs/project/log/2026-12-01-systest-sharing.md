@@ -13,10 +13,11 @@
   presets. The window saves each finished quick test with the PC's `system` (as a capture
   records it, with every tweak's state) and kicks sharing. `Queue.as_record()` results carry
   each tweak's `target` and `verdict`.
-- Changed, server (not deployed): migration `20261201000001_frametrace_systest.sql` (the
+- Changed, server (not deployed): migration `20261201000002_frametrace_systest.sql` (the
   `submissions.kind` check allows `systest`) and the `share` function accepting the kind (no
   CSV). Apply the migration first; until both are live, system tests get 400 or 500 and are
-  sent again at the next sync, after everything else.
+  sent again at the next sync, after everything else. Numbered `000002` because #45's
+  contributor-key migration is `20261201000001`: two files with one version would clash.
 - Changed, dataset (melle62/frametrace-data, its own PR): `tools/export.py` writes
   `systests/<cpu>/<contributor>/<id>.json`, counts them in `stats.json` (`systests`,
   `systest_cpus`) and the commit message; deletions remove them; its README describes the

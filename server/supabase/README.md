@@ -8,7 +8,7 @@ The inbox behind "Share captures" in the Frametrace window (see `docs/data.md` a
   role, can read or write.
 - `functions/share`: the app uploads a capture, comparison or system test (`systest`, a quick
   test of tweaks) bundle; for a capture's CSV it gets a signed upload URL.
-- `migrations/20261201000001_frametrace_systest.sql`: allows the `systest` kind. Apply it
+- `migrations/20261201000002_frametrace_systest.sql`: allows the `systest` kind. Apply it
   before deploying the `share` function that accepts it. Until both are live, the app's system
   tests get 400 "unknown kind" (or 500 if only the function is new); the app skips them and
   sends them again at its next sync, after captures and comparisons, so nothing else waits.

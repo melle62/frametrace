@@ -132,7 +132,7 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 - Sharing system tests (the PR after #44; nothing deployed until Melvin approves): with sharing
   on, a finished quick test goes to the inbox as kind `systest` (`share.systest_bundle`,
   consent version 2, PRIVACY.md "A system test"); the inbox needs migration
-  `20261201000001_frametrace_systest.sql` and the new `share` function, the dataset's export
+  `20261201000002_frametrace_systest.sql` and the new `share` function, the dataset's export
   writes `systests/<cpu>/...` (a melle62/frametrace-data PR), and `tools/aggregate.py` fills
   `docs/tweak-data.md` from them and from game pairs in which one tweak changed.
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
