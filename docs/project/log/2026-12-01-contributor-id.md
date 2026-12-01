@@ -1,4 +1,4 @@
-# Show each install its contributor ID in the rail
+# Show each install its contributor ID in the rail (#45)
 
 - Why: Melvin's idea (2026-12-01). A contributor should be able to find their own data in
   melle62/frametrace-data, and someone with sharing off should see their ID too, so they can
@@ -14,7 +14,7 @@
   `20261201000001_frametrace_contributor_key.sql` (`renames`, `frametrace_move_contributor`);
   `share` moves an install's rows from its old key and checks deletions under both keys;
   `forget` deletes and lists both; `export` returns the renames. The dataset's export
-  (frametrace-data, PR "Contributor pages") moves renamed files and writes
+  (melle62/frametrace-data#3) moves renamed files and writes
   `contributors/<key>.md` and `contributors/README.md`. `tools/window_shots.py` uses a fixed
   demo install, so the ID is the same in every image. Docs: PRIVACY.md, `docs/data.md`,
   `components.md` section 42, `server/supabase/README.md`, AGENTS.md section 2 and the Windows
