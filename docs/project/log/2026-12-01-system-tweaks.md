@@ -1,4 +1,4 @@
-# System tweaks: switch, measure and put back Windows settings, with a test queue
+# System tweaks: switch, measure and put back Windows settings, with a test queue (#44)
 
 - Why: Melvin's ask (2026-12-01): the system side of tuning, built in, every tweak benchmarked.
   His decisions: no security tweaks, no network tweaks for now, a guided test queue.
