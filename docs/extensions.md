@@ -52,7 +52,9 @@ A folder with two files at least:
   (`from . import markers`).
 
 An extension imports nothing from Frametrace except `frametrace.extension` (for `Window`,
-`Section`, `Stopped` and the types). Everything else goes through the host.
+`Section`, `Stopped`, `ExtensionError` and the types). Everything else goes through the host;
+when the host can't do something (PresentMon can't record, a capture's analysis fails), it
+raises `ExtensionError` with a message for the user.
 
 ## The host (API version 1)
 

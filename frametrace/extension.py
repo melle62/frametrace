@@ -43,7 +43,17 @@ from types import ModuleType
 from frametrace import __version__, capture, clock, game, goals, presentmon
 from frametrace.capture import Section, Window
 
-__all__ = ["API_VERSION", "Host", "Line", "LogTail", "Manifest", "Section", "Stopped", "Window"]
+__all__ = [
+    "API_VERSION",
+    "ExtensionError",
+    "Host",
+    "Line",
+    "LogTail",
+    "Manifest",
+    "Section",
+    "Stopped",
+    "Window",
+]
 
 log = logging.getLogger(__name__)
 
