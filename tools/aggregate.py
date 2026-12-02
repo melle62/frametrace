@@ -386,7 +386,33 @@ def report(judged: list[Judged], people: dict) -> str:
             f" {sum(j.pair.passed('one change') for j in items)} |"
             f" {sum(j.pair.usable_for_costs for j in items)} | {top or '-'} |"
         )
-    return "\n".join(lines)
+    return "\n".join(lines + counted_pairs(judged, people))
+
+
+def counted_pairs(judged: list[Judged], people: dict) -> list[str]:
+    """The pairs the community tables count, one line each with the capture IDs of both
+    sides (a bundle's runs, oldest first), so a skill or report cites exactly these."""
+    lines = [
+        "",
+        "## Counted pairs",
+        "",
+        "The pairs behind the community tables (trusted contributors, usable for costs). Cite",
+        "a measured cost with these IDs only.",
+        "",
+        "| Game | Benchmark | Setting | A → B | A runs | B runs | Average |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    counted = [j for j in judged if j.pair.usable_for_costs and people[j.who].level == "trusted"]
+    for j in sorted(counted, key=lambda j: (j.exe, j.benchmark, j.pair.changes[0], j.a)):
+        key, va, vb = j.pair.changes[0]
+        avg = j.pair.deltas.get("Average")
+        lines.append(
+            f"| {j.exe or '?'} | {j.benchmark or 'untagged'} | `{key}` | {va} → {vb} |"
+            f" {', '.join(j.a)} | {', '.join(j.b)} | {_pct(avg.change if avg else None)} |"
+        )
+    if not counted:
+        lines.append("| - | - | - | - | - | - | - |")
+    return lines
 
 
 def main(argv: list[str] | None = None) -> int:

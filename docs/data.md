@@ -182,7 +182,7 @@ shared rules tell the AI how to weigh it (similar hardware and more people first
 ```
 python tools/aggregate.py --data <checkout of the data branch>            # write the tables
 python tools/aggregate.py --data <checkout> --check                       # exit 1 if stale
-python tools/aggregate.py --data <checkout> --report                      # levels, pairs per benchmark
+python tools/aggregate.py --data <checkout> --report                      # levels, pairs per benchmark, counted pairs
 ```
 
 `.github/workflows/aggregate.yml` runs it after the day's first release (the inbox dispatches it; its own 04:53 UTC schedule is a fallback) and opens a PR when a table changed.
