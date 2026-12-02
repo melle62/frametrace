@@ -47,6 +47,8 @@ class FakeWindows:
         self.defaults = {(SUB_PROCESSOR, CPMINCORES): 10}
         self.boot: dict[str, str] = {}
         self.mm = {"MemoryCompression": True, "PageCombining": True}
+        self.subkeys: dict[tuple[str, str], list[str]] = {}
+        self.running: dict[str, bool] = {}
         self.admin = True
         self.made = 0
         self.fail_after: int | None = None  # raise TweakError after this many writes
@@ -83,6 +85,12 @@ class FakeWindows:
 
     def service_get(self, name):
         return self.services.get(name)
+
+    def reg_subkeys(self, hive, path):
+        return self.subkeys.get((hive, path.lower()))
+
+    def service_running(self, name):
+        return self.running.get(name)
 
     def service_set(self, name, start):
         self._write(HKLM)
@@ -167,7 +175,9 @@ KEY = r"SOFTWARE\Frametrace\Test"
 def test_catalog_ids_groups_and_words():
     ids = [tw.id for tw in tweaks.CATALOG]
     assert len(ids) == len(set(ids))
-    assert len(ids) == 20  # 39 before the safety review; docs/project/system-tweaks.md
+    # 39 before the safety review, 20 after it, then VRR for older games and the forced
+    # platform clock fix (docs/project/system-tweaks.md)
+    assert len(ids) == 22
     assert not set(ids) & tweaks.RETIRED_IDS
     for tw in tweaks.CATALOG:
         assert tw.id.replace("_", "").isalnum() and tw.id == tw.id.lower(), tw.id
@@ -241,7 +251,7 @@ def test_gates_name_real_rules_and_fixes_stay_out_of_presets():
     for tw in tweaks.CATALOG:
         assert set(tw.avoid) <= set(tweaks.GATES), tw.id
     fixes = {tw.id for tw in tweaks.CATALOG if not tw.preset}
-    assert fixes == {"mpo", "dynamic_tick", "search_indexer", "print_spooler"}
+    assert fixes == {"mpo", "dynamic_tick", "search_indexer", "print_spooler", "platform_clock"}
 
 
 @pytest.mark.parametrize(
@@ -714,6 +724,16 @@ def test_real_detect_reads_this_pc_without_failing():
     assert all(v is None or isinstance(v, bool) for v in (m.x3d_dual, m.hybrid, m.laptop, m.ssd))
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows only")
+def test_real_x3d_probes_read_services_packages_and_the_plan():
+    b = tweaks.WindowsBackend()  # read-only: a service's status, HKCU's subkeys, the plan
+    assert b.service_running("EventLog") is True
+    assert b.service_running("frametrace-no-such-service") is None
+    assert "Microsoft" in (b.reg_subkeys(HKCU, "Software") or [])
+    checks = tweaks.probe_x3d()
+    assert len(checks) == 4 and all(isinstance(words, str) and words for _, words in checks)
+
+
 def test_boot_and_mmagent_and_plan_changes_say_they_need_admin():
     assert Boot("x", "y").admin and MMAgent("PageCombining").admin
     assert PowerPlan(ULTIMATE).admin and Service("x", "a", "b").admin
@@ -774,3 +794,163 @@ def test_the_helper_reads_and_writes_the_store_it_is_given(tmp_path, monkeypatch
     assert rc == 0 and json.loads(result.read_text())["done"] == ["core_parking"]
     assert "core_parking" in Store.load(mine).applied
     assert (mine.parent / tweaks.SCRIPT_NAME).exists()  # the restore script sits beside it
+
+
+# --- pairs and flags that share one value ------------------------------------------------------
+
+DX = r"Software\Microsoft\DirectX\UserGpuPreferences"
+
+
+def test_two_pairs_of_one_value_restore_exactly_in_either_order(win, store):
+    windowed, vrr = tweaks.get("windowed_optimizations"), tweaks.get("vrr_optimize")
+    for first, second in ((windowed, vrr), (vrr, windowed)):
+        win.reg.clear()
+        win.keys.clear()
+        tweaks.switch(windowed, True, win, store)
+        tweaks.switch(vrr, True, win, store)
+        got = win.reg_get(HKCU, DX, "DirectXUserGlobalSettings")[1]
+        assert tweaks.pairs(got) == {"SwapEffectUpgradeEnable": "1", "VRROptimizeEnable": "1"}
+        tweaks.restore(first, win, store)
+        left = win.reg_get(HKCU, DX, "DirectXUserGlobalSettings")[1]
+        assert tweaks.pairs(left) == {second.changes[0].pair: "1"}  # the other one stays
+        assert tweaks.state(second, win, store) == "on"
+        tweaks.restore(second, win, store)
+        # nothing was there: the value is gone again (restored newest first, the key too)
+        assert win.reg_get(HKCU, DX, "DirectXUserGlobalSettings") is None
+        assert win.reg_key_exists(HKCU, DX) == (first is windowed)  # an empty key at most
+
+
+def test_a_pair_restores_the_string_exactly_when_nothing_else_changed(win, store):
+    win.reg_set(HKCU, DX, "DirectXUserGlobalSettings", SZ, "AutoHDREnable=1; VRROptimizeEnable=0;")
+    vrr = tweaks.get("vrr_optimize")
+    tweaks.switch(vrr, True, win, store)
+    assert tweaks.state(vrr, win, store) == "on"
+    tweaks.restore(vrr, win, store)
+    assert win.reg_get(HKCU, DX, "DirectXUserGlobalSettings") == (
+        SZ,
+        "AutoHDREnable=1; VRROptimizeEnable=0;",
+    )  # as written, spaces and all
+
+
+LAYERS = tweaks.LAYERS
+GAME = r"C:\Games\Counter-Strike Global Offensive\game\bin\win64\cs2.exe"
+
+
+def test_a_compatibility_flag_joins_and_leaves_the_users_own(win, store):
+    fso = tweaks.find(f"game_fso@{GAME}")
+    assert fso is not None and fso.group == tweaks.GAME_GROUP and not fso.admin
+    assert tweaks.state(fso, win, store) == "off"  # Windows' default: optimizations on
+    win.reg_set(HKCU, LAYERS, GAME, SZ, "~ RUNASADMIN")
+    tweaks.switch(fso, True, win, store)
+    assert win.reg_get(HKCU, LAYERS, GAME)[1] == "~ RUNASADMIN DISABLEDXMAXIMIZEDWINDOWEDMODE"
+    assert tweaks.state(fso, win, store) == "on"
+    tweaks.restore(fso, win, store)
+    assert win.reg_get(HKCU, LAYERS, GAME) == (SZ, "~ RUNASADMIN")
+    # no value before: none after; and the user's later flags survive a restore
+    win.reg.clear()
+    tweaks.switch(fso, True, win, store)
+    assert win.reg_get(HKCU, LAYERS, GAME)[1] == "~ DISABLEDXMAXIMIZEDWINDOWEDMODE"
+    win.reg_set(HKCU, LAYERS, GAME, SZ, "~ DISABLEDXMAXIMIZEDWINDOWEDMODE HIGHDPIAWARE")
+    tweaks.restore(fso, win, store)
+    assert win.reg_get(HKCU, LAYERS, GAME)[1] == "~ HIGHDPIAWARE"
+    assert tweaks.tokens("$ ~ a  b") == ["A", "B"]
+
+
+def test_per_game_tweaks_bind_to_an_exe_and_restore_without_the_captures(win, store):
+    gpu = tweaks.get(f"game_gpu@{GAME}")
+    assert gpu.name == "GPU preference high performance" and not gpu.preset
+    assert tweaks.get("game_gpu@C:\\x.exe").changes[0].name == "C:\\x.exe"
+    with pytest.raises(TweakError):
+        tweaks.get("game_nope@C:\\x.exe")
+    out = tweaks.execute("on", [f"game_gpu@{GAME}", f"game_fso@{GAME}"], b=win, store=store,
+                         m=tweaks.Machine(gpus=2))  # fmt: skip
+    assert out["ok"], out
+    assert win.reg_get(HKCU, DX, GAME)[1] == "GpuPreference=2;"
+    states = tweaks.probe_games([GAME], win, store)
+    assert states == {f"game_fso@{GAME}": "on", f"game_gpu@{GAME}": "on"}
+    assert tweaks.game_states(GAME, win) == {"game_fso": "on", "game_gpu": "on"}
+    script = (store.path.with_name(tweaks.SCRIPT_NAME)).read_bytes().decode()
+    assert f"rem GPU preference high performance for {GAME}" in script
+    assert tweaks.split_admin("on", [f"game_fso@{GAME}"], False, store) == (
+        [f"game_fso@{GAME}"],
+        [],
+    )
+    tweaks.restore_all(win, store)
+    assert store.applied == {} and win.reg_get(HKCU, DX, GAME) is None
+    # one GPU: nothing to prefer
+    out = tweaks.execute("on", [f"game_gpu@{GAME}"], b=win, store=store, m=tweaks.Machine(gpus=1))
+    assert not out["ok"] and "not for this PC" in out["error"]
+
+
+def test_a_captures_per_game_states_name_its_runs():
+    a = {"core_parking": "off", "game_fso": "off"}
+    b = {"core_parking": "off", "game_fso": "on"}
+    assert tweaks.changes(a, b) == [("Fullscreen optimizations (this game)", "on", "off")]
+    assert ("Fullscreen optimizations (this game)", "off") in tweaks.active(b)
+
+
+def test_the_forced_platform_clock_fix_removes_and_restores_exactly(win, store, monkeypatch):
+    monkeypatch.setattr(tweaks, "boot_time", lambda: 0.0)  # a boot setting: not "pending" here
+    fix = tweaks.get("platform_clock")
+    assert tweaks.state(fix, win, store) == "on"  # nothing forced: nothing to do
+    win.boot["useplatformclock"] = "Yes"
+    assert tweaks.state(fix, win, store) == "custom"  # one of the two forced
+    win.boot["useplatformtick"] = "Yes"
+    assert tweaks.state(fix, win, store) == "off"
+    tweaks.switch(fix, True, win, store)
+    assert win.boot == {} and tweaks.state(fix, win, store) == "on"
+    with pytest.raises(TweakError):  # Frametrace never forces it
+        tweaks.switch(fix, False, win, Store(path=store.path.with_name("other.json")))
+    tweaks.restore(fix, win, store)
+    assert win.boot == {"useplatformclock": "Yes", "useplatformtick": "Yes"}
+    lines = tweaks.restore_lines(fix, {"saved": {"boot:useplatformclock": {"value": "Yes"}}})
+    assert lines == ["bcdedit /set {current} useplatformclock Yes"]
+
+
+def test_the_x3d_check_says_what_amds_driver_needs(win):
+    win.subkeys[(HKCU, tweaks.PACKAGES.lower())] = ["Microsoft.XboxGamingOverlay_7.0_x64__8w"]
+    win.running[tweaks.X3D_SERVICE] = True
+    got = tweaks.x3d_check(win)
+    assert [ok for ok, _ in got] == [True, True, True, True]
+    win.active = HIGH_PERFORMANCE
+    win.reg_set(HKCU, r"Software\Microsoft\GameBar", "AutoGameModeEnabled", DWORD, 0)
+    win.subkeys[(HKCU, tweaks.PACKAGES.lower())] = []
+    win.running.clear()
+    got = tweaks.x3d_check(win)
+    assert [ok for ok, _ in got] == [False, False, False, False]
+    assert "High performance" in got[0][1] and "chipset driver" in got[3][1]
+    win.running[tweaks.X3D_SERVICE] = False
+    assert "stopped" in tweaks.x3d_check(win)[3][1]
+    del win.subkeys[(HKCU, tweaks.PACKAGES.lower())]
+    assert tweaks.x3d_check(win)[2][0] is None  # couldn't tell
+
+
+def test_a_reconcile_sees_a_pair_put_back_by_hand(win, store):
+    vrr = tweaks.get("vrr_optimize")
+    tweaks.switch(vrr, True, win, store)
+    win.reg_set(HKCU, DX, "DirectXUserGlobalSettings", SZ, "SwapEffectUpgradeEnable=1;")
+    assert tweaks.reconcile(win, store) == ["vrr_optimize"]  # its pair is gone again
+
+
+def test_registry_reads_finds_value_names_in_system_files(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+    import registry_reads
+
+    sys32 = tmp_path / "System32"
+    (sys32 / "drivers").mkdir(parents=True)
+    (sys32 / "drivers" / "dxgkrnl.sys").write_bytes(b"\0" + "HwSchMode".encode("utf-16-le"))
+    (sys32 / "ntoskrnl.exe").write_bytes(b"GlobalTimerResolutionRequests\0")
+    (sys32 / "dwmcore.dll").write_bytes(b"x")
+    monkeypatch.setattr(registry_reads, "SYSTEM32", sys32)
+    got = registry_reads.scan(
+        {"HwSchMode": ["drivers/dxgkrnl.sys"], "GlobalTimerResolutionRequests": ["ntoskrnl.exe"],
+         "DisableThrottling": ["dwmcore.dll", "missing.dll"]},
+        registry_reads.every_binary(),
+    )  # fmt: skip
+    assert got["HwSchMode"] == [(str(Path("drivers/dxgkrnl.sys")), ["utf-16"])]
+    assert got["GlobalTimerResolutionRequests"] == [("ntoskrnl.exe", ["ascii"])]
+    assert got["DisableThrottling"] == []  # nowhere: Windows doesn't read it
+    if sys.platform != "win32":
+        assert registry_reads.main([]) == 2  # it reads Windows' own files: Windows only

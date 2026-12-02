@@ -3,7 +3,10 @@
 The inbox behind "Share captures" in the Frametrace window (see `docs/data.md` and
 `PRIVACY.md`). It runs on Supabase, project `frametrace` (eu-north-1, Stockholm).
 
-- `migrations/`: the tables (`submissions`, `deletions`, `config`) and the private `csv` bucket.
+- `migrations/`: the tables (`submissions`, `deletions`, `config`, `renames`) and the private
+  `csv` bucket. `20261201000001_frametrace_contributor_key.sql`: the contributor key the app can
+  compute too (the window shows it), and `frametrace_move_contributor`, which moves an install's
+  rows from its old, salted key.
   Row level security is on with no policies: only the edge functions, which use the service
   role, can read or write.
 - `functions/share`: the app uploads a capture, comparison or system test (`systest`, a quick

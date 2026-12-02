@@ -874,3 +874,64 @@ def test_focus_rings_show_on_tabs_and_the_primary_button(tk_root):
         assert ghost.cget("highlightcolor").upper() == t.c["accent"].upper()
         for w in (tabs, primary, ghost):
             w.destroy()
+
+
+def test_the_rail_foot_shows_the_contributor_id_with_sharing_off(tk_root, tmp_path, monkeypatch):
+    """Sharing off: the ID is still there; a click copies it and opens the contributor list.
+    With something shared, it opens the contributor's own page."""
+    import tkinter as tk
+    import webbrowser
+
+    from frametrace import gui, hotkey, presentmon, share, sysinfo
+
+    class Listener:
+        def __init__(self, key, cb):
+            self.hotkey = key
+
+        def start_and_wait(self):
+            return None
+
+        def is_alive(self):
+            return True
+
+        def stop(self):
+            pass
+
+    def not_found():
+        raise presentmon.PresentMonNotFound("not here")
+
+    monkeypatch.setattr(gui, "SETTINGS_PATH", tmp_path / "settings.json")
+    (tmp_path / "settings.json").write_text(json.dumps({"share": False}))
+    monkeypatch.setattr(hotkey, "HotkeyListener", Listener)
+    monkeypatch.setattr(sysinfo, "collect", fake_system)
+    monkeypatch.setattr(presentmon, "find_presentmon", not_found)
+    opened: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", opened.append)
+
+    app = gui.App(tk_root, captures_root=tmp_path / "captures")
+    app.sharer = share.Sharer(
+        tmp_path / "shared.json", "https://inbox/fn", lambda *a: pytest.fail("no request")
+    )
+    app._render_foot()
+    tk_root.update()
+    key = app.sharer.contributor
+
+    def texts(w):
+        out = [w.cget("text")] if isinstance(w, tk.Label) else []
+        for child in w.winfo_children():
+            out += texts(child)
+        return out
+
+    foot = texts(app.foot)
+    assert "Contributor ID" in foot and key in foot
+    assert app.sharer.state["install"] not in foot  # the install ID deletes data: never shown
+
+    app.open_contributor()
+    assert opened == [share.CONTRIBUTORS_URL]
+    assert tk_root.clipboard_get() == key
+    assert texts(app.note) == ["Nothing is shared under this ID. ID copied.", key]
+
+    app.sharer.state["captures"]["20261201-120000-cs2"] = {"sha": "ab", "csv": "sent"}
+    app.open_contributor()
+    assert opened[-1] == share.contributor_url(key)
+    app.on_close()

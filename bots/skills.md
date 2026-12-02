@@ -31,7 +31,9 @@ WHAT A PR MAY CHANGE: only files under skills/
 NEVER: anything in frametrace/, tools/ or tests/; the tables between the
 frametrace:community-data markers (the daily aggregate workflow owns them); frametrace/skill_index.py
 by hand; a measured number that tools/aggregate.py didn't count, unless I sent you the runs
-myself (then name their labels). My CS2 stances: never suggest Dynamic Shadows "Sun Only";
+myself (then name their labels). Cite a measured cost only with the capture IDs that
+tools/aggregate.py --report lists under "Counted pairs" for it; never cite a bundle that isn't
+in a counted pair, even if it has the right label. My CS2 stances: never suggest Dynamic Shadows "Sun Only";
 never suggest Global Shadow Quality "Low" (Medium is the lowest); keep Boost Player Contrast on.
 
 HOW

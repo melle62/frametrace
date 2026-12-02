@@ -50,12 +50,29 @@ CONSENT_VERSION = 2
 STATE_PATH = Path(os.environ.get("APPDATA", Path.home())) / "Frametrace" / "shared.json"
 PRIVACY_URL = "https://github.com/melle62/frametrace/blob/main/PRIVACY.md"
 DATASET_URL = "https://github.com/melle62/frametrace-data"
+# The contributor ID: the first PUBLIC_KEY_LEN hex characters of SHA-256(KEY_PREFIX + install
+# ID). The inbox computes the same key (server/supabase/functions/_shared/common.ts), so the
+# window can show it with sharing off, and nothing is asked of the server to show it.
+KEY_PREFIX = "frametrace-contributor:"
+PUBLIC_KEY_LEN = 16
+CONTRIBUTORS_URL = f"{DATASET_URL}/tree/data/contributors"
 MAX_CSV_BYTES = 50 * 1024 * 1024
 CSV_RETRY_S = 6 * 3600  # after the inbox says "send the CSV later"
 USER_AGENT = f"frametrace/{__version__}"
 CREATE_NO_WINDOW = 0x08000000
 # Who suggested the changes between A and B (asked in the Compare view).
 ADVICE = ["Claude", "ChatGPT", "Gemini", "Another AI", "A guide or video", "My own idea"]
+
+
+def public_key(install: str) -> str:
+    """The contributor ID the dataset files an install's data under (its folder name)."""
+    digest = hashlib.sha256((KEY_PREFIX + install.lower()).encode("utf-8")).hexdigest()
+    return digest[:PUBLIC_KEY_LEN]
+
+
+def contributor_url(key: str) -> str:
+    """The contributor's page in the dataset: everything shared under that ID."""
+    return f"{DATASET_URL}/blob/data/contributors/{key}.md"
 
 
 class ShareError(RuntimeError):
@@ -386,11 +403,19 @@ class Sharer:
         return caps + tests + sum(1 for p in self.state["pairs"].values() if p.get("sha"))
 
     def install_id(self) -> str:
+        """The random ID that authorizes this install's uploads and its delete. Made on the PC
+        the first time it's needed (the window asks for it at start, to show the contributor
+        ID). It never leaves the PC unless sharing is on; never show it: it deletes the data."""
         with self.lock:
             if not self.state.get("install"):
                 self.state["install"] = str(uuid.uuid4())
                 self._save()
             return self.state["install"]
+
+    @property
+    def contributor(self) -> str:
+        """This install's contributor ID in the public dataset (safe to show)."""
+        return public_key(self.install_id())
 
     def note_pair(
         self,

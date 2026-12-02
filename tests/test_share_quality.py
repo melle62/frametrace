@@ -95,7 +95,7 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     r["game"]["path"] = r"C:\Users\Melvin\Games\cs2.exe"
     r["system"]["errors"] = [r"probe failed in C:\Users\Melvin"]
     r["user"]["baseline"] = "20261126-223000-cs2"  # the run it's measured against
-    r["system"]["tweaks"] = {"core_parking": "on", "mpo": "off"}
+    r["system"]["tweaks"] = {"core_parking": "on", "mpo": "off", "game_fso": "on"}
     before = copy.deepcopy(r)
     b = share.capture_bundle(r)
     text = json.dumps(b)
@@ -104,7 +104,8 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     assert "window_title" not in b["game"] and b["system"]["errors"] == 1
     assert b["user"]["label"] == "Baseline"
     assert b["user"]["baseline"] == "20261126-223000-cs2"  # PRIVACY.md: what you arranged
-    assert b["system"]["tweaks"] == {"core_parking": "on", "mpo": "off"}  # PRIVACY.md: tweaks
+    # PRIVACY.md: tweaks, the game's own included, never with its exe path
+    assert b["system"]["tweaks"] == {"core_parking": "on", "mpo": "off", "game_fso": "on"}
     assert b["analysis"] == json.loads(json.dumps(before["analysis"]))  # numbers untouched
     assert r == before  # the saved result is untouched
 
@@ -286,6 +287,29 @@ def test_forget_deletes_on_the_server_and_starts_over(tmp_path):
     assert sharer.install_id() != first
 
 
+def test_the_contributor_id_is_made_on_the_pc_without_asking_the_server(tmp_path):
+    """Shown with sharing off: the install ID is made locally and nothing is sent."""
+    sharer = share.Sharer(tmp_path / "shared.json", "https://inbox/fn", lambda *a: pytest.fail())
+    key = sharer.contributor
+    assert len(key) == 16 and int(key, 16) >= 0
+    assert key == share.public_key(sharer.state["install"])
+    again = share.Sharer(tmp_path / "shared.json", "https://inbox/fn", lambda *a: pytest.fail())
+    assert again.contributor == key  # saved in shared.json: the same ID next start
+    sharer.reset()
+    assert sharer.contributor != key  # deleting starts over as a new contributor
+    assert share.contributor_url(key).endswith(f"/blob/data/contributors/{key}.md")
+
+
+def test_the_inbox_files_data_under_the_key_the_window_shows():
+    """The inbox's formula (WebCrypto SHA-256 in common.ts) gives this for the same ID."""
+    install = "0F8E3A52-6C1D-4B7A-9E2F-3D4C5B6A7980"
+    assert share.public_key(install) == "968ac1d32475696a"  # computed with Node's WebCrypto
+    ts = (ROOT / "server/supabase/functions/_shared/common.ts").read_text(encoding="utf-8")
+    assert f'export const KEY_PREFIX = "{share.KEY_PREFIX}";' in ts
+    assert f"export const PUBLIC_KEY_LEN = {share.PUBLIC_KEY_LEN};" in ts
+    assert "sha256(KEY_PREFIX + install.toLowerCase())" in ts
+
+
 def test_no_endpoint_means_no_sharing(tmp_path):
     sharer = share.Sharer(tmp_path / "s.json", "", lambda *a: pytest.fail("no request"))
     assert not sharer.available
@@ -337,6 +361,13 @@ def test_a_tweak_pair_is_neither_a_baseline_nor_a_settings_cost():
     c["system"]["tweaks"] = b["system"]["tweaks"]  # a setting and a tweak: neither counts
     both = quality.judge_pair(a, c)
     assert not both.usable_for_costs and not both.usable_for_tweaks
+    d = capture(seed=7)
+    d["system"]["tweaks"] = {**a["system"]["tweaks"], "game_fso": "on"}
+    e = capture(seed=8)
+    e["system"]["tweaks"] = {**a["system"]["tweaks"], "game_fso": "off"}
+    per_game = quality.judge_pair(d, e)  # the game's own fullscreen optimizations flipped
+    assert per_game.tweak_changes == [("Fullscreen optimizations (this game)", "off", "on")]
+    assert per_game.usable_for_tweaks and not per_game.baseline
     old = capture(seed=6)  # captures from before tweaks were recorded judge as before
     assert quality.judge_pair(old, capture(seed=5)).baseline
     assert quality.judge_pair(a, old).baseline
@@ -554,6 +585,11 @@ def test_aggregate_combines_bundles_and_pairs_the_runs_inside_them(tmp_path):
     assert len(aggregate.rows_for({"cs2.exe"}, judged, people)) == 1
     report = aggregate.report(judged, people)
     assert "| cs2.exe | Dust Benchmark | 3 | 1 | 3 | 2 (2) | 1 | 1 |" in report
+    # the counted pair is listed with both bundles' run IDs, oldest first
+    assert "## Counted pairs" in report
+    counted = [ln for ln in report.splitlines() if ln.startswith("| cs2.exe | Dust Benchmark | `")]
+    assert len(counted) == 1
+    assert f" | {ids[0]}, {ids[1]} | {ids[2]}, {ids[3]} | " in counted[0]
 
 
 def test_aggregate_pairs_each_bound_row_with_its_baseline(tmp_path):

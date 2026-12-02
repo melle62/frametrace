@@ -5,12 +5,13 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-11-30):** alpha. `main` = PR #35 (`d120ce2`, the release hook). Open: PR #36
-(CS2 skill: one-change costs, in Claude's review loop) and PR #37 (the evening report).
-`pytest` on Linux: 166 pass, 12 skip; with a display 177 pass, 1 skip; on the dev PC's Python
-3.15 177 pass, 1 skip. CI on Python 3.10 and 3.13.
-Dataset `data` `dc72777` (2026-11-30 19:42 UTC): 80 captures (71 CS2, 9 Forza Horizon 6), 28
-comparisons, 1 trusted contributor (Melvin), 9 usable one-change pairs (CS2, Dust Benchmark).
+**Status (2026-12-01):** alpha. `main` = PR #41 (`213a562`, the community tables on data
+`fec4eaf`). Open: PR #42 (CS2 skill: MSAA None, CMAA2, Shader and Texture Filtering costs, in
+Claude's review loop) and PR #43 (the 2026-12-01 report). `pytest` on Linux: 171 pass, 15
+skip; with a display 180 pass, 1 skip; on the dev PC's Python 3.15 177 pass, 1 skip (before
+PR #36). CI on Python 3.10 and 3.13.
+Dataset `data` `fec4eaf` (2026-12-01 02:25 UTC): 122 captures, 36 comparisons, 2
+contributors (Melvin trusted), 16 usable one-change pairs (CS2, Dust Benchmark).
 
 ## Docs
 
@@ -172,9 +173,13 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 ## Next steps
 
-1. The CS2 skill's Measured costs prose cites export `dc72777` and all 9 one-change
-   pairs (PR #36). Still unmeasured: MSAA 2X → CMAA2, Global Shadow Quality → Very High,
-   Model / Texture Detail, Shader Detail, Anisotropic 4X → 16X and Trilinear, FSR.
+1. The CS2 skill's Measured costs prose cites export `fec4eaf` and the 16 usable Dust
+   Benchmark one-change pairs (PR #42, merged). Still unmeasured: Global Shadow Quality → Very
+   High, Model / Texture Detail (every Dust Benchmark run has it Low), one Trilinear run, and
+   FSR. MSAA 2X → None and CMAA2 from None are measured (the two-key 2X → CMAA2 path is not a
+   counted pair); Shader Low → High and Texture Filtering 16X → 4X are measured. Same-settings
+   Base bundles of two sessions on 2026-11-30 differ by about 7%: compare only within one
+   session.
 2. Windows checks by hand of PR #11, #13, #17, #18, #19 and #28 (lists in AGENTS.md section 2:
    dragging with a real mouse, multi-select, benchmark tags); light mode by Melvin's own eye.
 3. The ForzaTech settings reader for FH6, then FH6 one-change runs.
@@ -186,7 +191,21 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 Folded in from `docs/project/log/` (newest first):
 
-- 2026-11-30: PR #37 (this report's PR): `bots/research.md` saves a second report the same
+- 2026-12-01: PR #43 (this report's PR): `tools/aggregate.py --report` lists the counted
+  pairs with both sides' capture IDs; `bots/skills.md` cites a measured cost only with them,
+  `bots/research.md` names which session's pairs count. PR #42 had cited bundles the tables
+  don't count.
+- 2026-12-01: PR #41 (merged), community data on `fec4eaf`: MSAA 2X → None, None → CMAA2,
+  Shader Detail Low → High, Texture Filtering 16X → 4X; 16 pairs in all.
+- 2026-11-30: PR #40 (merged): the community tables name the game's resolution on the display
+  (`1920×1440 on 2560×1440`), read per engine by `gamesettings.resolution()`.
+- 2026-11-30: PR #39 (merged): a new bundle with no label is saved with its one change as
+  `user.label` (`feed.auto_label`). Open: a look on the dev PC.
+- 2026-11-30: PR #38 (merged): Compare warns when A and B are two games or two benchmarks, and
+  such a pair isn't shared as a comparison (`summary.same_scene()`). Open: a look on the dev PC.
+- 2026-11-30: PR #36 (merged): the CS2 skill's Measured costs prose cites export `dc72777`
+  (MSAA, Particle, AO and shadow pairs).
+- 2026-11-30: PR #37 (merged): `bots/research.md` saves a second report the same
   day as `-improve-2.md` (the evening report would have overwritten the morning one) and has
   the digest name the changed setting of unlabelled bundles.
 - 2026-11-30: PR #35 (merged): the inbox's pg_cron starts the export at 02:23 UTC (GitHub ran

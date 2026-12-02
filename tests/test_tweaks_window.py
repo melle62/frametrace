@@ -12,7 +12,7 @@ from test_gui_parts import _saved_captures
 from frametrace import summary
 
 
-def _window(tk_root, tmp_path, monkeypatch, states: dict, calls: list, queue=False):
+def _window(tk_root, tmp_path, monkeypatch, states: dict, calls: list, queue=False, path=None):
     from frametrace import gui, hotkey, presentmon, sysinfo, tweaks
 
     class Listener:
@@ -52,6 +52,10 @@ def _window(tk_root, tmp_path, monkeypatch, states: dict, calls: list, queue=Fal
     monkeypatch.setattr(tweaks, "run", fake_run)
     root = tmp_path / "captures"
     first = _saved_captures(root, 1, apps=("cs2.exe",))[0]
+    if path:  # the game's exe, as a capture records it: the per-game tweaks need it
+        result = json.loads((first / "result.json").read_text())
+        result["game"] = {**(result.get("game") or {}), "name": "Counter-Strike 2", "path": path}
+        (first / "result.json").write_text(json.dumps(result))
     app = gui.App(tk_root, captures_root=root)
     monkeypatch.setattr(app, "kick_share", lambda: None)
     return app, root, first
@@ -339,3 +343,65 @@ def _walk(w):
     for child in w.winfo_children():
         yield child
         yield from _walk(child)
+
+
+def test_per_game_tweaks_the_x3d_check_and_windows_settings(tk_root, tmp_path, monkeypatch):
+    from frametrace import tweaks
+
+    exe = r"C:\Games\cs2\game\bin\win64\cs2.exe"
+    states = {tw.id: "off" for tw in (*tweaks.CATALOG, *tweaks.game_tweaks([exe]))}
+    calls: list = []
+    x3d = tweaks.Machine(x3d_dual=True, hybrid=False, laptop=False, ram_gb=64, ssd=True,
+                         build=26100, gpus=2)  # fmt: skip
+    monkeypatch.setattr(tweaks, "detect", lambda: x3d)
+    found = [
+        (True, "The power plan is Balanced, which the driver needs."),
+        (False, "Game Mode is off. Switch it on under Graphics."),
+    ]
+    monkeypatch.setattr(tweaks, "probe_x3d", lambda: found)
+    monkeypatch.setattr(
+        tweaks, "probe_games",
+        lambda paths: {tw.id: states.get(tw.id, "off") for tw in tweaks.game_tweaks(paths)},
+    )  # fmt: skip
+    app, *_ = _window(tk_root, tmp_path, monkeypatch, states, calls, path=exe)
+    assert app.game_paths() == [("Counter-Strike 2", exe)]
+    app.open_tweaks()
+    _settle(app)
+    tk_root.update()
+    texts = _texts(app.page_tweaks.inner).replace("\u200a", "")  # silk titles are spaced
+    rich = _rich(app.page_tweaks.inner)
+    assert "X3D CHECK" in texts and "1 of 2 hold" in texts and "Game Mode is off" in rich
+    assert "PER GAME" in texts and exe in rich  # the path wraps, so it is rich text
+    assert "Fullscreen optimizations off" in texts and "GPU preference high performance" in texts
+    assert "IN WINDOWS SETTINGS" in texts and "Do Not Disturb while you play" in rich
+    # a per-game switch goes through the same path as any tweak
+    fso = tweaks.find(f"game_fso@{exe}")
+    app.flip_tweak(fso)
+    _settle(app)
+    assert calls[-1] == ("on", [f"game_fso@{exe}"], False)
+    assert app.tweak_states[f"game_fso@{exe}"] == "on"
+    text = app.tweaks_text(app.tweak_states, tweaks.Store.load())
+    assert "Per game, Counter-Strike 2:" in text and "- Fullscreen optimizations: off" in text
+    assert "X3D check:" in text and "- check: Game Mode is off" in text
+    app.on_close()
+
+
+def test_a_single_ccd_pc_on_windows_10_sees_no_x3d_check_or_settings_panel(
+    tk_root, tmp_path, monkeypatch
+):
+    from frametrace import tweaks
+
+    states = {tw.id: "off" for tw in tweaks.CATALOG}
+    win10 = tweaks.Machine(x3d_dual=False, hybrid=False, laptop=False, ram_gb=32, ssd=True,
+                           build=19045, gpus=1)  # fmt: skip
+    monkeypatch.setattr(tweaks, "detect", lambda: win10)
+    monkeypatch.setattr(tweaks, "probe_x3d", lambda: [(True, "never asked")])
+    app, *_ = _window(tk_root, tmp_path, monkeypatch, states, [])
+    app.open_tweaks()
+    _settle(app)
+    tk_root.update()
+    texts = _texts(app.page_tweaks.inner).replace("\u200a", "")
+    assert "X3D CHECK" not in texts and "IN WINDOWS SETTINGS" not in texts
+    assert "PER GAME" not in texts  # no capture with an exe path
+    assert app.x3d_status is None
+    app.on_close()

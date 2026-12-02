@@ -35,3 +35,9 @@
   upload, sent once; the window's saved record and share kick; the dataset's systest path,
   stats and deletion; the tweak tables and the doc's markers. The TypeScript change wasn't
   type-checked here (no Deno). On Windows: no.
+- Merged `main` again on 2026-12-02 (after #45 and #47): conflicts in PRIVACY.md (kept the
+  system-test paragraph and #45's contributor ID text), `docs/data.md` (the `share` row keeps
+  both `systest` and `renames`; the export writes `systests/` and moves renamed contributors)
+  and `docs/project/system-tweaks.md` (follow-ups: the tweak table is this PR's
+  `docs/tweak-data.md`, the fullscreen flag shipped in #47). `pytest` 255 pass, 30 skip;
+  `ruff check .` clean; skills in sync.

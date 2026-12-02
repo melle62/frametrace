@@ -26,9 +26,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #35 (merged 2026-11-30). `pytest` on Linux: 166 pass, 12 skip (Tk and
-  Windows-only); with a display (`xvfb-run`) 177 pass, 1 skip; on the dev PC's Python 3.15
-  177 pass, 1 skip.
+- `main` has PR #41 (merged 2026-12-01). `pytest` on Linux: 171 pass, 15 skip (Tk and
+  Windows-only); with a display (`xvfb-run`, Python with Tk) 180 pass, 1 skip (PR #38); on
+  the dev PC's Python 3.15 177 pass, 1 skip (before PR #36).
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -103,6 +103,14 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).
+- Contributor ID (since 2026-12-01): the rail's foot shows it under Sharing, with sharing on or
+  off: the first 16 hex characters of SHA-256(`frametrace-contributor:` + install ID)
+  (`share.public_key`), which the inbox now uses as the key too (`common.ts`, a test keeps them
+  equal), so showing it asks nothing of the server. The install ID is made at first start and
+  never shown (it deletes the data). A click copies the ID and opens `contributors/<ID>.md` on
+  the dataset's data branch, or the contributors list when nothing was sent under it. The old,
+  salted keys move to the new ones on an install's next share (`renames`; the export moves the
+  files). Seen in `tools/window_shots.py` on Linux; not checked on the dev PC yet.
 - Live services: a Supabase inbox (project `frametrace`, eu-north-1) receives opt-in shared
   captures; a daily export publishes them to `melle62/frametrace-data`, started at 02:23 UTC
   by the inbox's pg_cron (GitHub ran its own schedules 8-11 hours late). When the export has
@@ -111,9 +119,12 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   skills' community-data tables (`docs/data.md`, "The daily release").
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
 - System tweaks (since 2026-12-01, `docs/project/system-tweaks.md`): the top bar's System
-  tweaks button opens a page with 20 Windows settings in six groups (`tweaks.CATALOG`; 19 more
+  tweaks button opens a page with 22 Windows settings in six groups (`tweaks.CATALOG`; 19 more
   taken out in the safety review sit in `tweaks.RETIRED`, restore only), a switch each, Restore
-  and Restore all. A tweak gated for this PC's hardware (`tweaks.GATES`: two-CCD X3D, laptop,
+  and Restore all. Under the groups: per-game tweaks for the captured games
+  (`tweaks.GAME_TWEAKS`, bound to an exe: `game_fso@<exe>`), and on Windows 11 a pointer to the
+  Do Not Disturb game rule; above them, on a two-CCD X3D CPU, a read-only X3D check
+  (`tweaks.x3d_check`). A tweak gated for this PC's hardware (`tweaks.GATES`: two-CCD X3D, laptop,
   Intel hybrid on Windows 10, RAM, hard disk, Windows build) reads "not for this PC" and has
   no switch; presets never apply one. Frametrace saves exactly what was there before it changes a
   setting (`%APPDATA%\Frametrace\tweaks.json`, plus `restore-tweaks.cmd` beside it) and
@@ -216,6 +227,7 @@ python -m frametrace share-preview CAPTURE_FOLDER   # or a system test's .json f
 python -m frametrace tweaks         # every system tweak and its state; on|off|restore ID...
 python -m frametrace tweaks restore --all   # put back everything Frametrace changed
 python -m frametrace systest        # the quick system test (Windows): timers, wake-up, frame loop
+python tools/registry_reads.py --all  # which Windows files name the retired tweaks' values
 
 python tools/sync_skills.py         # after editing the shared rules or a skill's process names
 python tools/sync_skills.py --check
@@ -361,9 +373,10 @@ order:
    the 7800X3D baselines again.
 2. Labels, groups and delete to the Recycle Bin (`SHFileOperationW`) on Windows; the
    `TextDialog` title bar.
-3. The window on real hardware: Compare with real captures, the sharing foot row. (Light mode,
-   125% and 150% and every view were checked with real Plex on 2026-11-30, design audit stage
-   5; light mode by eye is still Melvin's.)
+3. The window on real hardware: Compare with real captures, the sharing foot row and its
+   Contributor ID link (hover, focus ring, click). (Light mode, 125% and 150% and every view
+   were checked with real Plex on 2026-11-30, design audit stage 5; light mode by eye is still
+   Melvin's.)
 4. Settings readers on a real Unreal game and a real Unity game installed on the PC: find the
    files, compare with what Frametrace reads, fix the reader (per engine, not per game).
 5. CH2 drawn under CH1 on GPU-limited captures (check by toggling CH1 off).
