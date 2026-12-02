@@ -172,11 +172,13 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 ## Next steps
 
-1. The CS2 skill's Measured costs prose cites export `dc72777` (PR #36); PR #42 brings it to
-   `fec4eaf` (MSAA 2X → None, None → CMAA2, Shader Detail Low → High, Texture Filtering
-   16X → 4X). Still unmeasured: Model / Texture Detail (every Dust Benchmark run has it Low),
-   Global Shadow Quality → Very High, Trilinear, FSR. Same-settings Base bundles of two
-   sessions on 2026-11-30 differ by about 7%: compare only within one session.
+1. The CS2 skill's Measured costs prose cites export `fec4eaf` and the 16 usable Dust
+   Benchmark one-change pairs (PR #42, merged). Still unmeasured: Global Shadow Quality → Very
+   High, Model / Texture Detail (every Dust Benchmark run has it Low), one Trilinear run, and
+   FSR. MSAA 2X → None and CMAA2 from None are measured (the two-key 2X → CMAA2 path is not a
+   counted pair); Shader Low → High and Texture Filtering 16X → 4X are measured. Same-settings
+   Base bundles of two sessions on 2026-11-30 differ by about 7%: compare only within one
+   session.
 2. Windows checks by hand of PR #11, #13, #17, #18, #19 and #28 (lists in AGENTS.md section 2:
    dragging with a real mouse, multi-select, benchmark tags); light mode by Melvin's own eye.
 3. The ForzaTech settings reader for FH6, then FH6 one-change runs.
