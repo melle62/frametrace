@@ -406,3 +406,16 @@ def test_only_the_sections_are_measured_joined_end_to_end():
                      origin, "game.exe")  # fmt: skip
     whole, _, none = capture._cut(rows, Window(origin + 2, origin + 18), origin, "game.exe")
     assert none == [] and max(r["ms_between_presents"] for r in whole) == 80.0
+
+
+def test_tasklist_output_in_the_console_code_page_is_read(monkeypatch):
+    """tasklist groups digits with byte 0xFF on a Swedish locale (cp850's no-break space), which
+    isn't UTF-8: Python 3.15 reads command output as UTF-8, so this failed on the dev PC."""
+    line = b'"cs2.exe","18312","Console","1","1\xff254\xff332 K"\r\n"cs2.exe","20","Console","1","9 K"\r\n'
+    script = f"import sys; sys.stdout.buffer.write({line!r})"
+    monkeypatch.setattr(extension, "_NO_WINDOW", 0)
+    out = extension._quiet([sys.executable, "-c", script])
+    assert "�" in out or "\xff" in out  # read, whatever the platform's default encoding
+    assert extension._pids(out, "CS2.EXE") == [18312, 20]
+    assert extension._pids(out, "steam.exe") == []
+    assert extension._quiet(["no-such-command-anywhere"]) == ""

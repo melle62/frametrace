@@ -227,6 +227,7 @@ def _run(cmd: list[str], timeout: float) -> str:
         cmd,
         capture_output=True,
         text=True,
+        errors="replace",  # console code page, not UTF-8
         timeout=timeout,
         check=False,
         creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0,

@@ -408,12 +408,7 @@ class Host:
         """Process ids of running processes with this image name."""
         if os.name != "nt":
             return []
-        out = _quiet(["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {name}"])
-        pids = []
-        for row in csv.reader(io.StringIO(out)):
-            if len(row) > 1 and row[0].lower() == name.lower() and row[1].isdigit():
-                pids.append(int(row[1]))
-        return pids
+        return _pids(_quiet(["tasklist", "/FO", "CSV", "/NH", "/FI", f"IMAGENAME eq {name}"]), name)
 
     def wait_for(self, name: str, timeout: float, running: bool = True) -> bool:
         """Wait until a process is running (or, with running=False, gone)."""
@@ -602,18 +597,34 @@ class Host:
 
 
 def _quiet(cmd: list[str]) -> str:
+    """A Windows command's output. It comes in the console's code page, not UTF-8 (tasklist
+    groups digits with byte 0xFF on a Swedish locale), so what can't be read becomes U+FFFD
+    instead of failing: the parts read here are ASCII."""
     try:
-        return subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            timeout=30,
-            check=False,
-            creationflags=_NO_WINDOW,
-        ).stdout
+        return (
+            subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=30,
+                check=False,
+                creationflags=_NO_WINDOW,
+            ).stdout
+            or ""
+        )
     except (OSError, subprocess.SubprocessError) as e:
         log.warning("%s failed: %s", cmd[0], e)
         return ""
+
+
+def _pids(tasklist_csv: str, name: str) -> list[int]:
+    """Process ids from `tasklist /FO CSV /NH` output for one image name."""
+    pids = []
+    for row in csv.reader(io.StringIO(tasklist_csv)):
+        if len(row) > 1 and row[0].lower() == name.lower() and row[1].isdigit():
+            pids.append(int(row[1]))
+    return pids
 
 
 # --- command line -----------------------------------------------------------------------------
