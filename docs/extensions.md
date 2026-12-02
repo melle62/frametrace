@@ -113,8 +113,9 @@ python -m frametrace ext hash frametrace-cs2-auto
 ```
 
 The content hash (`extension.content_hash`) covers what `ext install` copies: every file's path
-and SHA-256, leaving out `.git`, `__pycache__` and `*.pyc`, so it doesn't depend on how GitHub
-zips the repo. `name`, `version`, `games`, `purpose` and `access` repeat the manifest at that
+and SHA-256, leaving out `.git`, `__pycache__` and `*.pyc`, with CRLF line ends read as LF, so
+it doesn't depend on how GitHub zips the repo or on Git's line ends on Windows. The repo must be
+public: the window downloads it without signing in. `name`, `version`, `games`, `purpose` and `access` repeat the manifest at that
 commit; the Market shows them before anything is downloaded.
 
 ## What an extension is

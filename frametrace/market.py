@@ -119,7 +119,15 @@ def download_folder(repo: str, ref: str, dest: Path, fetch: Fetch | None = None)
     manifest. Refuses a zip that's too big, has too many files or a path that leaves dest."""
     if not _REPO.match(repo) or not _REF.match(ref):
         raise MarketError(f"Not a GitHub repo and ref: {repo} {ref}")
-    data = (fetch or _fetch)(archive_url(repo, ref))
+    try:
+        data = (fetch or _fetch)(archive_url(repo, ref))
+    except MarketError as e:
+        if "404" not in str(e):
+            raise
+        raise MarketError(
+            f"GitHub has no public repo {repo} at {ref}. Check the address: a private repo "
+            "can't be installed."
+        ) from None
     if len(data) > MAX_ZIP:
         raise MarketError(f"{repo} is {len(data) // 1024 // 1024} MB: too big for an extension.")
     try:

@@ -48,6 +48,9 @@ def test_content_hash_is_what_install_copies(tmp_path, ext_src):
     (ext_src / ".git").mkdir()
     (ext_src / ".git" / "HEAD").write_text("ref")
     assert extension.content_hash(ext_src) == h  # left out, as install leaves them out
+    init = ext_src / "__init__.py"
+    init.write_bytes(init.read_bytes().replace(b"\n", b"\r\n"))
+    assert extension.content_hash(ext_src) == h  # a Windows clone's CRLF hashes as LF
     (ext_src / "extra.py").write_text("x = 1\n")
     assert extension.content_hash(ext_src) != h
     assert extension.cli(["hash", str(ext_src)]) == 0

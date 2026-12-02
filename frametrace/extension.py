@@ -241,7 +241,8 @@ def _copied(name: str) -> bool:
 def content_hash(folder: Path) -> str:
     """SHA-256 of what install copies from a folder: every file's path (with /) and its own
     SHA-256, in path order. The Market's index lists it for each official extension, so a
-    download is checked whatever form GitHub zips it in."""
+    download is checked whatever form GitHub zips it in. Line ends count as LF: a clone on
+    Windows (Git's autocrlf) hashes the same as GitHub's zip."""
     folder = Path(folder)
     files = []
     for dirpath, dirnames, filenames in os.walk(folder):
@@ -252,7 +253,8 @@ def content_hash(folder: Path) -> str:
                 files.append((path.relative_to(folder).as_posix(), path))
     h = hashlib.sha256()
     for rel, path in sorted(files):
-        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(path.read_bytes()).digest())
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).digest())
     return h.hexdigest()
 
 

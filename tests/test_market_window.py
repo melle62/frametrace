@@ -97,7 +97,8 @@ def test_a_custom_extension_shows_what_it_touches_before_it_installs(
     app.market_url_var.set("https://github.com/nobody/missing")
     app.market_check_custom()
     assert _pump(tk_root, lambda: not app.market_busy)
-    assert "HTTP 404" in (app.market_error or "") and app.market_custom is None
+    assert "no public repo nobody/missing" in (app.market_error or "")
+    assert app.market_custom is None
     app.on_close()
 
 
