@@ -31,6 +31,13 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   `share_version`). Raising `share.CONSENT_VERSION` asks people who said yes again; people who
   said no aren't asked again. The rail has the toggle, the foot shows the state ("12 shared",
   "retries later") and **Delete my shared data**.
+- **Contributor ID.** `Sharer.contributor` is `public_key(install ID)`: the first 16 hex
+  characters of SHA-256(`frametrace-contributor:` + install ID), the same key the inbox files
+  the data under. The install ID is made on the PC when the window first shows the foot (it
+  used to wait for the first share), so the foot shows the ID with sharing on or off and asks
+  nothing of the server. A click copies it and opens `contributors/<ID>.md` in the dataset when
+  something was sent under it (`Sharer.total`), else the contributors list. The install ID is
+  never shown: it authorizes `forget`.
 - **What's sent.** `capture_bundle(result)` is `result.json` with these changes: the start time
   in UTC; `capture.other_presenters` becomes a count; `capture.foreground` becomes
   `foreground_is_game`; `game.window_title` and the CLI's `capture.source` go; `system.errors`
@@ -70,13 +77,20 @@ touch them. The `csv` bucket is private, 50 MB per file, `application/gzip` only
 
 | Function | Who calls it | What it does |
 |---|---|---|
-| `POST /functions/v1/share` | the app | `{install, kind, id, schema, app, data, csv?}`: validates (UUID v4, id pattern, schema 1, JSON ≤ 512 KB, CSV ≤ 50 MB), refuses deleted installs (410), allows 2,000 submissions per contributor per day (429), upserts by (contributor, kind, id), and for a new CSV returns a signed upload URL (2 h) that the app PUTs the gzip to, unless 40 of the contributor's or 250 CSVs in all from the last day are still waiting for the export (`csv_deferred`) |
-| `POST /functions/v1/forget` | the app | `{install}`: deletes the install's rows and CSVs, puts its key on the deletions list |
-| `POST /functions/v1/export` | the export workflow | `pull` (rows not exported yet, paged with an `after` cursor, signed CSV download URLs) and `ack` (marks rows exported if they didn't change since; archived CSVs are removed from the bucket). `done` (the run has published the data branch: records it in `releases`, wakes Ari once a day, starts `aggregate.yml`; "The daily release" below). Accepts only a GitHub Actions OIDC token for `melle62/frametrace-data` on `refs/heads/main` |
+| `POST /functions/v1/share` | the app | `{install, kind, id, schema, app, data, csv?}`: validates (UUID v4, id pattern, schema 1, JSON ≤ 512 KB, CSV ≤ 50 MB), refuses deleted installs (410), allows 2,000 submissions per contributor per day (429), moves rows from the install's old key (`renames`), upserts by (contributor, kind, id), and for a new CSV returns a signed upload URL (2 h) that the app PUTs the gzip to, unless 40 of the contributor's or 250 CSVs in all from the last day are still waiting for the export (`csv_deferred`) |
+| `POST /functions/v1/forget` | the app | `{install}`: deletes the install's rows and CSVs under both its keys (new and old form), puts both on the deletions list |
+| `POST /functions/v1/export` | the export workflow | `pull` (rows not exported yet, paged with an `after` cursor, signed CSV download URLs, the deletions and the renames) and `ack` (marks rows exported if they didn't change since; archived CSVs are removed from the bucket). `done` (the run has published the data branch: records it in `releases`, wakes Ari once a day, starts `aggregate.yml`; "The daily release" below). Accepts only a GitHub Actions OIDC token for `melle62/frametrace-data` on `refs/heads/main` |
 
-**Contributor key**: HMAC-SHA256 of the install ID with a salt generated inside the database
-(`config.contributor_salt`, never shown). The install ID itself isn't stored. The public
-dataset uses the key's first 16 hex characters.
+**Contributor key** (since 2026-12-01): SHA-256 of `frametrace-contributor:` and the install
+ID in lower case (`common.ts` `contributor()`, `KEY_PREFIX`), the same formula as the app's
+`share.public_key()`; a test keeps the two equal. The install ID itself isn't stored. The
+public dataset uses the key's first 16 hex characters: the contributor ID the window shows.
+The install ID is 122 random bits, so the key needs no secret to stay one-way. Before, the key
+was HMAC-SHA256 with a salt kept in the database (`config.contributor_salt`), which only the
+server could compute. `share` moves an install's rows from that old key to the new one on its
+first request after the change (`frametrace_move_contributor`, migration
+`20261201000001_frametrace_contributor_key.sql`) and records the move in `renames`; the export
+then moves the files in the dataset. Deleted installs are checked under both keys.
 
 Free plan limits worth knowing: 500 MB database and 1 GB file storage. CSVs leave the bucket
 at the daily export, and the caps above keep a day's worth (about 3 MB each) under the limit,
@@ -87,9 +101,12 @@ e-mails a warning first); the daily export's queries keep it active.
 ## 3. The dataset (`melle62/frametrace-data`)
 
 Its `tools/export.py` runs daily (and when the export's own code changes): pulls new rows,
+moves the files of renamed contributors (the `renames` in its pull) to their new folder,
 writes `captures/<game>/<contributor>/<id>.json` and `comparisons/…/<a>~<b>.json`, uploads
 each CSV as an asset of the month's `csv-YYYY-MM` release (900 assets per release, then
-`csv-YYYY-MM-2`), removes deleted contributors' files and assets, writes `stats.json`,
+`csv-YYYY-MM-2`), removes deleted contributors' files and assets, writes `stats.json` and
+the contributor pages (`contributors/<key>.md`: every capture and comparison under that ID,
+linked, user text in code spans; `contributors/README.md`: every ID with its counts),
 commits the tree as a single new root commit and force-pushes `data`, then acknowledges. The
 branch therefore has no history. The run fails (and GitHub sends a notice) if most
 acknowledgements are refused. Then it reports the release to the inbox (`done`, below). See

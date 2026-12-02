@@ -39,10 +39,16 @@ group, benchmark or "Changes suggested by". For each:
 how each metric changed, which settings changed, and whether you copied it for an AI. A
 comparison of two different games or benchmarks isn't sent.
 
-**With every upload:** a random ID that Frametrace created on your PC when you turned sharing
-on, and the Frametrace version. The ID isn't linked to your Windows account, your hardware or
-anything else. The server turns it into a contributor key with a secret salt and doesn't keep
-the ID itself.
+**With every upload:** a random ID that Frametrace created on your PC the first time it
+started, and the Frametrace version. The ID isn't linked to your Windows account, your hardware
+or anything else. The server turns it into your **contributor ID** (the first 16 characters of
+the SHA-256 of `frametrace-contributor:` and the random ID) and doesn't keep the random ID
+itself. The contributor ID can't be turned back into the random ID.
+
+**Your contributor ID** is shown at the bottom of the left rail, with sharing on or off. Your
+shared data is filed under it in the public dataset, so you can look up what you shared, or
+check that nothing is there. Showing it sends nothing: Frametrace works it out on your PC. The
+random ID is never shown, because it's what deletes your data.
 
 You can see exactly what a capture would send: `python -m frametrace share-preview <capture folder>`.
 
@@ -61,9 +67,9 @@ keep it for a short time, as any web server does.
    (`server/supabase`).
 2. **The public dataset**: once a day the export publishes new data in
    [melle62/frametrace-data](https://github.com/melle62/frametrace-data), where anyone can read
-   and reuse it under the MIT license. There, your contributor key is shortened to 16
-   characters, and the CSVs move to that repository's releases (and are then removed from the
-   inbox's file store).
+   and reuse it under the MIT license. There, your data is filed under your contributor ID,
+   with a page that lists all of it (`contributors/<ID>.md`), and the CSVs move to that
+   repository's releases (and are then removed from the inbox's file store).
 3. **The game skills**: `tools/aggregate.py` reads the dataset, scores how reliable each run is,
    and puts summaries of the reliable ones into the AI skills in this repository.
 
@@ -82,6 +88,9 @@ Shared data is kept until you delete it, or until the project ends.
 
 - **Turn sharing off** in the rail. Nothing more is sent; what you already shared stays unless
   you delete it.
+- **Look up your data**: click **Contributor ID** at the bottom of the left rail. It copies the
+  ID and opens your page in the public dataset, or, when nothing is shared under it, the list of
+  every contributor, where it isn't. New shares appear after the next daily export.
 - **Delete my shared data**, at the bottom of the left rail. Everything your install shared is
   deleted from the inbox right away, and from the public dataset (the data and the CSVs) at its
   next daily export. The dataset's data branch keeps no history, so the files are gone from it,
@@ -97,5 +106,8 @@ Shared data is kept until you delete it, or until the project ends.
 
 ## Changes
 
-Changes to this notice are in this repository's history. If what Frametrace shares changes in
-a way you'd want to know about, the window asks you again before sending anything new.
+Changes to this notice are in this repository's history. Since 2026-12-01 the contributor ID is
+computed as above, so the window can show it; before, the server made the key with a secret
+salt. Data shared before then moves to your contributor ID the next time you share. If what
+Frametrace shares changes in a way you'd want to know about, the window asks you again before
+sending anything new.

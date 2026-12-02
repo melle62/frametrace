@@ -103,6 +103,14 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).
+- Contributor ID (since 2026-12-01): the rail's foot shows it under Sharing, with sharing on or
+  off: the first 16 hex characters of SHA-256(`frametrace-contributor:` + install ID)
+  (`share.public_key`), which the inbox now uses as the key too (`common.ts`, a test keeps them
+  equal), so showing it asks nothing of the server. The install ID is made at first start and
+  never shown (it deletes the data). A click copies the ID and opens `contributors/<ID>.md` on
+  the dataset's data branch, or the contributors list when nothing was sent under it. The old,
+  salted keys move to the new ones on an install's next share (`renames`; the export moves the
+  files). Seen in `tools/window_shots.py` on Linux; not checked on the dev PC yet.
 - Live services: a Supabase inbox (project `frametrace`, eu-north-1) receives opt-in shared
   captures; a daily export publishes them to `melle62/frametrace-data`, started at 02:23 UTC
   by the inbox's pg_cron (GitHub ran its own schedules 8-11 hours late). When the export has
@@ -321,9 +329,10 @@ order:
    the 7800X3D baselines again.
 2. Labels, groups and delete to the Recycle Bin (`SHFileOperationW`) on Windows; the
    `TextDialog` title bar.
-3. The window on real hardware: Compare with real captures, the sharing foot row. (Light mode,
-   125% and 150% and every view were checked with real Plex on 2026-11-30, design audit stage
-   5; light mode by eye is still Melvin's.)
+3. The window on real hardware: Compare with real captures, the sharing foot row and its
+   Contributor ID link (hover, focus ring, click). (Light mode, 125% and 150% and every view
+   were checked with real Plex on 2026-11-30, design audit stage 5; light mode by eye is still
+   Melvin's.)
 4. Settings readers on a real Unreal game and a real Unity game installed on the PC: find the
    files, compare with what Frametrace reads, fix the reader (per engine, not per game).
 5. CH2 drawn under CH1 on GPU-limited captures (check by toggling CH1 off).

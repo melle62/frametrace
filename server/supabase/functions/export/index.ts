@@ -4,10 +4,12 @@
 // "frametrace-export", issued to the main branch of that repository. No shared secret exists.
 //
 // {"action": "pull", "limit": 100, "after": "<updated_at of the last row seen>"}
-//   -> {"rows": [...], "deletions": [{"contributor": "<16 hex>", "deleted_at": "..."}]}
+//   -> {"rows": [...], "deletions": [{"contributor": "<16 hex>", "deleted_at": "..."}],
+//       "renames": [{"from": "<16 hex>", "to": "<16 hex>"}]}
 //   Rows not exported yet (oldest change first), after the cursor when one is given. A row's
 //   contributor is the 16-character public key; csv_url is a signed download URL (1 h) when
-//   the CSV is in the bucket.
+//   the CSV is in the bucket. renames: contributors whose rows moved from the old key form to
+//   the new one (migration 20261201000001): the export moves their files to the new folder.
 //
 // {"action": "ack", "rows": [{"id": "...", "updated_at": "...", "csv_archive": "<release>/<asset>"}]}
 //   -> {"ok": true, "acked": n}
@@ -74,11 +76,16 @@ Deno.serve(async (req) => {
       out.push({ ...rest, contributor: contributor.slice(0, PUBLIC_KEY_LEN), csv_url: csvUrl });
     }
     const { data: deletions } = await db.from("deletions").select("contributor, deleted_at");
+    const { data: renames } = await db.from("renames").select("old_key, new_key");
     return reply({
       rows: out,
       deletions: (deletions ?? []).map((d) => ({
         contributor: d.contributor.slice(0, PUBLIC_KEY_LEN),
         deleted_at: d.deleted_at,
+      })),
+      renames: (renames ?? []).map((r) => ({
+        from: r.old_key.slice(0, PUBLIC_KEY_LEN),
+        to: r.new_key.slice(0, PUBLIC_KEY_LEN),
       })),
     });
   }
