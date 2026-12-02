@@ -443,6 +443,56 @@ class Check(tk.Frame):
             b.create_rectangle(0, 0, s, s, fill=c["background"], outline=edge)
 
 
+class Switch(tk.Canvas):
+    """An on/off switch (components.md section 9): a 34x18 track with a 12 px square thumb.
+    On is neutral (a --text1 track), like a checked box: yellow isn't a state."""
+
+    def __init__(self, parent, t: Theme, on=False, command=None, bg="background", enabled=True):
+        self.w, self.h = px(34), px(18)
+        super().__init__(
+            parent, width=self.w, height=self.h, bg=t.c[bg], bd=0, takefocus=1,
+            highlightthickness=1, highlightbackground=t.c[bg], highlightcolor=t.c["accent"],
+        )  # fmt: skip
+        self.t, self.command, self.on, self.enabled, self.hover = t, command, on, enabled, False
+        self.bind("<Button-1>", lambda _e: self.toggle())
+        self.bind("<space>", lambda _e: self.toggle())
+        self.bind("<Return>", lambda _e: self.toggle())
+        self.bind("<Enter>", lambda _e: self._set_hover(True))
+        self.bind("<Leave>", lambda _e: self._set_hover(False))
+        self._paint()
+
+    def set(self, on: bool, enabled: bool | None = None) -> None:
+        self.on = on
+        if enabled is not None:
+            self.enabled = enabled
+        self._paint()
+
+    def toggle(self) -> None:
+        if self.enabled and self.command:
+            self.command()  # the owner flips it once the change is made
+
+    def _set_hover(self, on: bool) -> None:
+        self.hover = on
+        self._paint()
+
+    def _paint(self) -> None:
+        c, w, h = self.t.c, self.w, self.h
+        self.delete("all")
+        self.configure(cursor="hand2" if self.enabled else "arrow")
+        if self.on:
+            track, edge = (c["text1"], c["text1"]) if self.enabled else (c["text4"], c["text4"])
+            thumb = c["background"] if self.enabled else c["surface1"]
+        else:
+            fill = "surface3" if self.hover and self.enabled else "surface2"
+            track = c[fill] if self.enabled else c["surface1"]
+            edge = c["border_visible"] if self.enabled else c["border"]
+            thumb = c["text3"] if self.enabled else c["text4"]
+        self.create_rectangle(0, 0, w - 1, h - 1, fill=track, outline=edge)
+        size, inset = px(12), (h - px(12)) // 2
+        x = w - inset - size if self.on else inset
+        self.create_rectangle(x, inset, x + size - 1, inset + size - 1, fill=thumb, outline="")
+
+
 class Readout(tk.Frame):
     """Silk-screen label, big mono value, small unit, one sub-line."""
 

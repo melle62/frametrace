@@ -5,6 +5,8 @@ python -m frametrace inspect CAPTURE.csv show how Frametrace reads a PresentMon 
 python -m frametrace report CAPTURE.csv  analyze a PresentMon CSV and print the report
 python -m frametrace compare A B         compare two captures (result.json or folders)
 python -m frametrace share-preview DIR   show exactly what sharing would send for a capture
+python -m frametrace tweaks              list system tweaks; tweaks on|off|restore ID...
+python -m frametrace systest             the quick system test: timers, wake-up, a frame loop
 
 Both take --goal (avg_fps, lows, latency, stutter, target) and --target FPS.
 """
@@ -92,6 +94,15 @@ def main(argv: list[str] | None = None) -> int:
         "share-preview", help="show exactly what sharing would send for a capture folder"
     )
     p_preview.add_argument("folder")
+    p_tweaks = sub.add_parser(
+        "tweaks", help="list, switch or restore system tweaks (on, off, restore ID... or --all)"
+    )
+    p_tweaks.add_argument("rest", nargs=argparse.REMAINDER)
+    p_systest = sub.add_parser(
+        "systest", help="the quick system test: Sleep(1), timer wake-up, a 240 Hz frame loop"
+    )
+    p_systest.add_argument("--seconds", type=float, default=None, help="test length (12 s)")
+    p_systest.add_argument("--json", help="also write the result to this file")
     sub.add_parser("gui", help="open the Frametrace window (the default)")
     args = ap.parse_args(argv)
     # The prompts carry a few non-ASCII marks (→ ■ □). A redirected stdout on an older Python
@@ -107,6 +118,14 @@ def main(argv: list[str] | None = None) -> int:
         a, b = _load_result(args.before), _load_result(args.after)
         print(report.compare(a, b, args.goal, args.target))
         return 0
+    if args.command == "systest":
+        from frametrace import systest
+
+        return systest.cli(args.seconds or systest.SECONDS, args.json)
+    if args.command == "tweaks":
+        from frametrace import tweaks
+
+        return tweaks.cli(args.rest)
     if args.command == "share-preview":
         from frametrace import share
 

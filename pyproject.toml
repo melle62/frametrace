@@ -41,3 +41,4 @@ target-version = "py310"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["real_machine: read this PC's hardware for the tweak gates (tweaks.detect)"]

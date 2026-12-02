@@ -21,6 +21,7 @@ contributors (Melvin trusted), 16 usable one-change pairs (CS2, Dust Benchmark).
 | `docs/project/improvement-report.md` | the Research Bot's daily report and its prompt |
 | `docs/project/trial-runs.md` | how Melvin benchmarks so pairs count |
 | `docs/project/fh6-config.md` | FH6's settings file, for the ForzaTech reader |
+| `docs/project/system-tweaks.md` | system tweaks: Melvin's decisions, the catalog's rules, restore, the test queue |
 | `docs/project/audits/design-audit.md` | the five-stage design audit: 108 findings, their fixes, Melvin's 17 decisions, the Windows checks (evidence in `audits/shots/`) |
 | `docs/project/log/` | one entry per PR |
 | `docs/reports/` | the daily improvement reports |

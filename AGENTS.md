@@ -118,6 +118,29 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   Bots' daily chain, and starts the aggregate workflow, which opens a PR that updates the game
   skills' community-data tables (`docs/data.md`, "The daily release").
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
+- System tweaks (since 2026-12-01, `docs/project/system-tweaks.md`): the top bar's System
+  tweaks button opens a page with 20 Windows settings in six groups (`tweaks.CATALOG`; 19 more
+  taken out in the safety review sit in `tweaks.RETIRED`, restore only), a switch each, Restore
+  and Restore all. A tweak gated for this PC's hardware (`tweaks.GATES`: two-CCD X3D, laptop,
+  Intel hybrid on Windows 10, RAM, hard disk, Windows build) reads "not for this PC" and has
+  no switch; presets never apply one. Frametrace saves exactly what was there before it changes a
+  setting (`%APPDATA%\Frametrace\tweaks.json`, plus `restore-tweaks.cmd` beside it) and
+  Restore writes that back. Not elevated, HKCU tweaks switch in the window and the rest
+  run through the elevated helper (one UAC prompt, `--store` the user's `tweaks.json`).
+  Every capture records every tweak's state (`system.tweaks`), so runs are named after a
+  tweak's change; `quality` keeps tweak pairs out of baselines and in-game costs
+  (`Pair.tweak_changes`, `usable_for_tweaks`). Presets (`tweaks.PRESETS`, shipped empty) apply
+  several tweaks in one go for a goal; they are filled from Melvin's benchmarks
+  (`docs/project/system-tweaks.md`, "Presets"). The test queue (`testqueue.py`, saved in
+  `queue.json`) is Melvin's, shown only with `"test_queue": true` in settings.json: a
+  baseline, each ticked tweak switched, measured and put back, then the baseline again; it
+  survives a restart of Windows (Restart now reopens Frametrace through RunOnce). Two modes:
+  Quick test (default: `systest.py`, Frametrace's own 12 s test of Sleep(1), timer wake-up
+  delay and a 240 Hz frame loop, in its own process, unattended; results saved to
+  `Documents\Frametrace\system-tests\`) and Benchmark (he records N runs per step; they land
+  under one baseline and the baseline page ranks them). Each finished tweak's result stays on
+  its row (`testqueue.remember`, `%APPDATA%\Frametrace\tweak-results.json`). Tested on Linux with a fake Windows
+  and on CI's Windows with a test key; not checked on the dev PC yet.
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
 - Not yet: game skills for DayZ and Forza Horizon 6, a settings reader for Forza Horizon 6
@@ -168,6 +191,11 @@ Melvin's standing decisions (follow them, don't re-argue them):
 - The goal stays out of the captures rail: it shapes the report for the AI, not the benchmark.
 - Users will keep Discord running: recommend Discord settings that cut its cost, each one
   benchmarked first, instead of telling them to quit it.
+- System tweaks (2026-12-01): never a tweak that turns off a security protection (CPU
+  mitigations, VBS or memory integrity, Defender, SEHOP, kernel patches), and no network
+  tweaks until Frametrace can measure the network. Every tweak restores exactly what was there;
+  one that can't isn't added. `tests/test_tweaks.py` checks the catalog. Users don't benchmark
+  each tweak: they get presets built from Melvin's queue runs; the queue stays his.
 - Every PR ends "ready for Melvin" with its docs up to date; smaller improvements are done in
   the loop, never left as "optional" for him. He comments or merges (section 9).
 
@@ -186,6 +214,9 @@ python -m frametrace report CAPTURE.csv --goal lows
 python -m frametrace compare A B --goal target --target 144
 python -m frametrace inspect CAPTURE.csv
 python -m frametrace share-preview CAPTURE_FOLDER
+python -m frametrace tweaks         # every system tweak and its state; on|off|restore ID...
+python -m frametrace tweaks restore --all   # put back everything Frametrace changed
+python -m frametrace systest        # the quick system test (Windows): timers, wake-up, frame loop
 
 python tools/sync_skills.py         # after editing the shared rules or a skill's process names
 python tools/sync_skills.py --check
@@ -222,6 +253,7 @@ comparisons → `summary` words the window → `gui` shows it.
 | `game.py`, `gamesettings.py` | game name (Steam manifest, exe version, title), engine, settings readers |
 | `sysinfo.py` | CPU, GPU, RAM vs kit, BIOS, displays, power plan, Game Mode, HAGS, memory integrity |
 | `share.py`, `quality.py` | opt-in sharing (scrubbing, upload, delete); trust scores |
+| `tweaks.py`, `testqueue.py`, `systest.py` | system tweaks: catalog, exact snapshot and restore, elevation; the test queue; the quick system test |
 | `skill_index.py` | generated: process name → game skill, for the report's `Skill:` line |
 
 Elsewhere: `skills/` (AI skills), `design/frametrace-design/` (design system), `server/supabase/`
@@ -337,7 +369,10 @@ order:
    files, compare with what Frametrace reads, fix the reader (per engine, not per game).
 5. CH2 drawn under CH1 on GPU-limited captures (check by toggling CH1 off).
 6. HAGS state through D3DKMT (ctypes), since its registry value is missing on the dev PC.
-7. Later: package as an `.exe` with PyInstaller (PresentMon, its notices, fonts, icon).
+7. System tweaks on the dev PC (`docs/project/system-tweaks.md`, "Not checked on Windows"):
+   switch and restore one tweak of each kind, elevated and not; the UAC helper; the restore
+   script; the page at 125% and 150%; then a whole test queue with a restart tweak.
+8. Later: package as an `.exe` with PyInstaller (PresentMon, its notices, fonts, icon).
 
 **Claude:** the Windows queue above; review the Skills Bot's PRs; game studies for DayZ and
 Forza Horizon 6 with the general skill (Melvin does the runs); next engine readers (ForzaTech
