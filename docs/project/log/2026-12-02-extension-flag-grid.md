@@ -1,4 +1,4 @@
-# Extension flags as a grid of checkboxes under the options row
+# Extension flags as a grid of checkboxes under the options row (#56)
 
 - Why: Melvin, 2026-12-02: Auto CS2 Benchmark's settings queue gets one checkbox per CS2
   setting (11), his choice. The panel drew every option in one row with Start packed last, so
@@ -14,5 +14,5 @@
   run line wider than the panel keeps Stop on it (both fail on `main`); `group` on a non-flag
   and an empty `group` are refused. Screenshots under Xvfb at 1400 and 1000 px. `pytest` with
   Tk on Python 3.12, `ruff check .`. On Windows: no.
-- Open: the panel on the dev PC at 100%, 125% and 150% with the settings queue's checkboxes
-  (melle62/frametrace-cs2-auto, the settings queue PR). Ready for Melvin.
+- Open (#56): the panel on the dev PC at 100%, 125% and 150% with the settings queue's checkboxes
+  (melle62/frametrace-cs2-auto#7). Ready for Melvin.
