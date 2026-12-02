@@ -50,6 +50,7 @@ def test_manifest_checks(tmp_path):
         ({"id": "Bad Id"}, "Extension id"),
         ({"access": ""}, "missing access"),
         ({"api": extension.API_VERSION + 1}, "needs extension API"),
+        ({"api": "one"}, "api is a whole number"),
         ({"min_frametrace": "99.0"}, "needs Frametrace 99.0"),
         ({"games": "cs2.exe"}, "games is a list"),
     ):
@@ -336,6 +337,40 @@ def test_marked_capture_keeps_only_the_window(dirs, tmp_path, monkeypatch):
     time.sleep(0.2)
     cap2.discard()
     assert len(list((tmp_path / "captures").iterdir())) == 1  # the discarded run left nothing
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake PresentMon is a POSIX script")
+def test_a_run_that_fails_mid_recording_stops_it(dirs, tmp_path, monkeypatch):
+    exe = tmp_path / "fake_presentmon"
+    exe.write_text(f"#!{sys.executable}\n" + FAKE_QPC_PRESENTMON)
+    exe.chmod(0o755)
+    monkeypatch.setattr(capture.sysinfo, "collect", lambda: capture.sysinfo.SystemInfo())
+    write_ext(
+        dirs / "extensions" / "demo-ext",
+        """
+        import time
+
+        def run(host, argv):
+            host.capture("game.exe").start()
+            time.sleep(0.2)
+            raise KeyboardInterrupt  # Ctrl+C mid-recording, before discard()
+        """,
+    )
+    started: list = []
+    real_start = capture.Recorder.start
+    monkeypatch.setattr(
+        capture.Recorder, "start", lambda self, s: (started.append(self), real_start(self, s))[1]
+    )
+    code = extension.run(
+        "demo-ext",
+        [],
+        say=lambda t: None,
+        captures_root=tmp_path / "captures",
+        presentmon_path=str(exe),
+    )
+    assert code == 130
+    assert started and started[0].state == "idle"  # PresentMon was stopped, not left running
+    assert not any((tmp_path / "captures").glob("*"))  # and the partial run was deleted
 
 
 def test_a_window_needs_counter_times(tmp_path):

@@ -112,7 +112,7 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
-- Extensions (branch `feature/extension-api`, 2026-12-02; `docs/extensions.md`): add-ons in their
+- Extensions (PR #49, 2026-12-02; `docs/extensions.md`): add-ons in their
   own repos that drive Frametrace through `frametrace/extension.py` only (launch a Steam game,
   follow its log, back up and edit config files with crash-safe restore, marked recordings,
   bundles). `python -m frametrace ext list|install|remove|run`; no window UI or Market page yet.

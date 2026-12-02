@@ -115,7 +115,11 @@ class Manifest:
             raise ExtensionError(f"Extension id {m.id!r}: use 2-40 of a-z, 0-9 and -")
         if not isinstance(m.games, list) or not all(isinstance(g, str) for g in m.games):
             raise ExtensionError(f"{path}: games is a list of process names")
-        if int(m.api) > API_VERSION:
+        try:
+            api = int(m.api)
+        except (TypeError, ValueError):
+            raise ExtensionError(f"{path}: api is a whole number") from None
+        if api > API_VERSION:
             raise ExtensionError(
                 f"{m.name} needs extension API {m.api}; this Frametrace has {API_VERSION}"
             )
@@ -217,6 +221,7 @@ def run(ext_id: str, argv: list[str], say: Callable[[str], None] = print, **host
         say("Stopped.")
         return 130
     finally:
+        host.discard_open()  # a recording left running (an error, Ctrl+C) is stopped, unsaved
         host.restore()
 
 
@@ -376,6 +381,7 @@ class Host:
         self._say = say
         self._presentmon_path = presentmon_path
         self._lock = threading.Lock()
+        self._captures: list[Capture] = []
 
     # --- progress ---
 
@@ -561,7 +567,19 @@ class Host:
     def capture(self, process_name: str, benchmark: str | None = None) -> Capture:
         """A marked recording of one game. benchmark tags the runs with their scene, so the
         captures list gives them their own base."""
-        return Capture(self, process_name, benchmark)
+        cap = Capture(self, process_name, benchmark)
+        self._captures.append(cap)
+        return cap
+
+    def discard_open(self) -> None:
+        """Stop every recording of this run that is still going, without saving it. run()
+        calls it when the extension returns or fails, so PresentMon never outlives the run."""
+        for cap in self._captures:
+            if cap.recording:
+                try:
+                    cap.discard()
+                except Exception:
+                    log.exception("couldn't stop a recording")
 
     def save_user(self, folders: list[Path], **fields: str | None) -> None:
         """Set the user fields the captures list reads (label, bundle, benchmark, baseline,

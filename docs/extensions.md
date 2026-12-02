@@ -23,7 +23,9 @@ Installed extensions live in `%APPDATA%\Frametrace\extensions\<id>`, their state
 `%APPDATA%\Frametrace\extension-data\<id>`. Install copies the folder without `.git`. Remove
 puts back any file the extension left changed, then deletes both folders. Ctrl+C stops a run:
 the extension discards the run in progress and closes the game, and Frametrace puts back every
-file it changed.
+file it changed. When a run ends any other way (the extension returns or fails), Frametrace also
+stops any recording the extension left going, without saving it, so PresentMon never outlives
+the run.
 
 Runs land in the captures folder like any other, so the window lists them (restart it, or
 switch views, to see new ones). Each run's `result.json` names the extension

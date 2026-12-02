@@ -24,7 +24,11 @@
   launch with `-condebug +map_workshop <id>`, start recording at the map's new `ready` marker
   (14 s before `start`), cut at `start`/`end` with the four sections, close CS2, bundle the
   runs, print the spread per run and per section.
-- Checked: `pytest` 188 pass, 15 skip (Linux, Python 3.13); `tests/test_extension.py` and
+- Review (Frametrace PRs task, 2026-12-02): `run()` now stops a recording the extension left
+  going when it returns or fails (`Host.discard_open`): PresentMon runs without a console, so
+  Ctrl+C never reached it, and the partial capture folder stayed. A manifest whose `api` isn't
+  a number now says so instead of raising ValueError. Two tests.
+- Checked: `pytest` 189 pass, 15 skip (Linux, Python 3.13); `tests/test_extension.py` and
   `tests/test_analysis_report.py` on Python 3.10; `ruff check .` clean. A fake PresentMon that
   writes `--qpc_time` columns proves the cut to a 1.0 s window and two sections. The extension's
   9 tests run its loop against a fake CS2 writing a real console.log. On Windows: no.
