@@ -617,6 +617,7 @@ def render(r: dict, goal_key: str | None = None, target_fps: int | None = None) 
             if s["worst_spikes"]
             else ""
         ),
+        *game_report_lines(r),
         "",
         "## Display path",
         (
@@ -656,6 +657,39 @@ def render(r: dict, goal_key: str | None = None, target_fps: int | None = None) 
         ),
     ]
     return "\n".join(lines) + "\n"
+
+
+def game_report_lines(r: dict) -> list[str]:
+    """The game's own report on the run (an extension's, such as CS2's VProf summary) next to
+    PresentMon over the same seconds, and the game's biggest timings."""
+    g = r.get("game_report")
+    if not g:
+        return []
+    span = g.get("span_s")
+    secs = f", {span[1] - span[0]:.0f} s" if span else ""
+    out = ["", f"## The game's own report ({g.get('source') or 'game'}{secs})"]
+    if g.get("note"):
+        out.append(str(g["note"]))
+    if g.get("avg_fps") is not None:
+        out.append(
+            f"Game: average {_f(g.get('avg_fps'), 1)} FPS | P1 {_f(g.get('p1_fps'), 1)}"
+            + (f" | {g['frames']} frames" if g.get("frames") else "")
+        )
+    pm = g.get("presentmon")
+    if pm:
+        out.append(
+            f"PresentMon over the same seconds: average {pm['avg_fps']:.1f} FPS | P1 {pm['p1_fps']:.1f}"
+            f" | {pm['frames']} frames"
+            + ("" if pm.get("covers_span", True) else " (the recording covers only part of it)")
+        )
+    timings = [t for t in g.get("timings") or [] if t.get("avg_ms") is not None]
+    if timings:
+        top = sorted(timings, key=lambda t: -t["avg_ms"])[:8]
+        out.append(
+            "Time per frame, average / P99 (ms): "
+            + " | ".join(f"{t['name']} {t['avg_ms']:.2f} / {_f(t.get('p99_ms'), 2)}" for t in top)
+        )
+    return out
 
 
 def render_system(sysd: dict) -> list[str]:

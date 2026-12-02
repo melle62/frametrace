@@ -14,7 +14,8 @@ The Host, API version 1:
     files       backup(path), edit_keyvalues(path, changes), restore(): a file is backed up before
                 it's changed and put back when the run ends, or on the next run after a crash
     logs        tail(path): a log's new lines, each stamped on the capture clock
-    captures    capture(process, benchmark): start(), finish(Window), discard()
+    captures    capture(process, benchmark): start(), stop(), finish(Window, game_report),
+                discard()
     runs        bundle(folders, label), save_user(folders, **fields)
     progress    say(text), stopping, sleep(seconds), check()
 
@@ -300,7 +301,9 @@ class LogTail:
 
 
 class Capture:
-    """One marked recording: start() when the scene begins, finish(window) when it ends."""
+    """One marked recording: start() when the scene begins, finish(window) when it ends. A run
+    that goes on in the same game can stop() each recording as it ends and finish() them all once
+    the game has closed, so no analysis takes CPU time from a run being measured."""
 
     def __init__(self, host: Host, process_name: str, benchmark: str | None):
         self.host = host
@@ -344,12 +347,31 @@ class Capture:
     def recording(self) -> bool:
         return self._rec.state == "recording"
 
-    def finish(self, window: Window, timeout: float = 180) -> tuple[Path, dict]:
-        """Stop, keep the frames inside window and analyze them. Returns the saved capture's
-        folder and result."""
+    @property
+    def stopped(self) -> bool:
+        """Stopped and waiting for finish()."""
+        return self._rec.state == "halted"
+
+    def stop(self) -> None:
+        """Stop recording now; finish() analyzes it later. Stopping is quick (PresentMon ends and
+        writes its file), so the next recording can start right after."""
         if self._outcome and self._outcome[0] == "error":  # PresentMon stopped on its own
             raise ExtensionError(self._outcome[1]["message"])
-        self._rec.stop(window)
+        if not self._rec.halt():
+            raise ExtensionError("Nothing was recording.")
+
+    def finish(
+        self, window: Window, game_report: dict | None = None, timeout: float = 180
+    ) -> tuple[Path, dict]:
+        """Stop if still recording, keep the frames inside window and analyze them. Returns the
+        saved capture's folder and result.
+
+        game_report: the game's own report on the run, as the extension read it (see
+        docs/extensions.md), saved as result.json "game_report" with PresentMon's numbers over
+        the seconds it covers."""
+        if self._outcome and self._outcome[0] == "error":  # PresentMon stopped on its own
+            raise ExtensionError(self._outcome[1]["message"])
+        self._rec.stop(window, game_report)
         if not self._event.wait(timeout) or self._outcome is None:
             raise ExtensionError("The capture's analysis didn't finish.")
         kind, payload = self._outcome

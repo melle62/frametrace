@@ -34,6 +34,9 @@ capture again when you change its label, group, benchmark or "Changes suggested 
   game was picked. For a run an extension recorded: which extension and version, where the
   measured part sits in the recording, and the numbers of each section the scene marked (for
   example the four sections of the Frametrace CS2 benchmark map).
+  When the game prints its own performance report on the run (CS2's VProf summary): that report's
+  numbers (frame rate, frame counts and the game's time per frame for each part of its work),
+  and PresentMon's numbers over the same seconds.
 - What you typed or arranged: the capture's label (a bundle you make without one is labelled
   with the one setting or system change it is named after), group, benchmark, bundle and
   baseline (the folder name of the run you measured it against), and who suggested the

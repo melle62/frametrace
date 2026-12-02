@@ -121,6 +121,20 @@ def test_an_extension_run_shares_its_sections_window_and_extension():
     assert b["capture"]["extension"] == "cs2-auto 0.1.0"
 
 
+def test_an_extension_run_shares_the_game_s_own_report():
+    r = capture()
+    r["game_report"] = {
+        "source": "CS2 VProf", "frames": 81782, "avg_fps": 657.2, "p1_fps": 210.9,
+        "span_s": [0.4, 111.2], "note": r"log in C:\Users\Melvin\cs2",
+        "timings": [{"name": "FrameTotal", "avg_ms": 1.52, "p99_ms": 4.74, "frames": 81782}],
+        "presentmon": {"frames": 81500, "avg_fps": 655.0, "p1_fps": 209.0, "covers_span": True},
+    }  # fmt: skip
+    b = share.capture_bundle(r)
+    g = b["game_report"]  # PRIVACY.md: the game's own report on the run, numbers as they are
+    assert g["timings"] == r["game_report"]["timings"] and g["presentmon"]["avg_fps"] == 655.0
+    assert "Melvin" not in g["note"]  # strings are scrubbed like the rest
+
+
 def test_start_time_is_shared_in_utc():
     r = capture()
     r["capture"]["started"] = "2026-11-26T20:00:00+01:00"

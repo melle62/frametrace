@@ -433,3 +433,64 @@ def test_foreground_is_the_front_window_s_image_name(dirs, monkeypatch):
     blind = process.ForegroundProcess(pid=7, exe=None, window_title="")  # a protected process
     monkeypatch.setattr(process, "get_foreground_process", lambda: blind)
     assert host.foreground() is None
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the fake PresentMon is a POSIX script")
+def test_runs_stop_as_they_end_and_are_analyzed_later_with_the_game_s_report(
+    dirs, tmp_path, monkeypatch
+):
+    """One game, several runs: each recording stops as its run ends and the next starts at once;
+    they're analyzed after the game has closed. The game's own report on a run is saved with it,
+    with PresentMon over the same seconds."""
+    exe = tmp_path / "fake_presentmon"
+    exe.write_text(f"#!{sys.executable}\n" + FAKE_QPC_PRESENTMON)
+    exe.chmod(0o755)
+    monkeypatch.setattr(capture.sysinfo, "collect", lambda: capture.sysinfo.SystemInfo())
+    host = Host(Manifest(**MANIFEST), captures_root=tmp_path / "captures",
+                presentmon_path=str(exe))  # fmt: skip
+    runs = []
+    for _ in range(2):
+        cap = host.capture("game.exe", benchmark="Demo scene v2")
+        cap.start()
+        time.sleep(0.3)
+        t0 = host.clock()
+        time.sleep(0.6)
+        t1 = host.clock()
+        time.sleep(0.3)
+        cap.stop()  # quick: the next run's recording can start right away
+        assert cap.stopped and not cap.recording
+        runs.append((cap, Window(t0, t1, [Section("1", "a", t0, t1)]), t0 - 0.2, t1))
+        time.sleep(0.8)  # each recording gets its own folder (named to the second)
+    results = []
+    for cap, window, a, b in runs:
+        report = {"source": "Demo profiler", "avg_fps": 251.0, "p1_fps": 240.0, "frames": 200,
+                  "span": [a, b], "flag": True, "nested": {"x": 1}, "huge": "x" * 500,
+                  "timings": [{"name": "FrameTotal", "avg_ms": 3.98, "p99_ms": 4.2},
+                              {"avg_ms": 1.0}, "junk"]}  # fmt: skip
+        results.append(cap.finish(window, game_report=report)[1])
+    for r in results:
+        g = r["game_report"]
+        assert g["source"] == "Demo profiler" and g["avg_fps"] == 251.0
+        assert "flag" not in g and "nested" not in g and "huge" not in g  # only plain values
+        assert g["timings"] == [{"name": "FrameTotal", "avg_ms": 3.98, "p99_ms": 4.2}]
+        pm = g["presentmon"]
+        assert pm["avg_fps"] == pytest.approx(250, rel=0.02) and pm["covers_span"]
+        assert g["span_s"][1] - g["span_s"][0] == pytest.approx(0.8, abs=0.05)
+        assert r["sections"][0]["avg_fps"] == pytest.approx(250, rel=0.02)
+    assert len(list((tmp_path / "captures").iterdir())) == 2
+    assert "## The game's own report (Demo profiler, 1 s)" in report_text(tmp_path)
+
+
+def report_text(tmp_path):
+    return "\n".join(f.read_text(encoding="utf-8")
+                     for f in sorted((tmp_path / "captures").glob("*/report.md")))  # fmt: skip
+
+
+def test_a_game_report_without_a_usable_span_has_no_presentmon_side():
+    rows = [{"time_s": i * 0.004, "ms_between_presents": 4.0} for i in range(1000)]
+    g = capture._game_report(rows, {"source": "x", "span": [100.0, 90.0]}, 0.0)
+    assert g == {"source": "x"}
+    g = capture._game_report(rows, {"source": "x", "span": [2.0, 10.0]}, 0.0)
+    assert g["presentmon"]["covers_span"] is False  # the recording ends at 4 s
+    assert capture._game_report(rows, None, 0.0) is None
+    assert capture._game_report(rows, {"span": [0, 1]}, None) is None  # no counter times

@@ -93,6 +93,25 @@ folder, result = cap.finish(Window(start, end, [Section("1", "long_sightlines", 
 cap.discard()                    # instead of finish(): a run that went wrong leaves nothing
 ```
 
+Several runs in one game session: `cap.stop()` ends a recording as its run ends (PresentMon
+stops and writes its file, which is quick), so the next run's recording can start at once, and
+`finish()` analyzes the stopped ones after the game has closed. The analysis takes seconds of CPU
+time; done between runs it would land in the next run's measurement.
+
+`finish(window, game_report=...)` also saves the game's own report on the run, when the game
+prints one (CS2's VProf summary, say), as `result.json` `game_report`: what the extension read,
+kept as plain values (short strings and numbers, `timings` as a list of rows with a `name`, at
+most 64), plus `span_s` (where the seconds it covers sit in the CSV) and `presentmon`:
+PresentMon's `frames`, `avg_fps` and `p1_fps` over those same seconds, and `covers_span` (false
+when the recording started late or ended early). Give the report's seconds as `span`, in
+`clock()` times. `report.md` shows both side by side, with the game's largest timings.
+
+```python
+cap.finish(window, game_report={"source": "CS2 VProf", "span": [vprof_start, report_t],
+           "avg_fps": 657.2, "p1_fps": 210.9, "frames": 81782,
+           "timings": [{"name": "FrameTotal", "avg_ms": 1.52, "p99_ms": 4.74}, ...]})
+```
+
 A marked recording runs PresentMon with `--qpc_time`, so every frame carries the performance
 counter, and a mark lines up with the frames to well under a millisecond (a log line is
 stamped when Frametrace reads it, within 10 ms of the game writing it, if the game flushes its
