@@ -27,6 +27,7 @@ from tkinter import ttk
 from frametrace import (
     capture,
     download,
+    extension,
     feed,
     goals,
     hotkey,
@@ -99,6 +100,8 @@ LENGTHS = ["10", "20", "30", "60", "90", "100", "120", "180", "300"]
 RAIL_MIN, RAIL_MAX = 280, 640  # the rail's width range, 100% pixels
 TABS = ["Summary", "Report", "Game", "System", "Compare"]
 LAYER_PAGE = "baseline:"  # profile_key for a baseline's page: LAYER_PAGE + its id
+EXT_LINES = 200  # an extension run's lines kept for its panel
+EXT_SHOWN = 14  # the newest of them the panel shows
 LAYER_WIDE = 720  # px of page: a baseline's table goes one line a row (two metrics)
 ROW_H = 28  # a one-line row in the captures rail (design-model capture_list.row)
 CHEVRON = 10  # the rail's fold chevrons (design-model iconography.sizes.chevron)
@@ -175,9 +178,12 @@ def _clock(seconds: float) -> str:
 
 
 class App:
-    def __init__(self, root: tk.Tk, captures_root: Path | None = None):
+    def __init__(
+        self, root: tk.Tk, captures_root: Path | None = None, extensions_root: Path | None = None
+    ):
         self.root = root
         self.captures_root = captures_root
+        self.extensions_root = extensions_root  # None: extension.ROOT
         self.events: queue.Queue = queue.Queue()
         self.settings = load_settings()
         self.system: sysinfo.SystemInfo | None = None
@@ -201,6 +207,8 @@ class App:
         self.note_job: str | None = None
         self.poll_job: str | None = None
         self.closed = False
+        self.ext_run: dict | None = None  # an extension run from a game's page (start_extension)
+        self.close_after_ext = False  # the window closes once the run has stopped
         self.captures_sig: tuple = ()  # capture.captures_signature at the last refresh
         self.captures_checked = 0.0  # time.monotonic() of the last look at the folder
         self.pm_status = ("idle", "PresentMon", "checking")
@@ -2236,6 +2244,212 @@ class App:
         self.view_tweaks = False
         self.render_rail()
         self.render_main()
+
+    # --- extensions on a game's page --------------------------------------------------------
+
+    def extensions_for(self, h: feed.Heading) -> list[extension.Installed]:
+        """Installed extensions made for this heading's game (manifest "games")."""
+        apps = {
+            str((r.get("capture") or {}).get("app") or "").casefold()
+            for s in h.setups
+            for _, r in s.runs
+        }
+        return [
+            inst
+            for inst in extension.discover(self.extensions_root)
+            if {g.casefold() for g in inst.manifest.games} & apps
+        ]
+
+    def ext_running(self) -> bool:
+        run = self.ext_run
+        return bool(run and run["thread"].is_alive())
+
+    def ext_values(self, ext_id: str) -> dict:
+        return dict((self.settings.get("ext_options") or {}).get(ext_id) or {})
+
+    def set_ext_value(self, ext_id: str, arg: str, value) -> None:
+        opts = dict(self.settings.get("ext_options") or {})
+        opts[ext_id] = {**opts.get(ext_id, {}), arg: value}
+        self.settings["ext_options"] = opts
+        save_settings(self.settings)
+
+    def start_extension(self, inst: extension.Installed) -> None:
+        """Run an installed extension on a thread with the options its panel shows; its lines
+        come back as events, and Stop sets the event its Host checks."""
+        m = inst.manifest
+        if self.ext_running():
+            return
+        if self.recorder and self.recorder.state != "idle":
+            self.show_note("A capture is recording.", "Stop it before an auto benchmark.", "warn")
+            return
+        argv = extension.argv_for(m.options, self.ext_values(m.id))
+        stopping = threading.Event()
+        events = self.events
+
+        def work() -> None:
+            try:
+                code = extension.run(
+                    m.id,
+                    argv,
+                    say=lambda text: events.put(("ext_line", {"text": str(text)})),
+                    root=self.extensions_root,
+                    captures_root=self.captures_root,
+                    stopping=stopping,
+                )
+                events.put(("ext_done", {"code": code}))
+            except Exception as e:  # noqa: BLE001  shown in the panel, never crash the window
+                events.put(("ext_done", {"code": 1, "error": str(e)}))
+
+        thread = threading.Thread(target=work, daemon=True)
+        self.ext_run = {
+            "id": m.id, "name": m.name, "argv": argv, "lines": [], "state": "running",
+            "stopping": stopping, "thread": thread,
+        }  # fmt: skip
+        thread.start()
+        self.render_main()
+        self.set_status()
+
+    def stop_extension(self) -> None:
+        run = self.ext_run
+        if run and run["state"] == "running":
+            run["stopping"].set()
+            run["state"] = "stopping"
+            self._repaint_ext()
+            self.set_status()
+
+    def _stop_then_close(self) -> None:
+        self.confirm = None
+        self.render_setup()
+        self.close_after_ext = True
+        self.stop_extension()
+
+    def ext_finished(self, code: int, error: str | None = None) -> None:
+        run = self.ext_run
+        if run is None:
+            return
+        run["state"] = "done" if code == 0 else "stopped" if code == 130 else "failed"
+        if error:
+            run["lines"] = [*run["lines"], f"Error: {error}"][-EXT_LINES:]
+        self.refresh_history()  # its runs are saved by now
+        self.set_status()
+        if self.close_after_ext:
+            self.on_close()
+
+    def dismiss_extension(self) -> None:
+        if not self.ext_running():
+            self.ext_run = None
+            self.render_main()
+
+    def _repaint_ext(self) -> None:
+        if self.profile_key and not self.closed:
+            self.render_main()
+
+    def _ext_panel(self, page, inst: extension.Installed) -> None:
+        """An installed extension on its game's page: what it does and touches, its options,
+        Start; while it runs, its lines and Stop."""
+        t = self.t
+        m = inst.manifest
+        run = self.ext_run if self.ext_run and self.ext_run["id"] == m.id else None
+        box = frame(page, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("md")))
+        inner = frame(box, t, "surface1")
+        inner.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("md")))
+        head = frame(inner, t, "surface1")
+        head.pack(fill="x", pady=(0, sp("sm")))
+        silk(head, t, m.name, bg="surface1").pack(side="left")
+        label(head, t, f"v{m.version}", font="mono_xs", fg="text3", bg="surface1").pack(
+            side="right"
+        )
+        RichText(inner, t, m.purpose, bg="surface1").pack(fill="x")
+        RichText(
+            inner, t, f"Touches: {m.access}.", fg="text3", mono_fg="text3", bg="surface1",
+        ).pack(fill="x", pady=(sp("xs"), 0))  # fmt: skip
+        if run is None:
+            self._ext_options(inner, inst)
+            return
+        state = run["state"]
+        level, word = {
+            "running": ("info", "Running"), "stopping": ("warn", "Stopping"),
+            "done": ("ok", "Done"), "stopped": ("idle", "Stopped"), "failed": ("error", "Failed"),
+        }[state]  # fmt: skip
+        now = frame(inner, t, "surface1")
+        now.pack(fill="x", pady=(sp("md"), sp("sm")))
+        Lamp(now, t, level, bg="surface1").pack(side="left", padx=(0, sp("sm")))
+        silk(now, t, word, bg="surface1", fg="text1").pack(side="left")
+        label(now, t, " ".join(run["argv"]), font="mono_xs", fg="text3", bg="surface1").pack(
+            side="left", padx=(sp("md"), 0)
+        )
+        if state == "running":
+            FlatButton(now, t, "Stop", self.stop_extension, "secondary").pack(side="right")
+        elif state != "stopping":
+            FlatButton(now, t, "Close", self.dismiss_extension, "ghost").pack(side="right")
+        well = frame(inner, t, "background", border="border")
+        well.pack(fill="x")
+        lines = run["lines"] or ["Starting…"]
+        for text in lines[-EXT_SHOWN:]:
+            label(
+                well, t, text, font="mono_xs", fg="text2", bg="background", anchor="w",
+                justify="left",
+            ).pack(fill="x", padx=sp("sm"), pady=(sp("2xs"), 0))  # fmt: skip
+        if state in ("done", "stopped", "failed"):
+            hint = (
+                "Its runs are in the list on the left, under this game."
+                if state == "done"
+                else "Runs it finished are in the list on the left; the run it was on is gone."
+            )
+            label(inner, t, hint, font="caption", fg="text3", bg="surface1", anchor="w").pack(
+                fill="x", pady=(sp("sm"), 0)
+            )
+
+    def _ext_options(self, parent, inst: extension.Installed) -> None:
+        """The manifest's options in one row, then Start."""
+        t = self.t
+        m = inst.manifest
+        values = self.ext_values(m.id)
+        row = frame(parent, t, "surface1")
+        row.pack(fill="x", pady=(sp("md"), 0))
+        for o in m.options:
+            arg, kind = o["arg"], o["kind"]
+            current = values.get(arg, o.get("default"))
+            silk(row, t, o["label"], bg="surface1").pack(side="left", padx=(0, sp("sm")))
+            if kind == "choice":
+                var = tk.StringVar(value="" if current is None else str(current))
+                choices = [
+                    (c["label"], "" if c.get("value") is None else c["value"]) for c in o["choices"]
+                ]
+                Segmented(
+                    row, t, choices, var,
+                    lambda a=arg, v=var: self.set_ext_value(m.id, a, v.get() or None),
+                ).pack(side="left", padx=(0, sp("lg")))  # fmt: skip
+            elif kind == "int":
+                var = tk.StringVar(value="" if current is None else str(current))
+                lo, hi = o.get("min", 1), o.get("max", 50)
+                picks = [n for n in (1, 2, 3, 5, 8, 10, 15, 20, 30) if lo <= n <= hi]
+                ttk.Combobox(
+                    row, textvariable=var, values=[str(n) for n in picks], width=4,
+                    font=t.fonts["mono_sm"],
+                ).pack(side="left", padx=(0, sp("lg")))  # fmt: skip
+                var.trace_add(
+                    "write", lambda *_a, a=arg, v=var: self.set_ext_value(m.id, a, v.get())
+                )
+            elif kind == "text":
+                var = tk.StringVar(value=str(current or ""))
+                ttk.Entry(row, textvariable=var, width=18, font=t.fonts["body_sm"]).pack(
+                    side="left", padx=(0, sp("lg"))
+                )
+                var.trace_add(
+                    "write", lambda *_a, a=arg, v=var: self.set_ext_value(m.id, a, v.get())
+                )
+            else:  # flag
+                var = tk.BooleanVar(value=bool(current))
+                Check(
+                    row, t, o.get("help") or o["label"], var,
+                    lambda a=arg, v=var: self.set_ext_value(m.id, a, v.get()), bg="surface1",
+                ).pack(side="left", padx=(0, sp("lg")))  # fmt: skip
+        busy = self.ext_running() or bool(self.recorder and self.recorder.state != "idle")
+        start = FlatButton(row, t, "Start", lambda: self.start_extension(inst), "secondary")
+        start.pack(side="right")
+        start.set_enabled(not busy)
 
     # --- organizing captures -------------------------------------------------------------------
 
@@ -4722,6 +4936,9 @@ class App:
         for child in page.winfo_children():
             child.destroy()
         h, best, goal = prof.heading, prof.best, prof.goal
+        if not h.custom:
+            for inst in self.extensions_for(h):
+                self._ext_panel(page, inst)
         if best is None:
             return
 
@@ -5362,6 +5579,11 @@ class App:
     def toggle_capture(self) -> None:
         if not self.recorder or not self.start_btn.enabled:
             return
+        if self.ext_running() and self.recorder.state == "idle":
+            self.show_note(
+                "An auto benchmark is recording.", "Stop it on the game's page first.", "warn"
+            )
+            return
         self.recorder.toggle(self.current_settings())
 
     def set_status(self) -> None:
@@ -5392,6 +5614,17 @@ class App:
             label(hint, t, " to stop", font="caption", fg="text3").pack(side="left")
             self.start_btn.set_text("Stop capture")
             self.start_btn.set_enabled(True)
+        elif state == "idle" and self.ext_running() and self.ext_run:
+            run = self.ext_run
+            self.status_lamp.set("warn" if run["state"] == "stopping" else "info")
+            set_silk(self.status_word, "Auto")
+            last = run["lines"][-1] if run["lines"] else "starting"
+            self._rich(
+                hint, f"{run['name']}: {self._fit(last, 'caption', px(420))}", "caption",
+                "mono_xs", "text3", "text1",
+            ).pack(side="left")  # fmt: skip
+            self.start_btn.set_text("Start capture")
+            self.start_btn.set_enabled(False)
         elif state in ("stopping", "analyzing"):
             self.status_lamp.set("info")
             set_silk(self.status_word, "Analyzing")
@@ -5535,6 +5768,14 @@ class App:
             self.render_setup()
             self.render_main()
             self.set_status()
+        elif kind == "ext_line":
+            run = self.ext_run
+            if run is not None:
+                run["lines"] = [*run["lines"], p["text"]][-EXT_LINES:]
+                self._repaint_ext()
+                self.set_status()
+        elif kind == "ext_done":
+            self.ext_finished(p.get("code", 1), p.get("error"))
         elif kind == "system":
             self.system = p["info"]
             self._render_foot()
@@ -5666,6 +5907,19 @@ class App:
     # --- shutdown ----------------------------------------------------------------------------
 
     def on_close(self) -> None:
+        if self.ext_running() and not self.close_after_ext:
+            text = (
+                "An auto benchmark is running. Stop it and close Frametrace? The game closes "
+                "and any file the extension changed is put back first."
+            )
+            self.confirm = (
+                text,
+                [("Stop and close", self._stop_then_close), ("Keep running", self.cancel_confirm)],
+            )
+            self.render_setup()
+            return
+        if self.ext_running():
+            return  # stopping: ext_finished closes the window
         self.closed = True
         for job in (self.poll_job, self.note_job):
             if job:

@@ -32,6 +32,36 @@ folder every 2 s (`capture.captures_signature`) and shows new runs, and changed 
 bundle), without moving the selection. Each run's `result.json` names the extension
 (`capture.extension`); `report.md` lists the scene's sections.
 
+## In the window
+
+An installed extension shows on the profile page of each game it lists in `games` (click the
+game's heading in the captures list): its name, version, purpose and what it touches, its
+`options`, and **Start**. The run goes on a thread of its own, its `say()` lines appear under it
+as they come, the status bar says it's running wherever you are in the window, and **Stop** sets
+the `stopping` event the host checks (`check()`, `sleep()`, `tail()` raise `Stopped`), so the
+extension closes the game and Frametrace puts its files back, as with Ctrl+C. The window's own
+capture waits while it runs, and closing the window asks first, then stops the run before it
+closes. Its runs show in the captures list as they're saved.
+
+`options` turns the window's fields into the arguments `run(host, argv)` gets
+(`extension.argv_for`). Each is an object:
+
+| Key | |
+|---|---|
+| `arg` | the command-line option, `--runs` |
+| `label` | the field's name in the window |
+| `kind` | `int` (a number box; `min`, `max`), `choice` (a segmented control; `choices`: `[{"label": "One per run", "value": "1"}, {"label": "One for all", "value": null}]`, null leaves the option out), `text` (left out when empty) or `flag` (a checkbox; on adds `arg`) |
+| `default` | used until the user sets the field; the window remembers what they set |
+| `help` | a flag's text beside its checkbox |
+
+```json
+"options": [
+  {"arg": "--runs", "label": "Runs", "kind": "int", "default": 5, "min": 1, "max": 30},
+  {"arg": "--runs-per-launch", "label": "CS2 launches", "kind": "choice", "default": "1",
+   "choices": [{"label": "One per run", "value": "1"}, {"label": "One for all", "value": null}]}
+]
+```
+
 ## What an extension is
 
 A folder with two files at least:
@@ -49,6 +79,7 @@ A folder with two files at least:
   | `license` | empty while extensions are free |
   | `min_frametrace` | the oldest Frametrace it runs on |
   | `api` | the extension API version it was written for (now 1) |
+  | `options` | what the window asks before a run (below); optional |
 
 - `__init__.py` with `run(host, argv) -> int`. `argv` is what followed `ext run <id>`; the
   return value is the exit code. Other modules of the extension import relatively
