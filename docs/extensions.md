@@ -67,6 +67,7 @@ raises `ExtensionError` with a message for the user.
 | `clock()` | now on the capture clock (the performance counter PresentMon stamps frames with) |
 | `running(name)`, `wait_for(name, timeout, running=True)` | process ids by image name; wait until it runs or is gone |
 | `close(name, timeout)` | close it as its window's close button does (`taskkill` without `/F`) and wait until it's gone; never a forced kill |
+| `foreground()` | the image name of the program whose window is in front (`cs2.exe`), or `None` when it can't be told. Many games slow down in the background (CS2 to about 40 FPS), so a run checks its game stays in front |
 | `steam_root()`, `steam_app_dir(appid)` | Steam's folder; where a game is installed (any of Steam's libraries) |
 | `steam_launch(appid, args)` | `steam.exe -applaunch <appid> <args>`: launch options for this start only, the user's own still apply |
 | `backup(path)` | keep a copy before changing a file. Every backed-up file is put back when the run ends, and before the next run starts if this one never ended (a crash, a power cut). A file that didn't exist is removed again |
