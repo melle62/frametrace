@@ -1,4 +1,4 @@
-# Host.focus: bring the game's window to the front
+# Host.focus: bring the game's window to the front (#57)
 
 - Why: Melvin, 2026-12-02: with Auto CS2 Benchmark he has to click into CS2 after every launch,
   or the run is thrown away (CS2 slows itself to about 40 FPS in the background). The settings
@@ -16,5 +16,5 @@
   windows; on Windows (CI's windows-latest) another process's Tk window is listed and activating
   it either works (it's then the foreground window) or says it didn't. `pytest`, `ruff check .`
   on Linux. On Windows: CI only.
-- Open: the real check is a launch on the dev PC (melle62/frametrace-cs2-auto, the PR that calls
-  `focus` at the map's ready marker). Ready for Melvin.
+- Open: the real check is a launch on the dev PC with melle62/frametrace-cs2-auto#8 (0.4.1),
+  which calls `focus` at the map's ready marker. Ready for Melvin.
