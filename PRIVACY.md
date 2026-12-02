@@ -1,4 +1,4 @@
-# Privacy: sharing captures with the Frametrace dataset
+# Privacy: sharing captures and system tests with the Frametrace dataset
 
 Frametrace works fully on your PC. Nothing leaves it unless you turn on **Share captures with
 the dataset**. The window asks once, on first start; you can switch it on or off at any time in
@@ -14,8 +14,8 @@ Please don't post personal details there: to delete your data, use the button in
 ## What is shared, and when
 
 When sharing is on, Frametrace sends every capture (the ones saved before you turned it on
-included), every comparison you open or copy, and a capture again when you change its label,
-group, benchmark or "Changes suggested by". For each:
+included), every comparison you open or copy, every finished quick system test of tweaks, and a
+capture again when you change its label, group, benchmark or "Changes suggested by". For each:
 
 **A capture:**
 - The measurements: frame-time statistics and FPS per second, the CPU/GPU split, the display
@@ -42,6 +42,14 @@ group, benchmark or "Changes suggested by". For each:
 how each metric changed, which settings changed, and whether you copied it for an AI. A
 comparison of two different games or benchmarks isn't sent.
 
+**A system test** (the quick test on the System tweaks page, saved in
+`Documents\Frametrace\system-tests`): when it started (UTC), how many runs and how long each;
+the steps (each tweak tested and whether it was switched on or off, and each run's timer,
+frame-pacing and work numbers, sample counts and whether Windows' high-resolution timer was
+used); the tweaks that couldn't be tested and why; the verdict for each tweak; any drift
+between the first and last baseline; and your hardware and Windows settings as a capture sends
+them (with the state of each system tweak). No game, no frame times from a game, no CSV.
+
 **With every upload:** a random ID that Frametrace created on your PC the first time it
 started, and the Frametrace version. The ID isn't linked to your Windows account, your hardware
 or anything else. The server turns it into your **contributor ID** (the first 16 characters of
@@ -53,7 +61,8 @@ shared data is filed under it in the public dataset, so you can look up what you
 check that nothing is there. Showing it sends nothing: Frametrace works it out on your PC. The
 random ID is never shown, because it's what deletes your data.
 
-You can see exactly what a capture would send: `python -m frametrace share-preview <capture folder>`.
+You can see exactly what a capture would send: `python -m frametrace share-preview <capture folder>`,
+and a system test: `python -m frametrace share-preview <its .json file>`.
 
 ## What is never shared
 
@@ -79,6 +88,7 @@ keep it for a short time, as any web server does.
 ## Why, and on what basis
 
 To make Frametrace's advice better for everyone: what settings cost on different hardware,
+which Windows tweaks measurably help on which CPUs and GPUs (for the tweak presets),
 which settings readers to write next, whether Frametrace's thresholds hold across games, and
 which AI's advice actually helps. The legal basis is your consent (GDPR article 6(1)(a)), which
 you can withdraw at any time by turning sharing off.
@@ -99,7 +109,8 @@ Shared data is kept until you delete it, or until the project ends.
   next daily export. The dataset's data branch keeps no history, so the files are gone from it,
   not just hidden in an old version. Copies someone downloaded before that can't be recalled,
   but they carry nothing that points to you. Deleting also turns sharing off; if you turn it
-  on again, it starts over with a new ID (and shares your saved captures again).
+  on again, it starts over with a new ID (and shares your saved captures and system tests
+  again).
 - The random ID on your PC (in `%APPDATA%\Frametrace\shared.json`) is the only link between you
   and your data. If you delete that file or reinstall Windows, your earlier data can no longer
   be found, so it can't be deleted on request either: use the delete button before you remove

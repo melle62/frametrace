@@ -9,8 +9,12 @@ The inbox behind "Share captures" in the Frametrace window (see `docs/data.md` a
   rows from its old, salted key.
   Row level security is on with no policies: only the edge functions, which use the service
   role, can read or write.
-- `functions/share`: the app uploads a capture or comparison bundle; for a capture's CSV it
-  gets a signed upload URL.
+- `functions/share`: the app uploads a capture, comparison or system test (`systest`, a quick
+  test of tweaks) bundle; for a capture's CSV it gets a signed upload URL.
+- `migrations/20261201000002_frametrace_systest.sql`: allows the `systest` kind. Apply it
+  before deploying the `share` function that accepts it. Until both are live, the app's system
+  tests get 400 "unknown kind" (or 500 if only the function is new); the app skips them and
+  sends them again at its next sync, after captures and comparisons, so nothing else waits.
 - `functions/forget`: deletes everything one install shared and lists it for removal from
   the public dataset.
 - `functions/export`: the daily export workflow of

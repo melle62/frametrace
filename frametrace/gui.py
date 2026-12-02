@@ -3756,17 +3756,29 @@ class App:
                 self.queue_paused = True
         self._refresh_tweaks()
 
+    def systests_dir(self) -> Path:
+        """Documents\\Frametrace\\system-tests: finished quick tests, shared when sharing is on."""
+        return (self.captures_root or capture.DEFAULT_ROOT).parent / "system-tests"
+
     def save_quick_results(self, q: testqueue.Queue) -> None:
-        """Documents\\Frametrace\\system-tests\\<time>.json: the finished quick queue."""
-        folder = (self.captures_root or capture.DEFAULT_ROOT).parent / "system-tests"
+        """The finished quick queue, with this PC's hardware and Windows settings (as a capture
+        records them), in system-tests; sharing sends it when it's on."""
+        folder = self.systests_dir()
         path = folder / f"{systest.now_stamp()}-tweaks.json"
+        record = q.as_record()
+        if self.system is not None:
+            record["system"] = self.system.to_dict()
+            if self.tweak_states is not None:
+                record["system"]["tweaks"] = dict(self.tweak_states)
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(q.as_record(), indent=1), encoding="utf-8")
+            path.write_text(json.dumps(record, indent=1), encoding="utf-8")
             q.saved_to = str(path)
             q.save()
         except OSError as e:
             self.tweak_error = f"Couldn't save the results: {e}"
+            return
+        self.kick_share()
 
     def hardware(self) -> dict:
         """This PC's CPU and main GPU, to tell a result from another PC's (or an old GPU)."""
@@ -5070,15 +5082,16 @@ class App:
         return ("ok", "Sharing", f"{total} shared")
 
     def consent_issue(self) -> tuple[str, str, list] | None:
-        """Asked once: share captures and comparisons with the Frametrace dataset?"""
+        """Asked once (again when CONSENT_VERSION rises): share with the Frametrace dataset?"""
         if not self.sharer.available or self.sharing() or self.settings.get("share") is False:
             return None
         return (
             "info",
             (
-                "Help build Frametrace's game skills: share your captures and comparisons,"
-                " the ones already saved included, with the open Frametrace dataset? Sent:"
-                " frame times, the game and its settings, your hardware and Windows settings."
+                "Help build Frametrace's game skills and tweak presets: share your captures,"
+                " comparisons and system tests, saved ones included, with the open Frametrace"
+                " dataset? Sent: frame times and test results, the game and its settings, your"
+                " hardware and Windows settings."
                 " Never sent: names, account IDs, file paths or the other apps you had open."
                 " Turn it off or delete what you shared at any time."
             ),
@@ -5119,9 +5132,10 @@ class App:
             return
         self.share_busy, self.share_again = True, False
         captures = list(self.captures)
+        tests_dir = self.systests_dir()
 
         def work() -> None:
-            outcome = self.sharer.sync(captures)
+            outcome = self.sharer.sync(captures, share.load_systests(tests_dir))
             self.events.put(("shared", {"outcome": outcome}))
 
         threading.Thread(target=work, daemon=True).start()

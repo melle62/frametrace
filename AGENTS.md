@@ -144,6 +144,12 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   under one baseline and the baseline page ranks them). Each finished tweak's result stays on
   its row (`testqueue.remember`, `%APPDATA%\Frametrace\tweak-results.json`). Tested on Linux with a fake Windows
   and on CI's Windows with a test key; not checked on the dev PC yet.
+- Sharing system tests (the PR after #44; nothing deployed until Melvin approves): with sharing
+  on, a finished quick test goes to the inbox as kind `systest` (`share.systest_bundle`,
+  consent version 2, PRIVACY.md "A system test"); the inbox needs migration
+  `20261201000002_frametrace_systest.sql` and the new `share` function, the dataset's export
+  writes `systests/<cpu>/...` (a melle62/frametrace-data PR), and `tools/aggregate.py` fills
+  `docs/tweak-data.md` from them and from game pairs in which one tweak changed.
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
 - Not yet: game skills for DayZ and Forza Horizon 6, a settings reader for Forza Horizon 6
@@ -168,15 +174,16 @@ CI, the tests and the PR template check most of these. Breaking one means the PR
    through `result.json.tmp` and `os.replace`.
 6. **Generated files are never edited by hand:** `frametrace/skill_index.py` and the shared-rules
    copies in game skills (`python tools/sync_skills.py`), the `frametrace:community-data`
-   tables (`tools/aggregate.py`), README images (`tools/window_shots.py`, `tools/brand.py`).
+   tables and `docs/tweak-data.md`'s `frametrace:tweak-data` block (`tools/aggregate.py`),
+   README images (`tools/window_shots.py`, `tools/brand.py`).
 7. **The answer templates** `report.REPORT_ANSWER` and `report.COMPARE_ANSWER` must equal the
    templates in `skills/frametrace/SKILL.md`, every line under 56 characters
    (`tests/test_skills.py`).
 8. **Privacy.** Settings readers drop keys that look like accounts, IDs, tokens or e-mail, and
    values with paths, `@` or over 60 characters; user folders become `%USERPROFILE%`. Changing
-   what sharing sends means: the field in `share.capture_bundle()` or `comparison_bundle()`
-   with a test, a line in `PRIVACY.md`, and `share.CONSENT_VERSION` raised if people would want
-   to know first. Never commit keys, tokens or `.env` files.
+   what sharing sends means: the field in `share.capture_bundle()`, `comparison_bundle()` or
+   `systest_bundle()` with a test, a line in `PRIVACY.md`, and `share.CONSENT_VERSION` raised
+   if people would want to know first. Never commit keys, tokens or `.env` files.
 9. **Only Melvin merges to `main`.** Work on a branch, open a PR, run `pytest` and
    `ruff check .` first.
 
@@ -216,7 +223,7 @@ python -m frametrace                # the window (or Frametrace.bat)
 python -m frametrace report CAPTURE.csv --goal lows
 python -m frametrace compare A B --goal target --target 144
 python -m frametrace inspect CAPTURE.csv
-python -m frametrace share-preview CAPTURE_FOLDER
+python -m frametrace share-preview CAPTURE_FOLDER   # or a system test's .json file
 python -m frametrace tweaks         # every system tweak and its state; on|off|restore ID...
 python -m frametrace tweaks restore --all   # put back everything Frametrace changed
 python -m frametrace systest        # the quick system test (Windows): timers, wake-up, frame loop
@@ -262,7 +269,8 @@ comparisons → `summary` words the window → `gui` shows it.
 
 Elsewhere: `skills/` (AI skills), `design/frametrace-design/` (design system), `server/supabase/`
 (inbox: migrations and edge functions), `tools/` (setup, probe, sync, aggregate, images),
-`docs/presentmon.md` (PresentMon findings, thresholds), `docs/data.md` (data pipeline).
+`docs/presentmon.md` (PresentMon findings, thresholds), `docs/data.md` (data pipeline),
+`docs/tweak-data.md` (generated: what the dataset says about each tweak).
 
 Numbers to know: compare noise bands (from two identical CS2 runs) are 1% for average and
 median, 3% for lows and P99, 5% for 0.1% low and worst second, 15% for max frame time, 0.2 pp

@@ -135,7 +135,9 @@ How presets get filled:
 3. A PR adds the presets to `tweaks.PRESETS`, each `measured` line naming the PC, game, scene,
    runs and result, like a skill's measured numbers. `tests/test_tweaks.py` checks every
    preset names real tweaks and never two that change the same setting.
-4. Later, community data (`usable_for_tweaks` pairs) confirms or corrects them across PCs.
+4. Later, community data confirms or corrects them across PCs: `docs/tweak-data.md`, which
+   the daily aggregate fills from shared quick tests and from game benchmark pairs in which
+   only one tweak changed (`usable_for_tweaks`).
 
 ## The quick test (`frametrace/systest.py`)
 
@@ -336,6 +338,15 @@ one tweak changed and no setting did is `usable_for_tweaks`. Captures from befor
 tweak states and judge as before. Since the additions, a capture also records its own game's
 per-game tweaks (`game_fso`, `game_gpu`, no path) in `system.tweaks`.
 
+Finished quick tests are shared too, with sharing on (`share.systest_bundle`, kind `systest`,
+consent version 2): the saved record (steps, each run's metrics, each tweak's verdict, drift)
+and the PC's `system` as a capture shares it, never a game or a CSV. The window saves the
+record in `Documents\Frametrace\system-tests\` and sharing sends every file there;
+`python -m frametrace share-preview <file>` shows what goes. The inbox needs migration
+`20261201000002_frametrace_systest.sql` and the new `share` function (`server/supabase/README.md`);
+the dataset writes them to `systests/<cpu>/<contributor>/<id>.json`. `tools/aggregate.py` turns
+them, and the game pairs where one tweak changed, into `docs/tweak-data.md`.
+
 ## Not checked on Windows (this PR)
 
 - The real backend beyond CI's read-only checks: switching and restoring each kind on the dev
@@ -366,8 +377,7 @@ per-game tweaks (`game_fso`, `game_gpu`, no path) in `system.tweaks`.
 
 ## Follow-ups
 
-- A community table of tweak costs from `usable_for_tweaks` pairs (`tools/aggregate.py`), and a
-  line in the general skill on reading the report's `Tweaks:` line (the Skills Bot's lane).
+- A line in the general skill on reading the report's `Tweaks:` line (the Skills Bot's lane).
 - A per-exe CPU priority for the captured game (IFEO `PerfOptions`), once measured.
 - App settings that cost frames while playing, each benchmarked first: Discord (Melvin's
   standing decision), the Steam overlay, a browser's hardware acceleration.
