@@ -27,9 +27,10 @@ file it changed. When a run ends any other way (the extension returns or fails),
 stops any recording the extension left going, without saving it, so PresentMon never outlives
 the run.
 
-Runs land in the captures folder like any other, so the window lists them (restart it, or
-switch views, to see new ones). Each run's `result.json` names the extension
-(`capture.extension`).
+Runs land in the captures folder like any other, and the window lists them: it looks at the
+folder every 2 s (`capture.captures_signature`) and shows new runs, and changed ones (a label, a
+bundle), without moving the selection. Each run's `result.json` names the extension
+(`capture.extension`); `report.md` lists the scene's sections.
 
 ## What an extension is
 

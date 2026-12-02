@@ -617,6 +617,7 @@ def render(r: dict, goal_key: str | None = None, target_fps: int | None = None) 
             if s["worst_spikes"]
             else ""
         ),
+        *section_lines(r),
         *game_report_lines(r),
         "",
         "## Display path",
@@ -657,6 +658,24 @@ def render(r: dict, goal_key: str | None = None, target_fps: int | None = None) 
         ),
     ]
     return "\n".join(lines) + "\n"
+
+
+def section_lines(r: dict) -> list[str]:
+    """The scene's marked sections (a run an extension recorded): what each part of the scene
+    loads, so a setting's cost can be read per kind of load."""
+    secs = [x for x in r.get("sections") or [] if x.get("frames")]
+    if not secs:
+        return []
+    out = ["", "## Sections (the parts of the scene, measured on their own)"]
+    for x in secs:
+        length = x["end_s"] - x["start_s"]
+        out.append(
+            f"{x['id']} {x['name']} ({length:.1f} s): average {x['avg_fps']:.1f} FPS"
+            f" | P1 {_f(x.get('p1_fps'), 1)} | 0.1% low {_f(x.get('p01_fps'), 1)}"
+            f" | P99 {_f(x.get('p99_ms'), 2, ' ms')} | hitches {x.get('spikes', 0)}"
+            f" | GPU-limited {_f(x.get('gpu_pct'), 0, '%')}, CPU-limited {_f(x.get('cpu_pct'), 0, '%')}"
+        )
+    return out
 
 
 def game_report_lines(r: dict) -> list[str]:

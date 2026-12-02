@@ -935,3 +935,85 @@ def test_the_rail_foot_shows_the_contributor_id_with_sharing_off(tk_root, tmp_pa
     app.open_contributor()
     assert opened[-1] == share.contributor_url(key)
     app.on_close()
+
+
+def test_window_shows_runs_saved_elsewhere_without_moving_the_selection(
+    tk_root, tmp_path, monkeypatch
+):
+    """An extension run from the command line saves to the same folder: the rail picks it up
+    within a couple of seconds, and a label changed elsewhere too."""
+    import shutil
+
+    from frametrace import capture, gui, hotkey, presentmon, sysinfo
+
+    class Listener:
+        def __init__(self, key, cb):
+            self.hotkey = key
+
+        def start_and_wait(self):
+            return None
+
+        def is_alive(self):
+            return True
+
+        def stop(self):
+            pass
+
+    def not_found():
+        raise presentmon.PresentMonNotFound("not here")
+
+    monkeypatch.setattr(gui, "SETTINGS_PATH", tmp_path / "settings.json")
+    monkeypatch.setattr(hotkey, "HotkeyListener", Listener)
+    monkeypatch.setattr(sysinfo, "collect", fake_system)
+    monkeypatch.setattr(presentmon, "find_presentmon", not_found)
+    root = tmp_path / "captures"
+    f0, f1, f2 = _saved_captures(root)
+    spare = tmp_path / "spare"
+    shutil.move(str(f2), spare)  # saved "later", by another process
+    app = gui.App(tk_root, captures_root=root)
+    tk_root.update()
+    app.select(f0, add=False)
+    assert {f for f, _ in app.captures} == {f0, f1}
+    app.watch_captures()  # nothing new: no refresh
+    shutil.move(str(spare), f2)
+    app.captures_checked = 0.0
+    app.watch_captures()
+    assert {f for f, _ in app.captures} == {f0, f1, f2}
+    assert app.selected == [f0]  # the new run doesn't take the selection
+    capture.save_user(f1, label="From the command line")
+    app.captures_checked = 0.0
+    app.watch_captures()
+    assert dict(app.captures)[f1]["user"]["label"] == "From the command line"
+    app.on_close()
+
+
+def test_captures_signature_sees_new_changed_and_removed_runs(tmp_path):
+    from frametrace import capture
+
+    root = tmp_path / "captures"
+    assert capture.captures_signature(root) == ()  # no folder yet
+    a, b, _ = _saved_captures(root)
+    (root / "half-written").mkdir()  # no result.json yet: not a run
+    sig = capture.captures_signature(root)
+    assert [name for name, *_ in sig] == sorted(f.name for f in root.iterdir())[:3]
+    capture.save_user(a, label="x" * 20)
+    assert capture.captures_signature(root) != sig
+    sig = capture.captures_signature(root)
+    (b / "result.json").unlink()
+    assert len(capture.captures_signature(root)) == len(sig) - 1
+
+
+def test_report_lists_the_scene_s_sections():
+    from frametrace import report
+
+    r = {"sections": [
+        {"id": "1", "name": "long_sightlines", "start_s": 1.5, "end_s": 26.5, "frames": 16900,
+         "avg_fps": 677.9, "p1_fps": 210.3, "p01_fps": 150.2, "p99_ms": 4.75, "spikes": 3,
+         "gpu_pct": 47.0, "cpu_pct": 53.0},
+        {"id": "2", "name": "empty", "start_s": 30, "end_s": 40, "frames": 0},
+    ]}  # fmt: skip
+    lines = report.section_lines(r)
+    assert lines[1] == "## Sections (the parts of the scene, measured on their own)"
+    assert lines[2].startswith("1 long_sightlines (25.0 s): average 677.9 FPS | P1 210.3")
+    assert "GPU-limited 47%, CPU-limited 53%" in lines[2] and len(lines) == 3
+    assert report.section_lines({}) == []

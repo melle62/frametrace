@@ -917,9 +917,7 @@ def change_list(setup: Setup) -> list[str]:
     shortened as in its name."""
     first = setup.runs[0][1]
     keys = [k for k, _ in _settings(first)]
-    return [
-        f"{short_key(k, keys) if k in keys else k} {a} → {b}" for k, a, b in setup.changes
-    ]
+    return [f"{short_key(k, keys) if k in keys else k} {a} → {b}" for k, a, b in setup.changes]
 
 
 def layer_summary(
@@ -1024,9 +1022,7 @@ def layer_text(ls: LayerSummary) -> str:
             vals = " | ".join(metric_text(m, v)[0] for m, v in zip(ls.metrics, r.values))
             vs = r.change_text if r.status == "na" else f"{r.change_text} {r.status}"
             what = "; ".join(r.changes) or "nothing read"
-            lines.append(
-                f"| {r.setup.name} | {len(r.setup.used_runs)} | {vals} | {vs} | {what} |"
-            )
+            lines.append(f"| {r.setup.name} | {len(r.setup.used_runs)} | {vals} | {vs} | {what} |")
     lines += [
         "",
         (
