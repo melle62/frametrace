@@ -168,6 +168,30 @@ def save_settings(settings: dict) -> None:
         pass
 
 
+def flow(holder: tk.Frame, cells: list[tk.Widget], gap_x: int, gap_y: int) -> None:
+    """Grid cells left to right in as many equal columns as fit the holder's width, and again
+    whenever that width changes (an extension's checkboxes, say)."""
+    if not cells:
+        return
+    shown = {"cols": 0, "cell": 0}
+
+    def place(width: int) -> None:
+        # the cells' size is known once Tk has laid them out: the first <Configure> places
+        # them again with it
+        cell = max(c.winfo_reqwidth() for c in cells) + gap_x
+        cols = max(1, min(len(cells), (width + gap_x) // cell if width > 1 else 3))
+        if (cols, cell) == (shown["cols"], shown["cell"]):
+            return
+        for i in range(max(cols, shown["cols"])):
+            holder.columnconfigure(i, minsize=cell if i < cols else 0)
+        shown.update(cols=cols, cell=cell)
+        for i, c in enumerate(cells):
+            c.grid(row=i // cols, column=i % cols, sticky="w", pady=(0, gap_y))
+
+    place(holder.master.winfo_width())
+    holder.bind("<Configure>", lambda e: place(e.width), add="+")
+
+
 def exe_of(s: feed.Setup) -> str:
     """The exe a row's runs come from (lower case)."""
     return feed.exe(s.runs[0][1])
@@ -2385,15 +2409,15 @@ class App:
         }[state]  # fmt: skip
         now = frame(inner, t, "surface1")
         now.pack(fill="x", pady=(sp("md"), sp("sm")))
+        if state == "running":  # the button first: a long argv never pushes it off
+            FlatButton(now, t, "Stop", self.stop_extension, "secondary").pack(side="right")
+        elif state != "stopping":
+            FlatButton(now, t, "Close", self.dismiss_extension, "ghost").pack(side="right")
         Lamp(now, t, level, bg="surface1").pack(side="left", padx=(0, sp("sm")))
         silk(now, t, word, bg="surface1", fg="text1").pack(side="left")
         label(now, t, " ".join(run["argv"]), font="mono_xs", fg="text3", bg="surface1").pack(
             side="left", padx=(sp("md"), 0)
         )
-        if state == "running":
-            FlatButton(now, t, "Stop", self.stop_extension, "secondary").pack(side="right")
-        elif state != "stopping":
-            FlatButton(now, t, "Close", self.dismiss_extension, "ghost").pack(side="right")
         well = frame(inner, t, "background", border="border")
         well.pack(fill="x")
         lines = run["lines"] or ["Starting…"]
@@ -2413,13 +2437,22 @@ class App:
             )
 
     def _ext_options(self, parent, inst: extension.Installed) -> None:
-        """The manifest's options in one row, then Start."""
+        """The manifest's options in one row, then Start; its flags under the row, as a grid of
+        checkboxes under their group's heading, so a long list never pushes Start off."""
         t = self.t
         m = inst.manifest
         values = self.ext_values(m.id)
         row = frame(parent, t, "surface1")
         row.pack(fill="x", pady=(sp("md"), 0))
+        busy = self.ext_running() or bool(self.recorder and self.recorder.state != "idle")
+        start = FlatButton(row, t, "Start", lambda: self.start_extension(inst), "secondary")
+        start.pack(side="right")  # packed first: the fields get what's left of the row
+        start.set_enabled(not busy)
+        flags: dict[str | None, list[dict]] = {}
         for o in m.options:
+            if o["kind"] == "flag":
+                flags.setdefault(o.get("group"), []).append(o)
+                continue
             arg, kind = o["arg"], o["kind"]
             current = values.get(arg, o.get("default"))
             silk(row, t, o["label"], bg="surface1").pack(side="left", padx=(0, sp("sm")))
@@ -2443,7 +2476,7 @@ class App:
                 var.trace_add(
                     "write", lambda *_a, a=arg, v=var: self.set_ext_value(m.id, a, v.get())
                 )
-            elif kind == "text":
+            else:  # text
                 var = tk.StringVar(value=str(current or ""))
                 ttk.Entry(row, textvariable=var, width=18, font=t.fonts["body_sm"]).pack(
                     side="left", padx=(0, sp("lg"))
@@ -2451,16 +2484,20 @@ class App:
                 var.trace_add(
                     "write", lambda *_a, a=arg, v=var: self.set_ext_value(m.id, a, v.get())
                 )
-            else:  # flag
-                var = tk.BooleanVar(value=bool(current))
-                Check(
-                    row, t, o.get("help") or o["label"], var,
+        for group, opts in flags.items():
+            if group:
+                silk(parent, t, group, bg="surface1").pack(anchor="w", pady=(sp("md"), 0))
+            grid = frame(parent, t, "surface1")
+            grid.pack(fill="x", pady=(sp("sm") if group else sp("md"), 0))
+            cells = []
+            for o in opts:
+                arg = o["arg"]
+                var = tk.BooleanVar(value=bool(values.get(arg, o.get("default"))))
+                cells.append(Check(
+                    grid, t, o.get("help") or o["label"], var,
                     lambda a=arg, v=var: self.set_ext_value(m.id, a, v.get()), bg="surface1",
-                ).pack(side="left", padx=(0, sp("lg")))  # fmt: skip
-        busy = self.ext_running() or bool(self.recorder and self.recorder.state != "idle")
-        start = FlatButton(row, t, "Start", lambda: self.start_extension(inst), "secondary")
-        start.pack(side="right")
-        start.set_enabled(not busy)
+                ))  # fmt: skip
+            flow(grid, cells, sp("lg"), sp("xs"))
 
     # --- the Market ---------------------------------------------------------------------------
 

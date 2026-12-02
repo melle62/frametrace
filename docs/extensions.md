@@ -53,7 +53,13 @@ closes. Its runs show in the captures list as they're saved.
 | `label` | the field's name in the window |
 | `kind` | `int` (a number box; `min`, `max`), `choice` (a segmented control; `choices`: `[{"label": "One per run", "value": "1"}, {"label": "One for all", "value": null}]`, null leaves the option out), `text` (left out when empty) or `flag` (a checkbox; on adds `arg`) |
 | `default` | used until the user sets the field; the window remembers what they set |
-| `help` | a flag's text beside its checkbox |
+| `help` | a flag's text beside its checkbox, in place of its `label` |
+| `group` | flags only: a heading for the flags that share it |
+
+The `int`, `choice` and `text` fields sit in one row with Start at its right end, so keep them
+to a few. Flags go under that row as a grid of checkboxes, as many columns as the panel's width
+fits, each `group` under its own heading (flags without one first), so a long list (a settings
+queue's settings, say) never pushes Start off the panel.
 
 ```json
 "options": [
