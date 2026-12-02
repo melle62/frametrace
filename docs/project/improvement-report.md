@@ -85,6 +85,13 @@ the chain runs the report again that evening (2026-11-30). Since PR #37, `bots/r
 Melvin's (or Ari's): after the save path, "If that file already exists, save as
 <YYYY-MM-DD>-improve-2.md (then -3) and never overwrite an earlier report."
 
+READ FIRST item 5 reads yesterday's report from the Bot's own workspace, which doesn't have
+Claude's Outcome. On 2026-12-02 the report repeated a test direction (Model / Texture Detail
+High → Low) that the 2026-12-01 Outcome had turned around, because PR #43 wasn't merged yet.
+Since PR #48, `bots/research.md` (WORKSPACE) says to read the previous report on `main`, or on
+its `feature/report-<YYYYMMDD>` branch while the PR is open, and carry its Outcome over; and to
+keep the report short on a day the data is unchanged.
+
 ## First report: test run 2026-11-29 14:20
 
 Checked by Claude against `main` `76be5f4` and `data` `929dcc4`: every line number and quote it
