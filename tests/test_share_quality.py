@@ -95,7 +95,7 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     r["game"]["path"] = r"C:\Users\Melvin\Games\cs2.exe"
     r["system"]["errors"] = [r"probe failed in C:\Users\Melvin"]
     r["user"]["baseline"] = "20261126-223000-cs2"  # the run it's measured against
-    r["system"]["tweaks"] = {"core_parking": "on", "mpo": "off"}
+    r["system"]["tweaks"] = {"core_parking": "on", "mpo": "off", "game_fso": "on"}
     before = copy.deepcopy(r)
     b = share.capture_bundle(r)
     text = json.dumps(b)
@@ -104,7 +104,8 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     assert "window_title" not in b["game"] and b["system"]["errors"] == 1
     assert b["user"]["label"] == "Baseline"
     assert b["user"]["baseline"] == "20261126-223000-cs2"  # PRIVACY.md: what you arranged
-    assert b["system"]["tweaks"] == {"core_parking": "on", "mpo": "off"}  # PRIVACY.md: tweaks
+    # PRIVACY.md: tweaks, the game's own included, never with its exe path
+    assert b["system"]["tweaks"] == {"core_parking": "on", "mpo": "off", "game_fso": "on"}
     assert b["analysis"] == json.loads(json.dumps(before["analysis"]))  # numbers untouched
     assert r == before  # the saved result is untouched
 
@@ -358,6 +359,13 @@ def test_a_tweak_pair_is_neither_a_baseline_nor_a_settings_cost():
     c["system"]["tweaks"] = b["system"]["tweaks"]  # a setting and a tweak: neither counts
     both = quality.judge_pair(a, c)
     assert not both.usable_for_costs and not both.usable_for_tweaks
+    d = capture(seed=7)
+    d["system"]["tweaks"] = {**a["system"]["tweaks"], "game_fso": "on"}
+    e = capture(seed=8)
+    e["system"]["tweaks"] = {**a["system"]["tweaks"], "game_fso": "off"}
+    per_game = quality.judge_pair(d, e)  # the game's own fullscreen optimizations flipped
+    assert per_game.tweak_changes == [("Fullscreen optimizations (this game)", "off", "on")]
+    assert per_game.usable_for_tweaks and not per_game.baseline
     old = capture(seed=6)  # captures from before tweaks were recorded judge as before
     assert quality.judge_pair(old, capture(seed=5)).baseline
     assert quality.judge_pair(a, old).baseline

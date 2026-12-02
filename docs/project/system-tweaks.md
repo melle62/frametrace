@@ -24,6 +24,10 @@ And later that day:
   below). No security tweaks also means no `notifications` (it hides Defender and Windows
   Security alerts) and no `auto_maintenance` (it stops scheduled scans). HKCU tweaks run
   unelevated, and the helper gets the user's `tweaks.json` (`--store`).
+- **Build the review's additions; Melvin runs the registry trace** (17:18): per-game tweaks,
+  VRR for older games, the forced platform clock fix, the Do Not Disturb pointer and the X3D
+  check ("Additions" below); he runs `tools/registry_reads.py` and Process Monitor ("Registry
+  reads" below).
 - **Test tweaks without a game** (14:00): a game is a noisy instrument for effects under 1%, and
   a GPU benchmark can't see CPU-side changes. Frametrace has its own quick system test, and the
   queue runs it unattended ("The quick test" below). A game benchmark confirms what it finds.
@@ -276,13 +280,61 @@ Left out, and why:
   couldn't be checked; the note says so. PresentMon's PresentMode in a capture shows whether
   overlays are in use.
 
+## Additions (2026-12-01, after the safety review)
+
+Melvin's go on the review's new features ("Build both", 17:18). Each restores exactly.
+
+| What | How | Where it shows |
+|---|---|---|
+| `vrr_optimize` | `VRROptimizeEnable=1;` in `DirectXUserGlobalSettings`: DX11 fullscreen games without VRR of their own get it ([Microsoft](https://devblogs.microsoft.com/directx/os-variable-refresh-rate/)). Does nothing without a G-Sync or FreeSync display; harmless there, so it may go in presets | Graphics |
+| `platform_clock` | A fix, not a tweak: deletes `useplatformclock` and `useplatformtick` from `{current}` when an older tool forced them (`BootRemoved`). Restore puts them back as they were; Frametrace never forces them (`off_known=False`), so on a PC where neither is set the row reads "removed" and its switch can't be flipped. Never in a preset | Timers |
+| `game_fso@<exe>` | Per game: the `DISABLEDXMAXIMIZEDWINDOWEDMODE` flag in `AppCompatFlags\Layers\<exe>`, what Properties › Compatibility › "Disable fullscreen optimizations" writes (`RegToken`: only this flag; the user's own flags such as `RUNASADMIN` stay). Replaces the retired global switch: Microsoft's data shows no difference for almost every game | Per game |
+| `game_gpu@<exe>` | Per game: `GpuPreference=2;` in `UserGpuPreferences\<exe>`, what Settings › Display › Graphics writes. Gated on one GPU (`Machine.gpus`, counted through DXGI like Windows' own list: an integrated GPU counts, Microsoft's software adapter doesn't) | Per game |
+| X3D check | Read-only, only on a two-CCD X3D CPU (`tweaks.x3d_check`): the Balanced plan, Game Mode, Xbox Game Bar installed (its package under HKCU's AppModel repository) and AMD's `amd3dvcacheSvc` running. Each line says what to do when it doesn't hold | Above the groups |
+| Do Not Disturb | Not switched: Windows 11 keeps its automatic rules in no documented registry value, so Frametrace can't write and restore them exactly. The page says where to set "when playing a game" and opens Settings | In Windows Settings (Windows 11) |
+
+Per-game tweaks are bound to an exe: their id is `game_fso@C:\...\cs2.exe`, so `tweaks.json`,
+Restore, Restore all and `restore-tweaks.cmd` put them back without the captures
+(`tweaks.find`). The page offers them for the six newest games whose capture recorded the exe
+(`game.path`); they never get a queue checkbox (the quick test has no game) and are never in
+a preset. A capture records its own game's states as `game_fso` and `game_gpu` in
+`system.tweaks` (no path), so runs are named after them ("Fullscreen optimizations (this game)
+on → off") and such pairs stay out of baselines.
+
+**Pairs that share one value.** `windowed_optimizations` and `vrr_optimize` both set a pair in
+`DirectXUserGlobalSettings`. A `RegPair` still saves the whole string, but Restore now puts back
+only its own pair: the saved string exactly when nothing else changed, otherwise the current
+string with this pair as it was (and no value at all once it's empty and wasn't there). Either
+tweak restores in any order without undoing the other. This settles the open point from #44
+(the whole-string restore). `restore-tweaks.cmd` still writes whole strings, newest first, so
+the oldest snapshot (the original) is written last.
+
+## Registry reads (Melvin's trace)
+
+The review retired four values on Windows 10-era evidence that Windows never reads them:
+`HwFlipQueueLength`, `DXGI\MaxFrameLatency`, `DWM\DisableThrottling`,
+`CoalescingTimerInterval`. On the dev PC (26H2):
+
+1. `python tools/registry_reads.py --all --json reads.json` scans System32 and its drivers for
+   each name (UTF-16 and ASCII). "nowhere" settles it: nothing in Windows names the value. The
+   kernel reads its `Session Manager\kernel` values from the hive at boot, before any driver can
+   log it, so for `CoalescingTimerInterval` this is the only evidence. Three controls Windows is
+   known to read must be found, or the scan is wrong.
+2. Process Monitor, for a name the scan found: a filter "Path ends with" each name, boot
+   logging, then CS2 started to its menu and quit. A hit, even NAME NOT FOUND, means Windows
+   looks for it.
+
+A value Windows reads comes back from `RETIRED` into the catalog, to be measured with the
+quick test and a game.
+
 ## Data
 
 `system.tweaks` is shared with the rest of `system` (PRIVACY.md lists it). `quality.judge_pair`
 now records the tweaks that differ between two captures (`Pair.tweak_changes`): a pair where
 a tweak changed is no longer a baseline or an in-game setting's cost, and a pair where exactly
 one tweak changed and no setting did is `usable_for_tweaks`. Captures from before this have no
-tweak states and judge as before.
+tweak states and judge as before. Since the additions, a capture also records its own game's
+per-game tweaks (`game_fso`, `game_gpu`, no path) in `system.tweaks`.
 
 ## Not checked on Windows (this PR)
 
@@ -303,27 +355,26 @@ tweak states and judge as before.
   in the user's registry, and `tweaks.json` and `restore-tweaks.cmd` in the user's AppData.
 - The quick test on the dev PC: run-to-run spread of each metric over five idle runs, and a
   quick queue of a few tweaks, a restart tweak among them (the 90 s settling wait).
+- The additions (their own PR): `tweaks.detect()` reporting `gpus=2` on the dev PC (the
+  7800X3D's Radeon and the RTX 4070 Ti Super); a per-game fullscreen-optimizations switch,
+  checked against the Compatibility tab of cs2.exe's Properties and with a `RUNASADMIN` flag
+  already there; a per-game GPU preference, checked in Settings › Display › Graphics;
+  `vrr_optimize` with `windowed_optimizations` on, restored in both orders; the Do Not
+  Disturb button; a capture's `system.tweaks` carrying `game_fso` and `game_gpu`. The X3D check
+  needs a two-CCD X3D PC: its probes (`service_running`, the Game Bar package) run read-only on
+  the dev PC with `python -c "from frametrace import tweaks; print(tweaks.probe_x3d())"`.
 
 ## Follow-ups
 
 - A community table of tweak costs from `usable_for_tweaks` pairs (`tools/aggregate.py`), and a
   line in the general skill on reading the report's `Tweaks:` line (the Skills Bot's lane).
-- Per-exe tweaks for the captured game: its CPU priority (IFEO `PerfOptions`) and its
-  fullscreen-optimizations flag.
+- A per-exe CPU priority for the captured game (IFEO `PerfOptions`), once measured.
 - App settings that cost frames while playing, each benchmarked first: Discord (Melvin's
   standing decision), the Steam overlay, a browser's hardware acceleration.
 - A ping test, so network tweaks can be measured.
-- From the safety review, new features for Melvin to decide: a per-game "disable fullscreen
-  optimizations" flag (`AppCompatFlags\Layers\<exe>`); a per-game GPU preference
-  (`UserGpuPreferences\<exe>`, for hybrid-graphics laptops); VRR for DX11 fullscreen games
-  (`VRROptimizeEnable=1;`, only with a VRR display); the Windows 11 Do Not Disturb rule "when
-  playing a game"; a read-only X3D health check (Balanced plan, Game Mode, Game Bar, the V-Cache
-  optimizer and `amd3dvcacheSvc` running); a fix that removes forced HPET
-  (`bcdedit /deletevalue useplatformclock`). Not to add: forced HPET or `useplatformtick`, MSI
-  mode or interrupt affinity, telemetry or WER services, Storage Sense, Delivery Optimization.
-- A ProcMon boot trace on the dev PC for `HwFlipQueueLength`, `DXGI\MaxFrameLatency`,
-  `DWM\DisableThrottling` and `CoalescingTimerInterval` (Melvin's): if 26H2 reads one, it can
-  come back from `RETIRED` to be measured.
+- Not to add, from the safety review: forced HPET or `useplatformtick`, MSI mode or interrupt
+  affinity, telemetry or WER services, Storage Sense, Delivery Optimization.
+- The registry trace's result ("Registry reads"): a value 26H2 reads comes back from `RETIRED`.
 - What Frametrace can measure itself, from the review: `timer_global` through the quick test's
   Sleep(1) with another process holding 0.5 ms; MPO from PresentMon's PresentMode; HAGS and Game
   Mode from 1% and 0.1% lows with a background load (a browser and Discord).

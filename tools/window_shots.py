@@ -314,6 +314,20 @@ def demo_tweaks() -> dict[str, str]:
 DEMO_PC = tweaks.Machine(
     x3d_dual=False, hybrid=False, laptop=False, ram_gb=16, ssd=True, build=26100
 )
+DEMO_X3D = tweaks.Machine(
+    x3d_dual=True, hybrid=False, laptop=False, ram_gb=64, ssd=True, build=26100, gpus=2
+)
+DEMO_X3D_CHECK = [  # what tweaks.x3d_check says on a two-CCD X3D PC that needs one fix
+    (False, ("The power plan is High performance. The driver parks the second CCD only on "
+             "Balanced: restore Frametrace's power tweaks, or pick Balanced in Power Options.")),
+    (True, "Game Mode is on, so Windows tells the driver when a game runs."),
+    (None, "Frametrace couldn't tell whether Xbox Game Bar is installed."),
+    (True, "AMD's 3D V-Cache Performance Optimizer service is running."),
+]  # fmt: skip
+DEMO_EXE = (
+    r"C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
+    r"\game\bin\win64\cs2.exe"
+)
 
 
 def _no_real_tweaks(tmp: Path) -> None:
@@ -552,6 +566,20 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
         grab(root, out / f"{name}-tweaks-gated.png")
         app.page_tweaks.canvas.yview_moveto(1.0)
         grab(root, out / f"{name}-tweaks-bottom.png")
+        # a two-CCD X3D PC with a captured game: the X3D check, then the per-game tweaks
+        app.tweak_machine, app.x3d_status = DEMO_X3D, DEMO_X3D_CHECK
+        app.game_paths = lambda: [("Counter-Strike 2", DEMO_EXE)]
+        app.tweak_states = {
+            **demo_tweaks(), f"game_fso@{DEMO_EXE}": tweaks.OFF, f"game_gpu@{DEMO_EXE}": tweaks.ON
+        }
+        app.render_main()
+        app.page_tweaks.canvas.yview_moveto(0.0)
+        grab(root, out / f"{name}-tweaks-x3d.png")
+        app.page_tweaks.canvas.yview_moveto(1.0)
+        grab(root, out / f"{name}-tweaks-games.png")
+        app.tweak_machine, app.x3d_status, app.tweak_states = DEMO_PC, None, demo_tweaks()
+        del app.game_paths
+        app.render_main()
         app.page_tweaks.canvas.yview_moveto(0.0)
         app.settings["test_queue"] = True  # Melvin's view: the test queue and tick boxes
         app.render_main()

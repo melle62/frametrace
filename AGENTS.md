@@ -119,9 +119,12 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   skills' community-data tables (`docs/data.md`, "The daily release").
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
 - System tweaks (since 2026-12-01, `docs/project/system-tweaks.md`): the top bar's System
-  tweaks button opens a page with 20 Windows settings in six groups (`tweaks.CATALOG`; 19 more
+  tweaks button opens a page with 22 Windows settings in six groups (`tweaks.CATALOG`; 19 more
   taken out in the safety review sit in `tweaks.RETIRED`, restore only), a switch each, Restore
-  and Restore all. A tweak gated for this PC's hardware (`tweaks.GATES`: two-CCD X3D, laptop,
+  and Restore all. Under the groups: per-game tweaks for the captured games
+  (`tweaks.GAME_TWEAKS`, bound to an exe: `game_fso@<exe>`), and on Windows 11 a pointer to the
+  Do Not Disturb game rule; above them, on a two-CCD X3D CPU, a read-only X3D check
+  (`tweaks.x3d_check`). A tweak gated for this PC's hardware (`tweaks.GATES`: two-CCD X3D, laptop,
   Intel hybrid on Windows 10, RAM, hard disk, Windows build) reads "not for this PC" and has
   no switch; presets never apply one. Frametrace saves exactly what was there before it changes a
   setting (`%APPDATA%\Frametrace\tweaks.json`, plus `restore-tweaks.cmd` beside it) and
@@ -217,6 +220,7 @@ python -m frametrace share-preview CAPTURE_FOLDER
 python -m frametrace tweaks         # every system tweak and its state; on|off|restore ID...
 python -m frametrace tweaks restore --all   # put back everything Frametrace changed
 python -m frametrace systest        # the quick system test (Windows): timers, wake-up, frame loop
+python tools/registry_reads.py --all  # which Windows files name the retired tweaks' values
 
 python tools/sync_skills.py         # after editing the shared rules or a skill's process names
 python tools/sync_skills.py --check

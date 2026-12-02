@@ -46,7 +46,8 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   into in the captures list), `user.baseline` (the baseline the user measured the run against:
   the folder name of one of the baseline's runs, a capture ID) and `user.advice` ("Changes suggested by" in Compare) are kept. `filtered_csv()` keeps the header and the rows of the
   game's process ID, gzipped, at most 50 MB. `system.tweaks` (each system tweak's state:
-  on, off, custom, unknown, pending or n/a, since 2026-12-01) goes with the rest of `system`.
+  on, off, custom, unknown, pending or n/a, since 2026-12-01; plus `game_fso` and `game_gpu`,
+  the captured game's own per-game tweaks, without its path) goes with the rest of `system`.
 - **Comparisons.** Opening a pair in Compare (or copying its prompt) notes it.
   `comparison_bundle()` holds both capture IDs, the game, the goal and target, the goal's status
   and verdict, the notes, every delta (A, B, change, status), the settings changed, whether

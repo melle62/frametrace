@@ -28,7 +28,8 @@ group, benchmark or "Changes suggested by". For each:
   speed and part number, motherboard and BIOS version, displays (model name, resolution, refresh rate),
   Windows build, power plan, Game Mode, HAGS, memory integrity, windowed-game optimizations,
   and the state of each system tweak Frametrace knows (on, off, custom, unknown or waiting for
-  a restart: settings such as core parking or memory compression, never their file paths).
+  a restart: settings such as core parking or memory compression, and the captured game's own
+  fullscreen-optimizations and GPU-preference settings; never their file paths).
 - About the capture: its start time in UTC, its length, the PresentMon version, and how the
   game was picked.
 - What you typed or arranged: the capture's label (a bundle you make without one is labelled

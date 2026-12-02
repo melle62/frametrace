@@ -36,6 +36,7 @@ from frametrace import (
     report,
     sysinfo,
     trace,
+    tweaks,
 )
 
 log = logging.getLogger(__name__)
@@ -271,6 +272,12 @@ class Recorder:
             settings=found,
             goal={"key": settings.goal, "target_fps": settings.target_fps},
         )
+        per_game = (result.get("system") or {}).get("tweaks")
+        if isinstance(per_game, dict) and info.path:  # this game's own tweaks (tweaks.py)
+            try:
+                per_game.update(tweaks.game_states(info.path))
+            except Exception:  # a bonus: never fail a capture over it
+                log.exception("could not read the game's tweaks")
         tag = (settings.benchmark or "").strip()[:80]
         if tag:  # the scene the user named before the run; the list keeps one base per tag
             result["user"] = {**(result.get("user") or {}), "benchmark": tag}
