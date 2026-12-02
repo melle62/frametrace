@@ -1,0 +1,126 @@
+# Extensions
+
+An extension runs Frametrace for one purpose: Auto CS2 Benchmark launches CS2 on the Frametrace
+benchmark map and records every run on its own. Each extension lives in its own repo. Frametrace
+gives it a small API (`frametrace/extension.py`) and nothing else, so what an extension can do
+is that API, and its manifest says in one line which parts it uses.
+
+The Market page (install and remove from a list, an official index with file hashes) comes
+later. For now an extension is installed from a clone of its repo, from the command line.
+
+## Install and run
+
+```powershell
+git clone https://github.com/melle62/frametrace-cs2-auto
+python -m frametrace ext install frametrace-cs2-auto
+python -m frametrace ext list
+python -m frametrace ext run cs2-auto --help
+python -m frametrace ext run cs2-auto --runs 5
+python -m frametrace ext remove cs2-auto
+```
+
+Installed extensions live in `%APPDATA%\Frametrace\extensions\<id>`, their state in
+`%APPDATA%\Frametrace\extension-data\<id>`. Install copies the folder without `.git`. Remove
+puts back any file the extension left changed, then deletes both folders. Ctrl+C stops a run:
+the extension discards the run in progress and closes the game, and Frametrace puts back every
+file it changed. When a run ends any other way (the extension returns or fails), Frametrace also
+stops any recording the extension left going, without saving it, so PresentMon never outlives
+the run.
+
+Runs land in the captures folder like any other, so the window lists them (restart it, or
+switch views, to see new ones). Each run's `result.json` names the extension
+(`capture.extension`).
+
+## What an extension is
+
+A folder with two files at least:
+
+- `frametrace-extension.json`, the manifest:
+
+  | Field | |
+  |---|---|
+  | `id` | 2-40 of a-z, 0-9 and `-`; the install folder's name |
+  | `name`, `version` | shown in `ext list` |
+  | `purpose` | one line: what it's for |
+  | `access` | one line: what it touches, for example "launches CS2 through Steam with launch options, reads console.log, closes the game window; never touches the game process". Shown before install, checked in review; it doubles as the anti-cheat label |
+  | `games` | process names it's for (`["cs2.exe"]`), empty for any game |
+  | `author`, `repo` | |
+  | `license` | empty while extensions are free |
+  | `min_frametrace` | the oldest Frametrace it runs on |
+  | `api` | the extension API version it was written for (now 1) |
+
+- `__init__.py` with `run(host, argv) -> int`. `argv` is what followed `ext run <id>`; the
+  return value is the exit code. Other modules of the extension import relatively
+  (`from . import markers`).
+
+An extension imports nothing from Frametrace except `frametrace.extension` (for `Window`,
+`Section`, `Stopped`, `ExtensionError` and the types). Everything else goes through the host;
+when the host can't do something (PresentMon can't record, a capture's analysis fails), it
+raises `ExtensionError` with a message for the user.
+
+## The host (API version 1)
+
+| | |
+|---|---|
+| `say(text)` | a progress line (the console now, the window later) |
+| `stopping`, `check()`, `sleep(s)` | the user's stop: `check()` and `sleep()` raise `Stopped` |
+| `clock()` | now on the capture clock (the performance counter PresentMon stamps frames with) |
+| `running(name)`, `wait_for(name, timeout, running=True)` | process ids by image name; wait until it runs or is gone |
+| `close(name, timeout)` | close it as its window's close button does (`taskkill` without `/F`) and wait until it's gone; never a forced kill |
+| `steam_root()`, `steam_app_dir(appid)` | Steam's folder; where a game is installed (any of Steam's libraries) |
+| `steam_launch(appid, args)` | `steam.exe -applaunch <appid> <args>`: launch options for this start only, the user's own still apply |
+| `backup(path)` | keep a copy before changing a file. Every backed-up file is put back when the run ends, and before the next run starts if this one never ended (a crash, a power cut). A file that didn't exist is removed again |
+| `edit_keyvalues(path, changes)` | set keys in a Valve KeyValues file (a Source 2 video config, such as `cs2_video.txt`) in place, keeping its layout. The file must be backed up first, and its game closed |
+| `restore()` | put the backed-up files back now |
+| `tail(path)` | follow a log from its current end: `next_line(timeout)` gives each new line with the time it was read on the capture clock. It follows the file when the game truncates or recreates it, and opens it only to read, so the game can always write |
+| `capture(process, benchmark)` | a marked recording (below) |
+| `bundle(folders, label)` | put runs in one bundle, as dragging them together does; its id is the oldest run's folder name |
+| `save_user(folders, **fields)` | set `label`, `bundle`, `benchmark`, `baseline` or `group` on saved runs |
+| `goal()` | the goal the window is set to; each run's report asks for it |
+
+### Marked recordings
+
+`capture(process, benchmark)` returns a recording that the extension starts when its scene is
+about to begin and finishes with a `Window`: the start and end of the measured part, and its
+sections, as `clock()` times.
+
+```python
+cap = host.capture("cs2.exe", benchmark="Frametrace Mirage v1")
+cap.start()                      # PresentMon starts; give it a few seconds before the scene
+...                              # note host.clock() (or a log line's .t) at each mark
+folder, result = cap.finish(Window(start, end, [Section("1", "long_sightlines", s1, e1), ...]))
+cap.discard()                    # instead of finish(): a run that went wrong leaves nothing
+```
+
+A marked recording runs PresentMon with `--qpc_time`, so every frame carries the performance
+counter, and a mark lines up with the frames to well under a millisecond (a log line is
+stamped when Frametrace reads it, within 10 ms of the game writing it, if the game flushes its
+log). Starting PresentMon itself takes 100 ms or more, so cutting by start and stop alone
+wouldn't be repeatable. When it finishes, Frametrace:
+
+- rewrites the CSV's counter columns to milliseconds from the first frame (`TimeInQPC` →
+  `TimeInMs`, `CPUStartQPC` → `CPUStartTimeInMs`), so the saved CSV reads like any other;
+- measures the sections, joined end to end: what lies between two sections (the benchmark
+  map's camera cuts and their loading hitches) is left out, as the scene intends. A window
+  without sections is measured whole. Nothing is skipped at the start: the marks are exact.
+  Sections may not overlap or lie outside the window;
+- saves the run as usual (`result.json`, `report.md`, `trace.json`), and adds
+  `capture.window_s` (where the window sits in the CSV, seconds from its first frame),
+  `capture.measured_s` (the sections' total length), `capture.extension`
+  (`"<id> <version>"`) and `sections`: per section its `id`, `name`, `start_s` and `end_s`
+  (from the window's start), `frames`, `avg_fps`, `p1_fps`, `p01_fps`, `low1_avg_fps`,
+  `median_ms`, `p99_ms`, `max_ms`, `spikes`, `spike_time_pct`, `gpu_pct` and `cpu_pct`.
+
+It records in its own ETW session (`Frametrace-extension`), so the window's hotkey can't stop it.
+
+## Rules
+
+- **Never touch the game process:** no DLL injection, overlays, hooks or memory reads. Allowed:
+  PresentMon (ETW), launch options, config files written while the game is closed, Workshop
+  maps, reading the game's logs, Game State Integration, closing the window.
+- **Never change a setting the user didn't ask for, and put back what you change:** back up
+  every file before you change it.
+- **No synthetic key presses** and no console commands sent into a running game.
+- Stdlib only, Python 3.10, like Frametrace.
+- Game knowledge stays in the extension. Frametrace's core stays game-agnostic: anything an
+  extension needs that isn't game-specific belongs in this API, through a PR here.

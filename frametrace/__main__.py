@@ -8,6 +8,7 @@ python -m frametrace share-preview DIR   show exactly what sharing would send fo
                                         (or a system test's .json file)
 python -m frametrace tweaks              list system tweaks; tweaks on|off|restore ID...
 python -m frametrace systest             the quick system test: timers, wake-up, a frame loop
+python -m frametrace ext list|install|remove|run   extensions (frametrace/extension.py)
 
 Both take --goal (avg_fps, lows, latency, stutter, target) and --target FPS.
 """
@@ -105,6 +106,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     p_systest.add_argument("--seconds", type=float, default=None, help="test length (12 s)")
     p_systest.add_argument("--json", help="also write the result to this file")
+    p_ext = sub.add_parser("ext", help="extensions: list, install FOLDER, remove ID, run ID ...")
+    p_ext.add_argument("rest", nargs=argparse.REMAINDER)
     sub.add_parser("gui", help="open the Frametrace window (the default)")
     args = ap.parse_args(argv)
     # The prompts carry a few non-ASCII marks (→ ■ □). A redirected stdout on an older Python
@@ -128,6 +131,10 @@ def main(argv: list[str] | None = None) -> int:
         from frametrace import tweaks
 
         return tweaks.cli(args.rest)
+    if args.command == "ext":
+        from frametrace import extension
+
+        return extension.cli(args.rest)
     if args.command == "share-preview":
         from frametrace import share
 

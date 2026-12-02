@@ -31,7 +31,9 @@ capture again when you change its label, group, benchmark or "Changes suggested 
   a restart: settings such as core parking or memory compression, and the captured game's own
   fullscreen-optimizations and GPU-preference settings; never their file paths).
 - About the capture: its start time in UTC, its length, the PresentMon version, and how the
-  game was picked.
+  game was picked. For a run an extension recorded: which extension and version, where the
+  measured part sits in the recording, and the numbers of each section the scene marked (for
+  example the four sections of the Frametrace CS2 benchmark map).
 - What you typed or arranged: the capture's label (a bundle you make without one is labelled
   with the one setting or system change it is named after), group, benchmark, bundle and
   baseline (the folder name of the run you measured it against), and who suggested the

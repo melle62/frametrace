@@ -152,6 +152,15 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   `docs/tweak-data.md` from them and from game pairs in which one tweak changed.
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
+- Extensions (PR #49, 2026-12-02; `docs/extensions.md`): add-ons in their
+  own repos that drive Frametrace through `frametrace/extension.py` only (launch a Steam game,
+  follow its log, back up and edit config files with crash-safe restore, marked recordings,
+  bundles). `python -m frametrace ext list|install|remove|run`; no window UI or Market page yet.
+  A marked recording runs PresentMon with `--qpc_time` and is cut to the window the extension
+  marked on the same clock (`clock.py`): its sections are measured, joined end to end (what lies
+  between them, such as a camera cut, is left out), each with its own numbers (`sections`).
+  The first extension is Auto CS2 Benchmark (`melle62/frametrace-cs2-auto`), on the Frametrace
+  CS2 benchmark map. Not checked on Windows yet.
 - Not yet: game skills for DayZ and Forza Horizon 6, a settings reader for Forza Horizon 6
   (ForzaTech), settings readers checked on a real Unreal or Unity game, a packaged `.exe`.
 
@@ -161,7 +170,8 @@ CI, the tests and the PR template check most of these. Breaking one means the PR
 
 1. **No game-specific code in `frametrace/`.** The core works from PresentMon data and system
    info only. Settings readers are per engine (Source 2, Unreal, Unity), never per game. Game
-   knowledge lives in `skills/frametrace-<game>/SKILL.md`.
+   knowledge lives in `skills/frametrace-<game>/SKILL.md`, and in extensions, which live in their
+   own repos and use only `frametrace/extension.py` (`docs/extensions.md`).
 2. **PresentMon column names only in `frametrace/columns.py`.** Everything else uses its
    canonical names. PresentMon has three CSV schemas; `columns.py` detects them from the header.
 3. **Stdlib only at runtime.** Ask Melvin in an issue before adding any dependency. Dev-only
@@ -228,6 +238,7 @@ python -m frametrace tweaks         # every system tweak and its state; on|off|r
 python -m frametrace tweaks restore --all   # put back everything Frametrace changed
 python -m frametrace systest        # the quick system test (Windows): timers, wake-up, frame loop
 python tools/registry_reads.py --all  # which Windows files name the retired tweaks' values
+python -m frametrace ext list       # extensions: install FOLDER, remove ID, run ID [ARGS...]
 
 python tools/sync_skills.py         # after editing the shared rules or a skill's process names
 python tools/sync_skills.py --check
@@ -260,7 +271,8 @@ comparisons → `summary` words the window → `gui` shows it.
 | `goals.py` | the five goals: what each measures, asks for, and which metric decides "better" |
 | `analyze.py` | frame stats, lows, hitches, bottleneck split, cap detection, PC latency |
 | `columns.py`, `process.py`, `presentmon.py`, `download.py` | PresentMon schema, game pick, driving and downloading it |
-| `capture.py`, `hotkey.py`, `trace.py` | recording controller, `RegisterHotKey`, the scope's compact trace |
+| `capture.py`, `hotkey.py`, `trace.py` | recording controller (also marked recordings cut to a window), `RegisterHotKey`, the scope's compact trace |
+| `extension.py`, `clock.py` | the extension API and loader (`docs/extensions.md`); the performance counter marks share with PresentMon |
 | `game.py`, `gamesettings.py` | game name (Steam manifest, exe version, title), engine, settings readers |
 | `sysinfo.py` | CPU, GPU, RAM vs kit, BIOS, displays, power plan, Game Mode, HAGS, memory integrity |
 | `share.py`, `quality.py` | opt-in sharing (scrubbing, upload, delete); trust scores |
@@ -270,7 +282,8 @@ comparisons → `summary` words the window → `gui` shows it.
 Elsewhere: `skills/` (AI skills), `design/frametrace-design/` (design system), `server/supabase/`
 (inbox: migrations and edge functions), `tools/` (setup, probe, sync, aggregate, images),
 `docs/presentmon.md` (PresentMon findings, thresholds), `docs/data.md` (data pipeline),
-`docs/tweak-data.md` (generated: what the dataset says about each tweak).
+`docs/tweak-data.md` (generated: what the dataset says about each tweak),
+`docs/extensions.md` (the extension API).
 
 Numbers to know: compare noise bands (from two identical CS2 runs) are 1% for average and
 median, 3% for lows and P99, 5% for 0.1% low and worst second, 15% for max frame time, 0.2 pp
@@ -370,7 +383,9 @@ order:
 1. Windows checks of PRs: `pytest` (GUI tests included) on the dev PC's Python 3.15, then the
    PR's "Not checked on Windows" list, reported in the PR. Open now: the hand checks in
    section 2 (PR #11, #13, #28: dragging, a bundle's chevron, the rail's edge), plus bundling
-   the 7800X3D baselines again.
+   the 7800X3D baselines again. The extension API: a marked recording on real PresentMon
+   (`--qpc_time` columns, the window), `ext install`/`run`, and Auto CS2 Benchmark's first runs
+   on the Workshop map (its README's "First runs" list).
 2. Labels, groups and delete to the Recycle Bin (`SHFileOperationW`) on Windows; the
    `TextDialog` title bar.
 3. The window on real hardware: Compare with real captures, the sharing foot row and its

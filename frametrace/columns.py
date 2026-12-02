@@ -21,7 +21,9 @@ All canonical time values are milliseconds except time_s, which is seconds since
 capture started. PresentMon 2.6 writes its time axis in milliseconds by default
 (TimeInMs), 1.x in seconds (TimeInSeconds), and 2.x as CPUStartTime, whose unit
 depends on the version; time_s is converted from whichever unit the file uses.
-Captures made with --qpc_time or --date_time are not supported.
+A marked capture (an extension's run) is recorded with --qpc_time and rewritten to
+milliseconds as it's saved (qpc_to_ms), so it reads like any other. --date_time is not
+supported.
 """
 
 from __future__ import annotations
@@ -233,6 +235,60 @@ def iter_frames(stream: io.TextIOBase) -> tuple[ColumnMap, Iterator[dict]]:
                 yield scaled(parse(raw), factor)
 
     return cmap, rows()
+
+
+# The time columns PresentMon writes with --qpc_time (performance-counter ticks), and the
+# columns they become in a saved capture: milliseconds from the capture's first frame.
+QPC_COLUMNS = {"TimeInQPC": "TimeInMs", "CPUStartQPC": "CPUStartTimeInMs"}
+
+
+def qpc_to_ms(src: Path, dst: Path, hz: int) -> int | None:
+    """Rewrite a capture recorded with --qpc_time so it reads like any other: its counter
+    columns become milliseconds from the earliest frame. Returns that frame's counter value in
+    ticks, so a time marked on the same counter (clock.now()) can be placed in the capture.
+    None, with nothing written, when the file has no counter column.
+
+    Bytes outside UTF-8 pass through unchanged, and so does every other column.
+    """
+    with open(src, newline="", encoding="utf-8", errors="surrogateescape") as f:
+        reader = csv.reader(f)
+        headers = next(reader, None)
+        if headers is None:
+            return None
+        names = [h.strip().lstrip("﻿") for h in headers]
+        cols = [i for i, h in enumerate(names) if h in QPC_COLUMNS]
+        if not cols:
+            return None
+        origin: int | None = None
+        for raw in reader:
+            if len(raw) > cols[0]:
+                try:
+                    value = int(raw[cols[0]])
+                except ValueError:
+                    continue
+                origin = value if origin is None else min(origin, value)
+    if origin is None:
+        return None
+    with (
+        open(src, newline="", encoding="utf-8", errors="surrogateescape") as f,
+        open(dst, "w", newline="", encoding="utf-8", errors="surrogateescape") as out,
+    ):
+        reader = csv.reader(f)
+        writer = csv.writer(out, lineterminator="\n")
+        header = next(reader)
+        for i in cols:
+            bom = "﻿" if header[i].startswith("﻿") else ""
+            header[i] = bom + QPC_COLUMNS[names[i]]
+        writer.writerow(header)
+        for raw in reader:
+            for i in cols:
+                if i < len(raw):
+                    try:
+                        raw[i] = f"{(int(raw[i]) - origin) * 1000 / hz:.4f}"
+                    except ValueError:
+                        pass  # "NA" stays "NA"
+            writer.writerow(raw)
+    return origin
 
 
 def read_frames(path: str | Path) -> tuple[ColumnMap, list[dict]]:
