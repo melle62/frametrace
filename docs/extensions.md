@@ -162,6 +162,7 @@ raises `ExtensionError` with a message for the user.
 | `running(name)`, `wait_for(name, timeout, running=True)` | process ids by image name; wait until it runs or is gone |
 | `close(name, timeout)` | close it as its window's close button does (`taskkill` without `/F`) and wait until it's gone; never a forced kill |
 | `foreground()` | the image name of the program whose window is in front (`cs2.exe`), or `None` when it can't be told. Many games slow down in the background (CS2 to about 40 FPS), so a run checks its game stays in front |
+| `focus(name)` | bring a running program's window to the front, as a click on it in the taskbar does (restored if minimized); `True` when it's in front afterwards. A game Steam starts opens behind the window you were in, because Windows lets only the program in front hand focus on; the host shares input state with that window for the length of the call (`AttachThreadInput`). No key press or message goes to the game |
 | `steam_root()`, `steam_app_dir(appid)` | Steam's folder; where a game is installed (any of Steam's libraries) |
 | `steam_launch(appid, args)` | `steam.exe -applaunch <appid> <args>`: launch options for this start only, the user's own still apply |
 | `backup(path)` | keep a copy before changing a file. Every backed-up file is put back when the run ends, and before the next run starts if this one never ended (a crash, a power cut). A file that didn't exist is removed again |
@@ -231,7 +232,8 @@ It records in its own ETW session (`Frametrace-extension`), so the window's hotk
 
 - **Never touch the game process:** no DLL injection, overlays, hooks or memory reads. Allowed:
   PresentMon (ETW), launch options, config files written while the game is closed, Workshop
-  maps, reading the game's logs, Game State Integration, closing the window.
+  maps, reading the game's logs, Game State Integration, bringing the game's window to the front
+  (`focus`), closing the window.
 - **Never change a setting the user didn't ask for, and put back what you change:** back up
   every file before you change it.
 - **No synthetic key presses** and no console commands sent into a running game.

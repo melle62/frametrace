@@ -568,6 +568,13 @@ class Host:
         fg = process.get_foreground_process()
         return fg.name if fg else None
 
+    def focus(self, name: str) -> bool:
+        """Bring a running program's window to the front, as a click on it in the taskbar does
+        (restored if minimized). True when it is in front afterwards. A game Steam starts opens
+        behind the window you were in, and many games slow down in the background. No key press
+        or message goes to the program."""
+        return process.bring_to_front(self.running(name))
+
     # --- Steam ---
 
     def steam_root(self) -> Path | None:
