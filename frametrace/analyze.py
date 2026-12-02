@@ -397,3 +397,34 @@ def analyze(rows: list[dict], app: str, pid: int, skip_start_s: float = SKIP_STA
         display=display,
         skipped_start_s=skipped,
     )
+
+
+def section_stats(rows: list[dict], spans: list[tuple[str, str, float, float]]) -> list[dict]:
+    """The numbers of each marked part of a capture: one dict per (id, name, start_s, end_s),
+    in time_s. Small enough to keep in result.json next to the whole run's analysis."""
+    out = []
+    for sid, name, start, end in spans:
+        part = [r for r in rows if r.get("time_s") is not None and start <= r["time_s"] < end]
+        entry: dict = {"id": sid, "name": name, "start_s": round(start, 3), "end_s": round(end, 3)}
+        try:
+            st = frame_stats(part)
+        except ValueError:
+            out.append({**entry, "frames": 0})
+            continue
+        split = bottleneck(part, st, display_info(part))
+        entry.update(
+            frames=st.frames,
+            avg_fps=round(st.avg_fps, 2),
+            p1_fps=round(st.p1_fps, 2),
+            p01_fps=round(st.p01_fps, 2),
+            low1_avg_fps=round(st.low1_avg_fps, 2),
+            median_ms=round(st.median_ms, 3),
+            p99_ms=round(st.p99_ms, 3),
+            max_ms=round(st.max_ms, 3),
+            spikes=st.spikes,
+            spike_time_pct=round(st.spike_time_pct, 3),
+            gpu_pct=round(split.gpu_pct, 1) if split.available else None,
+            cpu_pct=round(split.cpu_pct, 1) if split.available else None,
+        )
+        out.append(entry)
+    return out

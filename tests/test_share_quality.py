@@ -107,6 +107,17 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     assert r == before  # the saved result is untouched
 
 
+def test_an_extension_run_shares_its_sections_window_and_extension():
+    r = capture()
+    r["capture"].update(window_s=[14.2, 104.7], extension="cs2-auto 0.1.0")
+    r["sections"] = [{"id": "1", "name": "long_sightlines", "start_s": 0, "end_s": 25,
+                      "frames": 9000, "avg_fps": 360.0}]  # fmt: skip
+    b = share.capture_bundle(r)
+    assert b["sections"] == r["sections"]  # PRIVACY.md: the measured sections
+    assert b["capture"]["window_s"] == [14.2, 104.7]
+    assert b["capture"]["extension"] == "cs2-auto 0.1.0"
+
+
 def test_start_time_is_shared_in_utc():
     r = capture()
     r["capture"]["started"] = "2026-11-26T20:00:00+01:00"

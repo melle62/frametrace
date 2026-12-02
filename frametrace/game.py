@@ -69,6 +69,36 @@ def parse_keyvalues(text: str) -> dict:
     return root
 
 
+def _kv_quote(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def edit_keyvalues(text: str, changes: dict[str, str]) -> str:
+    """Set top-level keys of a one-block KeyValues file (a Source 2 video config), keeping its
+    layout: a key that is there gets its new value in place, a key that isn't is added before
+    the block's closing brace with the file's own indentation."""
+    out = text
+    missing = []
+    for key, value in changes.items():
+        pattern = r'^([ \t]*"' + re.escape(key) + r'"[ \t]+)"(?:[^"\\]|\\.)*"'
+        found = re.search(pattern, out, re.MULTILINE)
+        if found:
+            out = out[: found.start()] + found.group(1) + _kv_quote(value) + out[found.end() :]
+        else:
+            missing.append((key, value))
+    if missing:
+        close = out.rfind("}")
+        if close < 0:
+            raise ValueError("not a KeyValues block: no closing brace")
+        indent = re.search(r'^([ \t]+)"', out, re.MULTILINE)
+        pad = indent.group(1) if indent else "\t"
+        nl = "\r\n" if "\r\n" in out else "\n"
+        lines = "".join(f"{pad}{_kv_quote(k)}\t\t{_kv_quote(v)}{nl}" for k, v in missing)
+        at = out.rfind("\n", 0, close) + 1
+        out = out[:at] + lines + out[at:]
+    return out
+
+
 # --- Steam -----------------------------------------------------------------------------------
 
 
@@ -116,6 +146,39 @@ def steam_root() -> Path | None:
         return p if p.is_dir() else None
     except OSError:
         return None
+
+
+def steam_app_dir(appid: str, steam: Path | None = None) -> Path | None:
+    """Where a Steam game is installed: steamapps/common/<installdir> in whichever of Steam's
+    libraries (libraryfolders.vdf) has its appmanifest."""
+    steam = steam or steam_root()
+    if steam is None:
+        return None
+    libraries = [steam]
+    try:
+        folders = (
+            parse_keyvalues(
+                (steam / "steamapps" / "libraryfolders.vdf").read_text(
+                    encoding="utf-8", errors="replace"
+                )
+            ).get("libraryfolders")
+            or {}
+        )
+        libraries += [
+            Path(v["path"]) for v in folders.values() if isinstance(v, dict) and v.get("path")
+        ]
+    except OSError:
+        pass
+    for lib in dict.fromkeys(libraries):
+        manifest = lib / "steamapps" / f"appmanifest_{appid}.acf"
+        try:
+            app = parse_keyvalues(manifest.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        folder = (app.get("AppState") or {}).get("installdir")
+        if folder and (lib / "steamapps" / "common" / folder).is_dir():
+            return lib / "steamapps" / "common" / folder
+    return None
 
 
 # --- exe version resource --------------------------------------------------------------------

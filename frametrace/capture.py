@@ -8,6 +8,12 @@ reported through on_event(kind, payload):
     "stopping"  {}
     "done"      {"result": dict, "folder": Path, "report": str}
     "error"     {"message": str}
+    "cancelled" {}
+
+A marked recording (CaptureSettings.marked, used by extensions) is recorded on the performance
+counter (clock.py), so the caller can stop it with a Window of moments it marked with
+clock.now(): only the frames inside the window are analyzed, and each section gets its own
+numbers (result.json "sections").
 """
 
 from __future__ import annotations
@@ -22,11 +28,13 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 from frametrace import (
     analyze,
+    clock,
     columns,
     game,
     gamesettings,
@@ -55,6 +63,27 @@ class CaptureSettings:
     goal: str = goals.DEFAULT_GOAL  # see goals.GOALS
     target_fps: int | None = None  # for the "target" goal; None = display refresh rate
     benchmark: str | None = None  # the user's tag for the scene, e.g. "Mirage Benchmark"
+    marked: bool = False  # record on the performance counter, for stop(window) (extensions)
+    origin: str | None = None  # the extension that made the run, e.g. "cs2-auto 0.1.0"
+
+
+@dataclass
+class Section:
+    """A marked part of a run, in clock.now() seconds."""
+
+    id: str
+    name: str
+    start: float
+    end: float
+
+
+@dataclass
+class Window:
+    """The measured part of a marked recording and its sections, in clock.now() seconds."""
+
+    start: float
+    end: float
+    sections: list[Section] = field(default_factory=list)
 
 
 def _popen_flags() -> int:
@@ -72,8 +101,10 @@ class Recorder:
         on_event: Callable[[str, dict], None],
         root: Path | None = None,
         system_provider: Callable[[], sysinfo.SystemInfo] | None = None,
+        session_name: str = presentmon.SESSION_NAME,
     ):
         self.exe = exe
+        self.session_name = session_name  # an extension records in its own ETW session
         self.on_event = on_event
         self.root = root or DEFAULT_ROOT
         self.system_provider = system_provider or (lambda: sysinfo.collect())
@@ -113,7 +144,12 @@ class Recorder:
                 folder.mkdir(parents=True, exist_ok=True)
                 csv_path = folder / "presentmon.csv"
                 self._log_file = open(folder / "presentmon.log", "wb")  # noqa: SIM115
-                cmd = presentmon.capture_command(self.exe, csv_path)
+                cmd = presentmon.capture_command(
+                    self.exe,
+                    csv_path,
+                    session_name=self.session_name,
+                    extra=("--qpc_time",) if settings.marked else (),
+                )
                 self._proc = subprocess.Popen(
                     cmd,
                     stdout=self._log_file,
@@ -147,7 +183,22 @@ class Recorder:
             },
         )
 
-    def stop(self) -> None:
+    def stop(self, window: Window | None = None) -> None:
+        """End the recording and analyze it. A marked recording can pass the window to keep."""
+        with self._lock:
+            if self.state != "recording":
+                return
+            self.state = "analyzing"
+            self._ctx["window"] = window
+            if self._timer:
+                self._timer.cancel()
+                self._timer = None
+            duration = time.monotonic() - self._started_at
+        self.on_event("stopping", {})
+        threading.Thread(target=self._finish, args=(duration,), daemon=True).start()
+
+    def cancel(self) -> None:
+        """End the recording without analyzing it and delete its folder (a failed run)."""
         with self._lock:
             if self.state != "recording":
                 return
@@ -155,9 +206,15 @@ class Recorder:
             if self._timer:
                 self._timer.cancel()
                 self._timer = None
-            duration = time.monotonic() - self._started_at
-        self.on_event("stopping", {})
-        threading.Thread(target=self._finish, args=(duration,), daemon=True).start()
+        try:
+            self._stop_presentmon()
+            self._close_log()
+            shutil.rmtree(self._ctx["folder"], ignore_errors=True)
+        finally:
+            with self._lock:
+                self.state = "idle"
+                self._proc = None
+        self.on_event("cancelled", {})
 
     # --- workers ---------------------------------------------------------------------------
 
@@ -180,7 +237,7 @@ class Recorder:
         proc = self._proc
         try:
             subprocess.run(
-                presentmon.terminate_command(self.exe),
+                presentmon.terminate_command(self.exe, self.session_name),
                 capture_output=True,
                 timeout=30,
                 check=False,
@@ -219,6 +276,14 @@ class Recorder:
         csv_path: Path = ctx["csv"]
         if not csv_path.is_file() or csv_path.stat().st_size == 0:
             raise CaptureError("PresentMon didn't write any data.")
+        settings: CaptureSettings = ctx["settings"]
+        window: Window | None = ctx.get("window")
+        origin_s = _counter_to_ms(csv_path) if settings.marked else None
+        if window is not None and origin_s is None:
+            raise CaptureError(
+                "PresentMon didn't record performance-counter times, so the marked part of "
+                "the run can't be found."
+            )
         # Two passes over the file: every process is only counted, and only the game's
         # frames are kept in memory (a long capture of all processes can be large).
         with open(csv_path, newline="", encoding="utf-8-sig", errors="replace") as f:
@@ -230,7 +295,6 @@ class Recorder:
                 )
             presenters = process.summarize_presenters(rows)
         fg = ctx["fg"]
-        settings: CaptureSettings = ctx["settings"]
         target, reason = process.pick_target(
             presenters,
             fg.pid if fg else None,
@@ -250,7 +314,13 @@ class Recorder:
                 for r in rows
                 if r.get("pid") == target.pid and r.get("swapchain") == target.main_swapchain
             ]
-        analysis = analyze.analyze(main, target.name, target.pid)
+        sections: list[dict] | None = None
+        span: tuple[float, float] | None = None
+        if window is not None and origin_s is not None:
+            main, span, sections = _cut(main, window, origin_s, target.name)
+            analysis = analyze.analyze(main, target.name, target.pid, skip_start_s=0)
+        else:
+            analysis = analyze.analyze(main, target.name, target.pid)
         meta = {
             "started": ctx["started"],
             "requested_s": settings.length_s,
@@ -262,6 +332,12 @@ class Recorder:
             "stop_method": stop_method,
             "other_presenters": [p.name for p in presenters if p.pid != target.pid][:5],
         }
+        if span is not None:  # where the marked part sits in presentmon.csv, in seconds
+            meta["window_s"] = [round(span[0], 3), round(span[1], 3)]
+            if sections:
+                meta["measured_s"] = round(sum(x["end_s"] - x["start_s"] for x in sections), 3)
+        if settings.origin:
+            meta["extension"] = settings.origin[:80]
         info, found = identify_game(target, fg)
         result = report.build_result(
             analysis,
@@ -271,6 +347,8 @@ class Recorder:
             settings=found,
             goal={"key": settings.goal, "target_fps": settings.target_fps},
         )
+        if sections:
+            result["sections"] = sections
         tag = (settings.benchmark or "").strip()[:80]
         if tag:  # the scene the user named before the run; the list keeps one base per tag
             result["user"] = {**(result.get("user") or {}), "benchmark": tag}
@@ -298,6 +376,58 @@ class Recorder:
             except OSError:
                 pass
             self._log_file = None
+
+
+def _counter_to_ms(csv_path: Path) -> float | None:
+    """Rewrite a --qpc_time CSV to milliseconds in place (columns.qpc_to_ms). Returns its first
+    frame's counter value in seconds, None when it has no counter column."""
+    tmp = csv_path.with_name(csv_path.name + ".tmp")
+    hz = clock.frequency()
+    origin = columns.qpc_to_ms(csv_path, tmp, hz)
+    if origin is None:
+        return None
+    os.replace(tmp, csv_path)
+    return origin / hz
+
+
+def _cut(
+    rows: list[dict], window: Window, origin_s: float, app: str
+) -> tuple[list[dict], tuple[float, float], list[dict]]:
+    """The frames that are measured, timed from the window's start; where the window sits in
+    the CSV (seconds from its first frame); and each section's numbers.
+
+    With sections, only the frames inside them are measured, joined end to end: what lies
+    between two sections (a camera cut and its loading hitch, say) is left out, as the scene
+    intends. Without sections, the whole window is measured."""
+    start, end = window.start - origin_s, window.end - origin_s
+    if end <= start:
+        raise CaptureError("The marked part of the run ends before it starts.")
+    spans = sorted(window.sections, key=lambda s: s.start)
+    for a, b in pairwise(spans):
+        if b.start < a.end:
+            raise CaptureError(f"Sections {a.id} and {b.id} overlap.")
+    if any(s.end <= s.start or s.start < window.start or s.end > window.end for s in spans):
+        raise CaptureError("A section lies outside the marked part of the run.")
+    timed = [
+        {**r, "time_s": r["time_s"] - start}
+        for r in rows
+        if r.get("time_s") is not None and start <= r["time_s"] <= end
+    ]
+    if not spans:
+        measured = timed
+        sections: list[dict] = []
+    else:
+        rel = [(s.id, s.name, s.start - window.start, s.end - window.start) for s in spans]
+        measured, offset = [], 0.0
+        for _, _, a, b in rel:  # each section moved up against the one before it
+            measured += [
+                {**r, "time_s": r["time_s"] - a + offset} for r in timed if a <= r["time_s"] < b
+            ]
+            offset += b - a
+        sections = analyze.section_stats(timed, rel)
+    if len(measured) < 2:
+        raise CaptureError(f"No frames of {app} between the run's start and end marks.")
+    return measured, (start, end), sections
 
 
 def identify_game(

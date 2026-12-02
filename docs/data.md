@@ -37,7 +37,8 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   becomes a count; then every string is scrubbed (user folders → `<user>`, e-mail addresses,
   Steam IDs and `userdata\<id>` → `<account>`). Labels, groups, benchmark tags (`user.benchmark`, the scene the user named), `user.bundle` (the bundle the user dragged a run
   into in the captures list), `user.baseline` (the baseline the user measured the run against:
-  the folder name of one of the baseline's runs, a capture ID) and `user.advice` ("Changes suggested by" in Compare) are kept. `filtered_csv()` keeps the header and the rows of the
+  the folder name of one of the baseline's runs, a capture ID) and `user.advice` ("Changes suggested by" in Compare) are kept. A run an extension recorded also carries
+  `capture.extension`, `capture.window_s`, `capture.measured_s` and `sections` (`docs/extensions.md`), kept as they are. `filtered_csv()` keeps the header and the rows of the
   game's process ID, gzipped, at most 50 MB.
 - **Comparisons.** Opening a pair in Compare (or copying its prompt) notes it.
   `comparison_bundle()` holds both capture IDs, the game, the goal and target, the goal's status

@@ -5,6 +5,7 @@ python -m frametrace inspect CAPTURE.csv show how Frametrace reads a PresentMon 
 python -m frametrace report CAPTURE.csv  analyze a PresentMon CSV and print the report
 python -m frametrace compare A B         compare two captures (result.json or folders)
 python -m frametrace share-preview DIR   show exactly what sharing would send for a capture
+python -m frametrace ext list|install|remove|run   extensions (frametrace/extension.py)
 
 Both take --goal (avg_fps, lows, latency, stutter, target) and --target FPS.
 """
@@ -92,6 +93,8 @@ def main(argv: list[str] | None = None) -> int:
         "share-preview", help="show exactly what sharing would send for a capture folder"
     )
     p_preview.add_argument("folder")
+    p_ext = sub.add_parser("ext", help="extensions: list, install FOLDER, remove ID, run ID ...")
+    p_ext.add_argument("rest", nargs=argparse.REMAINDER)
     sub.add_parser("gui", help="open the Frametrace window (the default)")
     args = ap.parse_args(argv)
     # The prompts carry a few non-ASCII marks (→ ■ □). A redirected stdout on an older Python
@@ -107,6 +110,10 @@ def main(argv: list[str] | None = None) -> int:
         a, b = _load_result(args.before), _load_result(args.after)
         print(report.compare(a, b, args.goal, args.target))
         return 0
+    if args.command == "ext":
+        from frametrace import extension
+
+        return extension.cli(args.rest)
     if args.command == "share-preview":
         from frametrace import share
 
