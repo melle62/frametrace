@@ -5,8 +5,9 @@ benchmark map and records every run on its own. Each extension lives in its own 
 gives it a small API (`frametrace/extension.py`) and nothing else, so what an extension can do
 is that API, and its manifest says in one line which parts it uses.
 
-The Market page (install and remove from a list, an official index with file hashes) comes
-later. For now an extension is installed from a clone of its repo, from the command line.
+Install one from the window's **Market** page (the top bar, next to System tweaks): the
+official ones are reviewed and checked against a list of file hashes, and any other GitHub repo
+installs after a warning. The command line does the same from a clone.
 
 ## Install and run
 
@@ -61,6 +62,60 @@ closes. Its runs show in the captures list as they're saved.
    "choices": [{"label": "One per run", "value": "1"}, {"label": "One for all", "value": null}]}
 ]
 ```
+
+## The Market
+
+The Market page lists the official extensions from `index.json` in
+[melle62/frametrace-market](https://github.com/melle62/frametrace-market), read on a thread when
+the page first opens (`market.fetch_index`). Each card shows the name, version, games, purpose,
+what it touches, a lamp and its button:
+
+| State | Lamp and word | Button |
+|---|---|---|
+| not installed | idle, Not installed | Install |
+| an older version installed | warn, Update: v… installed | Update |
+| the listed files installed | ok, Installed | Remove |
+| the same id, other files (installed from a clone, or edited since) | warn, Not the reviewed copy | Reinstall, Remove |
+
+Install (`market.install_listing`) downloads `https://github.com/<repo>/archive/<ref>.zip` (the
+commit the index names), refuses a zip over 20 MB or 500 files or with a path that leaves its
+folder, checks that the files' content hash equals the index's `sha256` and that the manifest's
+`id` is the entry's, then installs it as `ext install` does. Anything else stops the install and
+says why on the page. Remove asks first. Extensions installed but not in the list sit under
+"Installed from elsewhere", Not reviewed.
+
+**Add custom extension** takes a GitHub address (`https://github.com/owner/repo`,
+`.../tree/<branch>` or `owner/repo`; no branch means the default one), downloads it with the
+same checks and shows its manifest (name, version, purpose, what it says it touches) and a
+warning that nobody reviewed it and that it runs with your Windows account's rights. **Install
+anyway** installs it; Cancel deletes the download. Nothing an extension contains runs until you
+start it.
+
+### Getting listed
+
+An extension is listed through a PR to `melle62/frametrace-market` that adds or updates its
+entry; Melvin reviews it against the rules below and merges it.
+
+```json
+{"version": 1, "extensions": [
+  {"id": "cs2-auto", "name": "Auto CS2 Benchmark", "repo": "melle62/frametrace-cs2-auto",
+   "ref": "<full commit SHA>", "version": "0.3.2", "sha256": "<content hash>",
+   "games": ["cs2.exe"], "purpose": "...", "access": "..."}
+]}
+```
+
+`ref` is a commit, never a branch, so what was reviewed is what installs. `sha256` is the
+content hash of a clone checked out at that commit:
+
+```powershell
+git -C frametrace-cs2-auto checkout <ref>
+python -m frametrace ext hash frametrace-cs2-auto
+```
+
+The content hash (`extension.content_hash`) covers what `ext install` copies: every file's path
+and SHA-256, leaving out `.git`, `__pycache__` and `*.pyc`, so it doesn't depend on how GitHub
+zips the repo. `name`, `version`, `games`, `purpose` and `access` repeat the manifest at that
+commit; the Market shows them before anything is downloaded.
 
 ## What an extension is
 

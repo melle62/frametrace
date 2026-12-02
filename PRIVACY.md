@@ -4,6 +4,10 @@ Frametrace works fully on your PC. Nothing leaves it unless you turn on **Share 
 the dataset**. The window asks once, on first start; you can switch it on or off at any time in
 the left rail. This notice says what sharing sends, where it goes, and how to delete it.
 
+Frametrace also downloads from GitHub when you ask it to: PresentMon, the Market's list of
+extensions and the extensions you install. Those requests send nothing about you, your PC or
+your captures; GitHub sees your IP address, as with any download.
+
 ## Who is responsible
 
 The Frametrace maintainer ([melle62](https://github.com/melle62) on GitHub) is responsible for
