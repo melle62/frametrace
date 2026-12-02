@@ -1,6 +1,7 @@
-"""Share captures and comparisons with the Frametrace dataset (opt-in, asked once).
+"""Share captures, comparisons and system tests with the Frametrace dataset (opt-in, asked once).
 
-Every shared capture and comparison goes to a small inbox (server/supabase), and a daily
+Every shared capture, comparison and quick system test of tweaks (systest.py, saved in
+Documents\\Frametrace\\system-tests) goes to a small inbox (server/supabase), and a daily
 export publishes it in github.com/melle62/frametrace-data (CC0). Nothing is thrown away for
 being noisy: tools/aggregate.py decides later which data is good enough for the game skills.
 What is sent, what isn't, and how to delete it: PRIVACY.md and docs/data.md.
@@ -44,17 +45,34 @@ ENDPOINT = os.environ.get(
 ).rstrip("/")
 SCHEMA = 1
 # Raise when what's shared changes in a way people should agree to again: the window then
-# asks once more (people who said no aren't asked again).
-CONSENT_VERSION = 1
+# asks once more (people who said no aren't asked again). 2: system tests of tweaks.
+CONSENT_VERSION = 2
 STATE_PATH = Path(os.environ.get("APPDATA", Path.home())) / "Frametrace" / "shared.json"
 PRIVACY_URL = "https://github.com/melle62/frametrace/blob/main/PRIVACY.md"
 DATASET_URL = "https://github.com/melle62/frametrace-data"
+# The contributor ID: the first PUBLIC_KEY_LEN hex characters of SHA-256(KEY_PREFIX + install
+# ID). The inbox computes the same key (server/supabase/functions/_shared/common.ts), so the
+# window can show it with sharing off, and nothing is asked of the server to show it.
+KEY_PREFIX = "frametrace-contributor:"
+PUBLIC_KEY_LEN = 16
+CONTRIBUTORS_URL = f"{DATASET_URL}/tree/data/contributors"
 MAX_CSV_BYTES = 50 * 1024 * 1024
 CSV_RETRY_S = 6 * 3600  # after the inbox says "send the CSV later"
 USER_AGENT = f"frametrace/{__version__}"
 CREATE_NO_WINDOW = 0x08000000
 # Who suggested the changes between A and B (asked in the Compare view).
 ADVICE = ["Claude", "ChatGPT", "Gemini", "Another AI", "A guide or video", "My own idea"]
+
+
+def public_key(install: str) -> str:
+    """The contributor ID the dataset files an install's data under (its folder name)."""
+    digest = hashlib.sha256((KEY_PREFIX + install.lower()).encode("utf-8")).hexdigest()
+    return digest[:PUBLIC_KEY_LEN]
+
+
+def contributor_url(key: str) -> str:
+    """The contributor's page in the dataset: everything shared under that ID."""
+    return f"{DATASET_URL}/blob/data/contributors/{key}.md"
 
 
 class ShareError(RuntimeError):
@@ -139,6 +157,32 @@ def capture_bundle(result: dict) -> dict:
     if isinstance(system, dict):
         system["errors"] = len(system.get("errors") or [])
     return scrub(r)
+
+
+def systest_id(path: Path) -> str:
+    """A finished quick test's local id: its file name ("20261201-141500-tweaks")."""
+    return path.stem
+
+
+SYSTEST_KEYS = ("version", "started", "runs", "seconds", "steps", "skipped", "results", "drift")
+
+
+def systest_bundle(record: dict) -> dict:
+    """A finished quick test of tweaks as it's shared: the PC (as a capture shares it), each
+    tweak tested, every run's numbers and the verdicts. Not its text (made from the rest)."""
+    out = {k: copy.deepcopy(record.get(k)) for k in SYSTEST_KEYS if k in record}
+    out["started"] = utc(_iso(record.get("started")))
+    system = copy.deepcopy(record.get("system"))
+    if isinstance(system, dict):
+        system["errors"] = len(system.get("errors") or [])
+        out["system"] = system
+    return scrub(out)
+
+
+def _iso(t) -> str | None:
+    if isinstance(t, (int, float)) and t > 0:
+        return dt.datetime.fromtimestamp(t, dt.timezone.utc).isoformat()
+    return t if isinstance(t, str) else None
 
 
 def filtered_csv(path: Path, pid: int | None) -> bytes | None:
@@ -329,6 +373,7 @@ class Sharer:
         state.setdefault("install", None)
         state.setdefault("captures", {})
         state.setdefault("pairs", {})
+        state.setdefault("systests", {})
         state.setdefault("csv_wait_until", 0)
         return state
 
@@ -348,20 +393,29 @@ class Sharer:
     @property
     def has_shared(self) -> bool:
         return bool(self.state.get("install")) and bool(
-            self.state["captures"] or self.state["pairs"]
+            self.state["captures"] or self.state["pairs"] or self.state["systests"]
         )
 
     @property
     def total(self) -> int:
         caps = sum(1 for c in self.state["captures"].values() if c.get("sha"))
-        return caps + sum(1 for p in self.state["pairs"].values() if p.get("sha"))
+        tests = sum(1 for t in self.state["systests"].values() if t.get("sha"))
+        return caps + tests + sum(1 for p in self.state["pairs"].values() if p.get("sha"))
 
     def install_id(self) -> str:
+        """The random ID that authorizes this install's uploads and its delete. Made on the PC
+        the first time it's needed (the window asks for it at start, to show the contributor
+        ID). It never leaves the PC unless sharing is on; never show it: it deletes the data."""
         with self.lock:
             if not self.state.get("install"):
                 self.state["install"] = str(uuid.uuid4())
                 self._save()
             return self.state["install"]
+
+    @property
+    def contributor(self) -> str:
+        """This install's contributor ID in the public dataset (safe to show)."""
+        return public_key(self.install_id())
 
     def note_pair(
         self,
@@ -432,6 +486,21 @@ class Sharer:
 
     def _csv_allowed(self) -> bool:
         return self.clock() >= float(self.state.get("csv_wait_until") or 0)
+
+    def _sync_systest(self, path: Path, record: dict, out: Outcome) -> None:
+        sid = systest_id(path)
+        data = systest_bundle(record)
+        sha = digest(data)
+        with self.lock:
+            st = dict(self.state["systests"].get(sid, {}))
+        if st.get("sha") == sha:
+            out.unchanged += 1
+            return
+        self._send("systest", sid, data, None)
+        with self.lock:
+            self.state["systests"][sid] = {"sha": sha}
+            self._save()
+        out.sent += 1
 
     def _sync_capture(self, folder: Path, result: dict, out: Outcome) -> None:
         """Send the bundle when it changed, and the CSV once (when the inbox has room for it).
@@ -506,9 +575,11 @@ class Sharer:
             self._save()
         out.sent += 1
 
-    def sync(self, captures: list[tuple[Path, dict]]) -> Outcome:
-        """Send every capture and noted comparison whose bundle changed. Stops at the first
-        network or server problem (the rest goes next time)."""
+    def sync(
+        self, captures: list[tuple[Path, dict]], systests: list[tuple[Path, dict]] = ()
+    ) -> Outcome:
+        """Send every capture, noted comparison and finished system test whose bundle
+        changed. Stops at the first network or server problem (the rest goes next time)."""
         out = Outcome()
         if not self.available:
             out.error = "sharing isn't set up in this build"
@@ -528,6 +599,14 @@ class Sharer:
             for key, pair in pairs:
                 try:
                     self._sync_pair(key, pair, results, out)
+                except ShareError as e:
+                    if e.status in (400, 413):
+                        out.failed += 1
+                        continue
+                    raise
+            for path, record in systests:
+                try:
+                    self._sync_systest(path, record, out)
                 except ShareError as e:
                     if e.status in (400, 413):
                         out.failed += 1
@@ -557,12 +636,29 @@ class Sharer:
     def reset(self) -> None:
         """Forget the install ID and what was sent: the next share starts as a new contributor."""
         with self.lock:
-            self.state = {"install": None, "captures": {}, "pairs": {}, "csv_wait_until": 0}
+            self.state = {
+                "install": None, "captures": {}, "pairs": {}, "systests": {}, "csv_wait_until": 0,
+            }  # fmt: skip
             self._save()
 
 
+def load_systests(folder: Path) -> list[tuple[Path, dict]]:
+    """The finished quick tests saved in Documents\\Frametrace\\system-tests."""
+    out = []
+    for path in sorted(folder.glob("*-tweaks.json")):
+        try:
+            out.append((path, json.loads(path.read_text(encoding="utf-8"))))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
 def preview(folder: Path) -> str:
-    """The exact JSON a capture would be shared as, for `python -m frametrace share-preview`."""
+    """The exact JSON a capture (a folder) or a quick test (its .json file) would be shared as,
+    for `python -m frametrace share-preview`."""
+    if folder.is_file():
+        record = json.loads(folder.read_text(encoding="utf-8"))
+        return json.dumps(systest_bundle(record), indent=1)
     result = json.loads((folder / "result.json").read_text(encoding="utf-8"))
     data = capture_bundle(result)
     blob = filtered_csv(folder / "presentmon.csv", (result.get("capture") or {}).get("pid"))

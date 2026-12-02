@@ -61,10 +61,22 @@ export async function sha256(text: string): Promise<string> {
   return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
 }
 
+// The contributor key: SHA-256 of KEY_PREFIX and the install ID (lower case), 64 hex
+// characters; the public dataset shows the first PUBLIC_KEY_LEN. The app computes the same key
+// (frametrace/share.py, public_key) to show its contributor ID, so no secret goes into it: the
+// install ID is 122 random bits and never leaves the PC except in these requests, so the key
+// can't be turned back into it. Keep KEY_PREFIX equal to share.KEY_PREFIX (a test checks).
+export const KEY_PREFIX = "frametrace-contributor:";
+
+export async function contributor(install: string): Promise<string> {
+  return await sha256(KEY_PREFIX + install.toLowerCase());
+}
+
 let saltCache: string | null = null;
 
-/** The contributor key: HMAC-SHA256 of the install ID with a salt only the database knows. */
-export async function contributor(db: SupabaseClient, install: string): Promise<string> {
+/** The key before 2026-12-01: HMAC-SHA256 of the install ID with a salt only the database
+ * knows. Kept to move an install's earlier rows to its new key, and to delete them. */
+export async function legacyContributor(db: SupabaseClient, install: string): Promise<string> {
   if (!saltCache) {
     const { data, error } = await db
       .from("config")
@@ -83,6 +95,14 @@ export async function contributor(db: SupabaseClient, install: string): Promise<
   );
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(install.toLowerCase()));
   return hex(sig);
+}
+
+/** Both keys of an install: [new, old]. */
+export async function contributorKeys(
+  db: SupabaseClient,
+  install: string,
+): Promise<[string, string]> {
+  return [await contributor(install), await legacyContributor(db, install)];
 }
 
 const short = (v: unknown, n = 120) => (typeof v === "string" && v ? v.slice(0, n) : null);

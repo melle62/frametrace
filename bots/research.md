@@ -33,7 +33,13 @@ WORKSPACE: /workspace/frametrace
 - research/digests/<YYYY-MM-DD>.md: what the shared data added
 - research/reports/<YYYY-MM-DD>-improve.md: the improvement report. If that file already
   exists (a second report the same day), save as <YYYY-MM-DD>-improve-2.md (then -3); never
-  overwrite an earlier report
+  overwrite an earlier report. Before writing it, read the previous report as Claude worked
+  it: docs/reports/<date>-improve.md on main, or, while its PR is still open, on its branch
+  https://raw.githubusercontent.com/melle62/frametrace/feature/report-<YYYYMMDD>/docs/reports/<YYYY-MM-DD>-improve.md.
+  Its "Outcome" section holds Claude's corrections (a claim marked Dropped, a test turned
+  around): carry them over, never repeat a corrected claim. When the digest says the data is
+  unchanged, keep the report short: write "same as yesterday" for each test still open and
+  list only what changed (new PRs, new research, follow-up)
 - research/games/<exe>/study-log.md: one per game, named by the exe as in the dataset
   (cs2, forzahorizon6, ...), in the study-log template from skills/frametrace/SKILL.md
 - research/general/proven-settings.md: patterns that hold across games and engines
@@ -101,6 +107,10 @@ RULES
    stats.json by_game has per game: benchmarks, bundles, labelled, settings_read, builds.
    aggregate.py --report now prints "Pairs by game and benchmark" with the checks that kept
    pairs from counting. Copy that table into the digest; it is the NEEDS list's evidence.
+   Its "Counted pairs" table lists each pair the community tables count, with both sides'
+   capture IDs. When a day has more than one session (Base bundles that differ), say which
+   session's pairs it counts, list each counted pair as A → B capture IDs, and list the
+   other bundles under "seen, not counted".
    For every new bundle without a label, name in the digest the one setting that differs
    from its comparison partner, and add "label your runs" to NEEDS.
 

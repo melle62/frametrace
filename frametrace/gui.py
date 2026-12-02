@@ -15,9 +15,11 @@ import ctypes
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
@@ -33,7 +35,10 @@ from frametrace import (
     share,
     summary,
     sysinfo,
+    systest,
+    testqueue,
     theme,
+    tweaks,
 )
 from frametrace import trace as tracemod
 from frametrace.instruments import (
@@ -50,6 +55,7 @@ from frametrace.instruments import (
     Segmented,
     SilkHint,
     SplitBar,
+    Switch,
     Tabs,
     ThinScrollbar,
     baseline_gap,
@@ -84,6 +90,10 @@ DEFAULTS = {
     "bases": {},  # heading key -> a run of the setup the user pinned as that heading's base
     "chosen": {},  # heading key -> a run of the setup the user keeps as their settings
     "share": None,  # share captures with the dataset: None = not asked yet
+    "test_queue": False,  # Melvin's: the tweak test queue (users get presets instead)
+    "tweak_pick": [],  # system tweaks ticked for the test queue
+    "queue_runs": None,  # runs per step of the test queue (None: 5 for quick, 3 for bench)
+    "queue_mode": testqueue.QUICK,  # quick: Frametrace's own system test; bench: benchmark runs
 }
 LENGTHS = ["10", "20", "30", "60", "90", "100", "120", "180", "300"]
 RAIL_MIN, RAIL_MAX = 280, 640  # the rail's width range, 100% pixels
@@ -197,6 +207,20 @@ class App:
         self.share_busy = False  # a sync runs on a worker thread
         self.share_again = False  # something changed while it ran
         self.share_status = self._share_status()
+        self.view_tweaks = False  # the System tweaks page is shown
+        self.tweak_states: dict[str, str] | None = None  # tweak id -> state, read on a worker
+        self.tweak_reading = False
+        self.tweak_machine: tweaks.Machine | None = None  # this PC, for the gates (tweaks.GATES)
+        self.x3d_status: list[tuple[bool | None, str]] | None = None  # tweaks.x3d_check
+        self.tweak_busy: str | None = None  # what the worker is switching, in words
+        self.tweak_error: str | None = None
+        self.test_pick: set[str] = set(self.settings.get("tweak_pick") or [])
+        self.tweak_queue = testqueue.Queue.load()  # a test queue survives a restart
+        self.queue_paused = False  # a switch failed: the queue waits for Retry
+        self.queue_note: str | None = None  # why the last run didn't count
+        self.queue_widgets: dict = {}
+        if self.tweak_queue is not None:
+            self.view_tweaks = True  # back after a restart of Windows: carry on
 
         theme.set_scale(root)
         root.title("Frametrace")
@@ -228,6 +252,15 @@ class App:
         self.goal_var = tk.StringVar(value=goals.get(self.settings.get("goal")).label)
         self.target_var = tk.StringVar(value=str(self.settings.get("target_fps") or ""))
         self.share_var = tk.BooleanVar(value=self.sharing())
+        mode = self.settings.get("queue_mode")
+        self.queue_mode_var = tk.StringVar(
+            value=mode if mode in (testqueue.QUICK, testqueue.BENCH) else testqueue.QUICK
+        )
+        runs = self.settings.get("queue_runs")
+        if runs not in testqueue.RUN_CHOICES:
+            quick = self.queue_mode_var.get() == testqueue.QUICK
+            runs = testqueue.QUICK_RUNS if quick else testqueue.DEFAULT_RUNS
+        self.queue_runs_var = tk.IntVar(value=runs)
         self.hotkey_note = ("", "text3")
 
         self.build()
@@ -238,6 +271,8 @@ class App:
         self.check_setup()
         self.refresh_history(select_first=True)
         self.kick_share()
+        if self.view_tweaks:
+            self.read_tweaks()
         self.poll_job = root.after(100, self.poll)
 
     def _set_icon(self) -> None:
@@ -296,7 +331,7 @@ class App:
 
     def _key_all(self, e, action) -> str | None:
         """Delete / Ctrl+G on every selected row's runs, unless a text field has the keys."""
-        if self._typing(e.widget) or not self._in_main(e) or not self.selected or self.profile_key:
+        if self._typing(e.widget) or not self._in_main(e) or not self.selected or self.on_page:
             return None
         action(self.selected_folders())
         return "break"
@@ -386,6 +421,8 @@ class App:
         Segmented(
             bar, t, [("Dark", "dark"), ("Light", "light")], self.theme_var, self.toggle_theme
         ).pack(side="right")
+        self.tweaks_btn = FlatButton(bar, t, "System tweaks", self.open_tweaks, "ghost")
+        self.tweaks_btn.pack(side="right", padx=(0, sp("md")))
 
     def default_rail_width(self) -> int:
         """A fifth of the screen (in 100% pixels), within 320 to 440: long run names get room
@@ -666,7 +703,7 @@ class App:
         self._paint_target()
         self.save()
         self.render_rail()
-        if self.current_result() or len(self.selected) == 2 or self.profile_key:
+        if self.current_result() or len(self.selected) == 2 or self.on_page:
             self.render_main()
 
     def _paint_length(self) -> None:
@@ -780,6 +817,7 @@ class App:
         self.page_compare = ScrollFrame(self.pages, t)
         self.page_profile = ScrollFrame(self.pages, t)
         self.page_profile.bind("<Configure>", self._relayout_layer, add="+")
+        self.page_tweaks = ScrollFrame(self.pages, t)
         self.compare_scope: Scope | None = None
         self.shown = "Summary"
         self.shown_text = ""
@@ -1332,7 +1370,7 @@ class App:
         key = s.key
         child = s.parent is not None
         level = len(tree)
-        sel = key in self.selected and not self.profile_key
+        sel = key in self.selected and not self.on_page
         base_bg = "surface1" if well else "background"
         bg = "surface2" if sel else base_bg
         row = tk.Frame(parent, bg=t.c[bg], cursor="hand2")
@@ -1349,7 +1387,7 @@ class App:
         # the name first: it decides the row's height (one line, or two when it's long)
         font = "body_sm" if s.kind in feed.TYPED else "mono_sm"  # keys and times are mono
         # text3 falls under 4.5:1 on surface2: a selected or hovered row lifts its quiet parts
-        quiet = "text2" if key in self.selected and not self.profile_key else "text3"
+        quiet = "text2" if key in self.selected and not self.on_page else "text3"
         soft: list[tk.Label] = []  # the parts that are text3 at rest
         fg = quiet if child else "text1" if s.kind in feed.NAMED else "text2"
         step, first, half = self._tree_geo()  # the heading's chevron starts 8px in
@@ -2193,6 +2231,7 @@ class App:
 
     def open_profile(self, key: str) -> None:
         self.profile_key = key
+        self.view_tweaks = False
         self.render_rail()
         self.render_main()
 
@@ -2344,10 +2383,56 @@ class App:
             Lamp(r, t, level).pack(side="left", padx=(0, sp("sm")))
             label(r, t, name, font="caption", fg="text2").pack(side="left")
             label(r, t, value, font="mono_xs", fg="text3").pack(side="right")
+        if self.sharer.available:
+            self._contributor_row()
         if self.sharer.available and self.sharer.has_shared:
             FlatButton(
                 self.foot, t, "Delete my shared data", self.ask_forget, "ghost", small=True
             ).pack(anchor="w", pady=(sp("sm"), 0))
+
+    def _contributor_row(self) -> None:
+        """Under Sharing, with sharing on or off: the ID this install's data is filed under in
+        the public dataset, so anyone can look at what they shared, or see that nothing is
+        there. A link: it copies the ID and opens its page (open_contributor)."""
+        t = self.t
+        row = tk.Frame(
+            self.foot, bg=t.c["background"], cursor="hand2", takefocus=1, highlightthickness=1,
+            highlightbackground=t.c["background"], highlightcolor=t.c["accent"],
+        )  # fmt: skip
+        row.pack(fill="x", pady=sp("2xs"))
+        # line the words up with the status names above (lamp and its gap; the ring's 1 px)
+        indent = tk.Frame(row, bg=t.c["background"], width=px(8) + sp("sm") - 1, height=1)
+        indent.pack(side="left")
+        name = label(row, t, "Contributor ID", font="caption", fg="text2")
+        name.pack(side="left")
+        key = label(row, t, self.sharer.contributor, font="mono_xs", fg="text3")
+        key.pack(side="right")
+
+        def paint(hover: bool) -> None:
+            key.configure(fg=t.c["text1" if hover else "text3"])
+
+        for w in (row, indent, name, key):
+            w.bind("<Enter>", lambda _e: paint(True), add="+")
+            w.bind("<Leave>", lambda _e: paint(False), add="+")
+            w.bind("<Button-1>", lambda _e: self.open_contributor(), add="+")
+        row.bind("<Return>", lambda _e: self.open_contributor())
+        row.bind("<space>", lambda _e: self.open_contributor())
+
+    def open_contributor(self) -> None:
+        """Copy the contributor ID and open its page in the dataset; with nothing shared under
+        it, the list of every contributor instead, where it isn't."""
+        import webbrowser
+
+        key = self.sharer.contributor
+        self._to_clipboard(key)
+        if self.sharer.total:
+            webbrowser.open(share.contributor_url(key))
+            self.show_note(
+                "Your page in the dataset is open; it updates once a day. ID copied.", key
+            )
+        else:
+            webbrowser.open(share.CONTRIBUTORS_URL)
+            self.show_note("Nothing is shared under this ID. ID copied.", key, level="info")
 
     def system_line(self) -> str:
         info = self.system
@@ -2429,6 +2514,9 @@ class App:
                 self.record_info.get("sub", ""),
                 [],
             )
+        elif self.view_tweaks:
+            self.render_tweaks()
+            return
         elif self.layer_for(self.profile_key):
             self.render_layer()
             return
@@ -2459,6 +2547,7 @@ class App:
         if not self.tabs.winfo_manager():
             self.tabs.pack(fill="x", padx=(sp("lg"), sp("lg")), after=self.header)
         self.page_profile.pack_forget()
+        self.page_tweaks.pack_forget()
         two = len(self.selected) == 2
         pair = bool(self.compare_keys())  # two rows, or one row and its baseline
         self.tabs.set_disabled("Compare", not pair)
@@ -2707,7 +2796,7 @@ class App:
         frame(p, t, "surface1", height=sp("sm")).pack()
 
     def show_tab(self, name: str) -> None:
-        if self.profile_key:  # the profile has no tabs
+        if self.profile_key or self.view_tweaks:  # the profile and tweaks pages have no tabs
             return
         self.shown = name
         for page in (
@@ -2717,6 +2806,7 @@ class App:
             self.page_system,
             self.page_compare,
             self.page_profile,
+            self.page_tweaks,
         ):
             page.pack_forget()
         result = self.current_result()
@@ -2788,7 +2878,7 @@ class App:
         that baseline (A). Empty when there's nothing to compare."""
         if len(self.selected) == 2:
             return list(self.selected)
-        if len(self.selected) != 1 or self.profile_key:
+        if len(self.selected) != 1 or self.on_page:
             return []
         s = self.setups.get(self.selected[0])
         top = (s.parent or s) if s else None
@@ -3324,6 +3414,994 @@ class App:
         frame(box, t, "surface1", height=sp("sm")).pack()
         return box
 
+    # --- system tweaks: switch, measure, put back (tweaks.py, testqueue.py) -------------------
+
+    @property
+    def queue_on(self) -> bool:
+        """The test queue shows only with the test_queue setting (Melvin's, for measuring
+        tweaks to build presets) or while a queue runs. Users apply presets instead."""
+        return bool(self.settings.get("test_queue")) or self.tweak_queue is not None
+
+    def open_tweaks(self) -> None:
+        self.view_tweaks = True
+        self.profile_key = None
+        self.render_rail()
+        self.render_main()
+        self.read_tweaks()
+
+    def read_tweaks(self) -> None:
+        """Every tweak's state, read on a worker: bcdedit and Get-MMAgent take a moment."""
+        if self.tweak_reading:
+            return
+        self.tweak_reading = True
+
+        paths = [path for _, path in self.game_paths()]
+
+        def work() -> None:
+            machine = self.tweak_machine or tweaks.detect()
+            states, x3d = self._read_tweak_states(paths, machine)
+            self.events.put(("tweak_states", {"states": states, "machine": machine, "x3d": x3d}))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def tweak_action(self, action: str, ids: list[str], every=False, doing="") -> None:
+        """Switch (on, off) or restore tweaks on a worker; Windows asks for administrator
+        rights (UAC) when a change needs them and Frametrace doesn't have them."""
+        if self.tweak_busy:
+            return
+        self.tweak_busy = doing or "Switching…"
+        self.tweak_error = None
+        self._refresh_tweaks()
+
+        paths = [path for _, path in self.game_paths()]
+        machine = self.tweak_machine
+
+        def work() -> None:
+            try:
+                out = tweaks.run(action, ids, every)
+            except (OSError, tweaks.TweakError) as e:
+                out = {"ok": False, "error": str(e), "done": []}
+            states, x3d = self._read_tweak_states(paths, machine)
+            self.events.put((
+                "tweaked",
+                {"action": action, "ids": ids, "outcome": out, "states": states, "x3d": x3d},
+            ))  # fmt: skip
+
+        threading.Thread(target=work, daemon=True).start()
+
+    @staticmethod
+    def _read_tweak_states(paths: list[str], machine: tweaks.Machine | None):
+        """(every tweak's state, the per-game ones for these exes included; the X3D check on
+        a two-CCD X3D CPU), on a worker."""
+        try:
+            states = tweaks.probe()
+        except (OSError, tweaks.TweakError):
+            states = None
+        if states is not None and paths:
+            try:
+                states.update(tweaks.probe_games(paths))
+            except (OSError, tweaks.TweakError):
+                pass
+        x3d = None
+        if machine is not None and machine.x3d_dual:
+            try:
+                x3d = tweaks.probe_x3d()
+            except (OSError, tweaks.TweakError):
+                x3d = None
+        return states, x3d
+
+    def game_paths(self) -> list[tuple[str, str]]:
+        """(name, exe path) of the captured games, newest first, at most six: the games the
+        per-game tweaks are offered for."""
+        out, seen = [], set()
+        for _, r in self.captures:
+            g = r.get("game") or {}
+            path = g.get("path")
+            if not isinstance(path, str) or not path.strip() or path.casefold() in seen:
+                continue
+            seen.add(path.casefold())
+            name = g.get("name") or str(g.get("exe") or "").removesuffix(".exe") or path
+            out.append((name, path))
+            if len(out) == 6:
+                break
+        return out
+
+    def tweaked(self, p: dict) -> None:
+        """A switch or restore finished: new states, and the queue's next step."""
+        self.tweak_busy = None
+        out = p["outcome"]
+        if p["states"] is not None:
+            self.tweak_states = p["states"]
+        self.x3d_status = p.get("x3d") or self.x3d_status
+        q = self.tweak_queue
+        step = q.step if q else None
+        if step is not None and step.kind == "tweak" and step.tweak in out.get("done", []):
+            step.switched = p["action"] != q.put_back(step.tweak)
+            q.save()
+        if out.get("ok"):
+            self.queue_paused = False
+            self.queue_next()
+        else:
+            self.tweak_error = out.get("error") or "Windows refused the change."
+            self.queue_paused = q is not None
+        self._refresh_tweaks()
+
+    def _refresh_tweaks(self) -> None:
+        busy = self.recorder and self.recorder.state in ("recording", "stopping", "analyzing")
+        if self.view_tweaks and not busy:
+            self.render_main()
+
+    def flip_tweak(self, tw: tweaks.Tweak) -> None:
+        """The switch: on, or back. Back is what was there before Frametrace changed it, or
+        Windows' default for a tweak that was on before Frametrace saw it."""
+        st = (self.tweak_states or {}).get(tw.id)
+        if st == tweaks.ON:
+            action = "restore" if tw.id in tweaks.Store.load().applied else "off"
+        else:
+            action = "on"
+        verb = {"on": "Switching on", "off": "Switching off", "restore": "Putting back"}[action]
+        self.tweak_action(action, [tw.id], doing=f"{verb} {tw.setting}…")
+
+    def restore_tweak(self, tw: tweaks.Tweak) -> None:
+        self.tweak_action("restore", [tw.id], doing=f"Putting back {tw.setting}…")
+
+    def apply_preset(self, preset: tweaks.Preset) -> None:
+        """Switch on every tweak of a preset that isn't on yet: one UAC prompt for all."""
+        ids = tweaks.preset_switch(preset, self.tweak_states or {}, self.tweak_machine)
+        if ids:
+            self.tweak_action("on", ids, doing=f"Applying {preset.name}…")
+
+    def restore_preset(self, preset: tweaks.Preset) -> None:
+        ids = tweaks.preset_restore(preset, tweaks.Store.load())
+        if ids:
+            self.tweak_action("restore", ids, doing=f"Putting back {preset.name}…")
+
+    def restore_all_tweaks(self) -> None:
+        self.tweak_action("restore", [], every=True, doing="Putting every tweak back…")
+
+    def pick_tweak(self, tid: str, on: bool) -> None:
+        """Tick a tweak for the test queue."""
+        if on:
+            self.test_pick.add(tid)
+        else:
+            self.test_pick.discard(tid)
+        self.settings["tweak_pick"] = sorted(self.test_pick)
+        save_settings(self.settings)
+        self._paint_queue_start()
+
+    def pick_all(self, on: bool) -> None:
+        states = self.tweak_states or {}
+        self.test_pick = {
+            tw.id for tw in tweaks.CATALOG if on and self._testable(tw, states.get(tw.id))
+        }
+        self.settings["tweak_pick"] = sorted(self.test_pick)
+        save_settings(self.settings)
+        self.render_main()
+
+    def _testable(self, tw: tweaks.Tweak, st: str | None) -> bool:
+        if tw.group == tweaks.GAME_GROUP:  # the quick test has no game; the queue is global
+            return False
+        if st in (tweaks.MISSING, tweaks.PENDING) or tweaks.gate(tw, self.tweak_machine):
+            return False
+        return st != tweaks.ON or tw.off_known
+
+    def _paint_queue_start(self) -> None:
+        w = self.queue_widgets
+        if "start" not in w:
+            return
+        states = self.tweak_states or {}
+        n = sum(1 for tw in tweaks.CATALOG if tw.id in self.test_pick)
+        quick = self.queue_mode_var.get() == testqueue.QUICK
+        bench = quick or bool(self.benchmark_var.get().strip())
+        ok = bool(n and bench and states and not self.tweak_busy)
+        w["start"].set_enabled(ok)
+        w["count"].configure(text=f"{n} ticked")
+
+    def start_queue(self) -> None:
+        states = self.tweak_states or {}
+        ids = [tw.id for tw in tweaks.CATALOG if tw.id in self.test_pick]
+        mode = self.queue_mode_var.get()
+        bench = self.benchmark_var.get().strip()
+        if not ids or not states or (mode == testqueue.BENCH and not bench):
+            return
+        runs = int(self.queue_runs_var.get())
+        self.settings["queue_runs"], self.settings["queue_mode"] = runs, mode
+        save_settings(self.settings)
+        held = list(tweaks.Store.load().applied)
+        q = testqueue.Queue.plan(ids, states, runs, bench, held, mode)
+        if not q.tested:
+            why = "; ".join(f"{tweaks.get(t).setting}: {r}" for t, r in q.skipped.items())
+            self.tweak_error = f"None of the ticked tweaks can be tested ({why})."
+            self.render_main()
+            return
+        q.save()
+        self.tweak_queue, self.queue_paused, self.queue_note = q, False, None
+        self.tweak_error = None
+        self.queue_next()
+        self.render_main()
+
+    def stop_queue(self) -> None:
+        """End the queue; a tweak it switched is put back. Counted runs stay as they are."""
+        q = self.tweak_queue
+        if q is None:
+            return
+        step = q.step
+        self.remember_queue(q)  # the tweaks it finished keep their results
+        self.tweak_queue, self.queue_paused, self.queue_note = None, False, None
+        q.drop()
+        if step is not None and step.kind == "tweak" and step.switched and step.tweak:
+            back = q.put_back(step.tweak)
+            self.tweak_action(back, [step.tweak], doing=f"Putting back {step.tweak}…")
+        else:
+            self.render_main()
+
+    def restart_windows(self) -> None:
+        """Restart Windows for the queue. Frametrace opens itself once afterwards (RunOnce),
+        reads the queue and carries on. No /f and no delay: an app with unsaved work can
+        still stop the restart."""
+        if sys.platform != "win32":
+            return
+        import winreg
+
+        exe = Path(sys.executable)
+        pyw = exe.with_name("pythonw.exe")
+        cwd = Path(__file__).resolve().parent.parent
+        command = f'cmd /c cd /d "{cwd}" && start "" "{pyw if pyw.exists() else exe}" -m frametrace'
+        try:
+            path = r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
+            with winreg.CreateKey(winreg.HKEY_CURRENT_USER, path) as key:
+                winreg.SetValueEx(key, "Frametrace", 0, winreg.REG_SZ, command)
+            subprocess.run(["shutdown", "/r", "/t", "0"], check=False, creationflags=0x08000000)
+        except OSError as e:
+            self.tweak_error = f"Couldn't restart Windows: {e}"
+            self.render_main()
+
+    def retry_queue(self) -> None:
+        self.queue_paused = False
+        self.tweak_error = None
+        self.queue_next()
+        self.render_main()
+
+    def queue_results(self) -> None:
+        """The queue is done: its baseline's page ranks every tweak for the goal."""
+        q = self.tweak_queue
+        layer = q.layer if q else None
+        self.close_queue()
+        if layer:
+            self.open_profile(LAYER_PAGE + self.renamed.get(layer, layer))
+
+    def close_queue(self) -> None:
+        if self.tweak_queue is not None:
+            self.tweak_queue.drop()
+        self.tweak_queue, self.queue_note = None, None
+        self.render_main()
+
+    def queue_next(self) -> None:
+        """Do the queue's next step that needs no one (switch, put back), or show what the
+        user does now (record, restart Windows)."""
+        q = self.tweak_queue
+        if q is None or self.tweak_busy or self.tweak_states is None or self.queue_paused:
+            return
+        action, arg = q.todo(self.tweak_states)
+        while action == testqueue.NEXT:
+            q.advance()
+            q.save()
+            action, arg = q.todo(self.tweak_states)
+        if action == testqueue.SWITCH and q.step is not None:
+            doing = q.instruction(action, arg, self.hotkey_var.get())
+            self.tweak_action(q.step.target or tweaks.ON, [arg], doing=doing)
+        elif action == testqueue.RESTORE:
+            doing = q.instruction(action, arg, self.hotkey_var.get())
+            self.tweak_action(q.put_back(arg), [arg], doing=doing)
+        elif action == testqueue.TEST:
+            self.run_quick_test()
+        elif action == testqueue.DONE:
+            if q.quick and not q.saved_to:
+                self.save_quick_results(q)
+            if not q.remembered:
+                self.remember_queue(q)
+        elif action == testqueue.RECORD:
+            tag = self.benchmark_var.get().casefold().split()
+            if tag != q.benchmark.casefold().split():
+                self.benchmark_var.set(q.benchmark)  # the queue's runs carry its benchmark tag
+                self.apply_benchmark()
+
+    QUICK_SETTLE_S = 90  # after Windows starts, startup work would read as the tweak's cost
+
+    def run_quick_test(self) -> None:
+        """One system test (systest.py) in its own process, on a worker; its result counts
+        for the queue's step when it comes back."""
+        q = self.tweak_queue
+        if q is None or self.tweak_busy:
+            return
+        booted = tweaks.boot_time()
+        wait = self.QUICK_SETTLE_S - (time.time() - booted) if booted else 0
+        if wait > 0:
+            self.tweak_busy = (
+                f"Windows started a moment ago: the test starts in `{int(wait) + 1}` s, once "
+                "startup work has settled."
+            )
+            self.root.after(int(wait * 1000) + 500, self._settled)
+            self._refresh_tweaks()
+            return
+        self.tweak_busy = q.instruction(testqueue.TEST, None, self.hotkey_var.get())
+
+        def work() -> None:
+            try:
+                out = {"ok": True, "result": systest.run_process()}
+            except (OSError, ValueError, subprocess.SubprocessError) as e:
+                out = {"ok": False, "error": str(e)}
+            self.events.put(("systest", out))
+
+        threading.Thread(target=work, daemon=True).start()
+        self._refresh_tweaks()
+
+    def _settled(self) -> None:
+        self.tweak_busy = None
+        self.queue_next()
+        self._refresh_tweaks()
+
+    def quick_tested(self, p: dict) -> None:
+        """A system test came back: count it, then the queue's next step."""
+        self.tweak_busy = None
+        q = self.tweak_queue
+        if q is not None and q.step is not None:
+            if p.get("ok"):
+                q.add_test(p["result"])
+                q.save()
+                self.queue_paused = False
+                self.queue_next()
+            else:
+                self.tweak_error = f"The system test failed: {p.get('error') or 'no result'}"
+                self.queue_paused = True
+        self._refresh_tweaks()
+
+    def systests_dir(self) -> Path:
+        """Documents\\Frametrace\\system-tests: finished quick tests, shared when sharing is on."""
+        return (self.captures_root or capture.DEFAULT_ROOT).parent / "system-tests"
+
+    def save_quick_results(self, q: testqueue.Queue) -> None:
+        """The finished quick queue, with this PC's hardware and Windows settings (as a capture
+        records them), in system-tests; sharing sends it when it's on."""
+        folder = self.systests_dir()
+        path = folder / f"{systest.now_stamp()}-tweaks.json"
+        record = q.as_record()
+        if self.system is not None:
+            record["system"] = self.system.to_dict()
+            if self.tweak_states is not None:
+                record["system"]["tweaks"] = dict(self.tweak_states)
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(record, indent=1), encoding="utf-8")
+            q.saved_to = str(path)
+            q.save()
+        except OSError as e:
+            self.tweak_error = f"Couldn't save the results: {e}"
+            return
+        self.kick_share()
+
+    def hardware(self) -> dict:
+        """This PC's CPU and main GPU, to tell a result from another PC's (or an old GPU)."""
+        info = self.system
+        if info is None:
+            return {}
+        names = [g.name for g in info.gpus if g.name]
+        discrete = [n for n in names if re.search(r"\b(RTX|GTX|Radeon RX|RX \d|Arc [AB]\d)", n)]
+        return {"cpu": info.cpu, "gpu": (discrete or names or [None])[0]}
+
+    def remember_queue(self, q: testqueue.Queue) -> None:
+        """Put each finished tweak's result on the System tweaks page (tweak-results.json)."""
+        hw = self.hardware()
+        entries = q.quick_entries(hw) if q.quick else self.bench_entries(q, hw)
+        try:
+            testqueue.remember(entries)
+        except OSError as e:
+            self.tweak_error = f"Couldn't keep the results: {e}"
+            return
+        q.remembered = True
+        if self.tweak_queue is q:
+            q.save()
+
+    def bench_entries(self, q: testqueue.Queue, hw: dict) -> dict[str, dict]:
+        """Benchmark mode: each finished tweak as the baseline page ranks it for the goal."""
+        found = self.layer_for(LAYER_PAGE + self.renamed.get(q.layer or "", q.layer or ""))
+        if not q.layer or found is None:
+            return {}
+        h, layer = found
+        ls = feed.layer_summary(h, layer, goals.get(self.goal_key()), self.target_fps())
+        out = {}
+        for step in q.finished():
+            first = step.runs[0] if step.runs else None
+            row = next(
+                (
+                    r for r in ls.rows
+                    if r.setup.bundle == first or first in {f.name for f, _ in r.setup.runs}
+                ),
+                None,
+            )  # fmt: skip
+            if row is None or not step.tweak:
+                continue
+            if row.status in ("better", "worse", "same"):
+                verdict = row.status
+                line = f"{ls.decides or 'goal'} {row.change_text} ({row.status})"
+            else:
+                verdict, line = "same", "not comparable with the baseline"
+            out[step.tweak] = testqueue.entry(
+                testqueue.BENCH, len(step.runs), q.label(step), verdict, line, hw,
+                benchmark=q.benchmark, layer=q.layer,
+            )  # fmt: skip
+        return out
+
+    def open_quick_results(self) -> None:
+        q = self.tweak_queue
+        if q is not None and q.saved_to:
+            _open(Path(q.saved_to).parent)
+
+    def queue_capture(self, folder: Path) -> None:
+        """A capture finished while the queue runs: count it for the step, or say why not."""
+        q = self.tweak_queue
+        if q is not None and q.quick:  # the quick test counts its own runs, not captures
+            return
+        try:
+            result = self.result_for(folder)
+        except StopIteration:
+            return
+        if q is None:
+            return
+        reason = q.check(result)
+        if reason:
+            self.queue_note = f"That run didn't count: {reason}."
+        else:
+            fields = q.add(folder.name, result)
+            q.save()
+            self.queue_note = None
+            recorded = (result.get("system") or {}).get("tweaks")
+            if isinstance(recorded, dict) and self.tweak_states is not None:
+                self.tweak_states.update(recorded)
+            if q.layer == folder.name:
+                self.toggle_layer(folder.name, True)
+            self._write_user([([folder], fields)])
+            self.queue_next()
+        self.open_tweaks()
+
+    def tweaks_text(self, states: dict | None, store: tweaks.Store) -> str:
+        """The page as text, for an AI or a forum post."""
+        if states is None:
+            return ""
+        lines = ["System tweaks on this PC (Frametrace)"]
+        results, hw = testqueue.load_results(), self.hardware()
+        for group in tweaks.GROUPS:
+            lines.append(f"{group}:")
+            for tw in (tw for tw in tweaks.CATALOG if tw.group == group):
+                st = states.get(tw.id, tweaks.UNKNOWN)
+                mark = " (changed by Frametrace)" if tw.id in store.applied else ""
+                lines.append(f"- {tw.setting}: {tw.word(st)}{mark}")
+                if tw.id in results:
+                    tested = testqueue.tested_line(results[tw.id], hw).replace("`", "")
+                    lines.append(f"  {tested}")
+        for name, path in self.game_paths():
+            lines.append(f"Per game, {name}:")
+            for tw in tweaks.game_tweaks([path]):
+                st = states.get(tw.id, tweaks.UNKNOWN)
+                mark = " (changed by Frametrace)" if tw.id in store.applied else ""
+                lines.append(f"- {tw.setting}: {tw.word(st)}{mark}")
+        m = self.tweak_machine
+        if m is not None and m.x3d_dual and self.x3d_status:
+            lines.append("X3D check:")
+            lines += [f"- {'ok' if ok else 'check'}: {words}" for ok, words in self.x3d_status]
+        return "\n".join(lines)
+
+    def render_tweaks(self) -> None:
+        """The System tweaks page in the main column: no tabs, one page."""
+        states = self.tweak_states
+        store = tweaks.Store.load()
+        n = len(tweaks.CATALOG)
+        if states is None:
+            sub = "Reading this PC's settings…"
+        else:
+            changed = len(store.applied)
+            sub = f"{n} Windows settings · {changed} changed by Frametrace"
+        self._header("ST", "System tweaks", sub, [])
+        self.tabs.pack_forget()
+        for page in (
+            self.page_summary, self.page_text, self.page_game, self.page_system,
+            self.page_compare, self.page_profile,
+        ):  # fmt: skip
+            page.pack_forget()
+        self.fill_tweaks(states, store)
+        self.page_tweaks.pack(fill="both", expand=True)
+        self.shown = "Tweaks"
+        self.shown_text = self.tweaks_text(states, store)
+        self.copy_btn.set_text("Copy tweaks")
+        q = self.tweak_queue
+        if q is not None and q.quick and q.step is None:
+            self.shown_text = q.results_text()
+            self.copy_btn.set_text("Copy results")
+        self.copy_btn.set_enabled(states is not None)
+        self.folder_btn.set_enabled(True)
+        self.compare_btn.set_enabled(False)
+
+    def fill_tweaks(self, states: dict | None, store: tweaks.Store) -> None:
+        t = self.t
+        page = self.page_tweaks.inner
+        for child in page.winfo_children():
+            child.destroy()
+        self.queue_widgets = {}
+        if tweaks.PRESETS and states is not None:
+            self._presets_panel(page, states, store)
+        if self.queue_on:
+            self._queue_panel(page, states)
+        if states is None:
+            if sys.platform != "win32":
+                self._tweak_banner(page, "info", "System tweaks work on Windows only.")
+            return
+        if self.tweak_error:
+            self._tweak_banner(page, "error", self.tweak_error)
+        pending = [tw.setting for tw in tweaks.CATALOG if states.get(tw.id) == tweaks.PENDING]
+        if pending and not self.tweak_queue:
+            self._tweak_banner(
+                page, "warn", f"Restart Windows to finish switching {', '.join(pending)}."
+            )
+        running = self.tweak_queue is not None
+        m = self.tweak_machine
+        if m is not None and m.x3d_dual and self.x3d_status:
+            self._x3d_panel(page)
+        results, hw = testqueue.load_results(), self.hardware()
+        for group in tweaks.GROUPS:
+            items = [tw for tw in tweaks.CATALOG if tw.group == group]
+            box = frame(page, t, "surface1", border="border")
+            box.pack(fill="x", pady=(0, sp("md")))
+            head = frame(box, t, "surface1")
+            head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
+            silk(head, t, group, bg="surface1").pack(side="left")
+            on = sum(states.get(tw.id) == tweaks.ON for tw in items)
+            tested = sum(tw.id in results for tw in items)
+            count = f"{on} of {len(items)} on" + (f" · {tested} tested" if tested else "")
+            label(head, t, count, font="mono_xs", fg="text3", bg="surface1").pack(side="right")
+            for i, tw in enumerate(items):
+                if i:
+                    rule(box, t).pack(fill="x", padx=sp("md"))
+                self._tweak_row(
+                    box, tw, states.get(tw.id, tweaks.UNKNOWN), store, running,
+                    results.get(tw.id), hw,
+                )  # fmt: skip
+            frame(box, t, "surface1", height=sp("sm")).pack()
+        games = self.game_paths()
+        if games:
+            self._games_panel(page, games, states, store, running)
+        if m is not None and m.build and m.build >= 22000:
+            self._settings_panel(page)
+        foot = frame(page, t)
+        foot.pack(fill="x", pady=(0, sp("md")))
+        if store.applied:
+            restore = FlatButton(foot, t, "Restore all", self.restore_all_tweaks, "secondary")
+            restore.set_enabled(not self.tweak_busy and not running)
+            restore.pack(side="left", anchor="n", padx=(0, sp("md")))
+        RichText(
+            foot, t,
+            "Before Frametrace changes a setting it saves what was there, and Restore writes "
+            "exactly that back. If Frametrace won't start, run restore-tweaks.cmd as "
+            "administrator: Open folder shows it.",
+            fg="text3", mono_fg="text3", bg="background",
+        ).pack(side="left", fill="x", expand=True)  # fmt: skip
+
+    def _panel(self, page, title: str, count: str = ""):
+        """A page panel: a silk title, a count on the right, rows under it."""
+        t = self.t
+        box = frame(page, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("md")))
+        head = frame(box, t, "surface1")
+        head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
+        silk(head, t, title, bg="surface1").pack(side="left")
+        if count:
+            label(head, t, count, font="mono_xs", fg="text3", bg="surface1").pack(side="right")
+        return box
+
+    def _x3d_panel(self, page) -> None:
+        """What AMD's driver needs to keep games on the V-Cache cores: read-only."""
+        t = self.t
+        checks = self.x3d_status or []
+        held = sum(ok is True for ok, _ in checks)
+        box = self._panel(page, "X3D check", f"{held} of {len(checks)} hold")
+        self._note(
+            box,
+            "A two-CCD X3D CPU keeps games on its V-Cache cores only when these hold. "
+            "Frametrace checks them; it doesn't change them here.",
+        ).pack(fill="x", padx=sp("md"))
+        for ok, words in checks:
+            row = frame(box, t, "surface1")
+            row.pack(fill="x", padx=sp("md"), pady=(sp("sm"), 0))
+            level = "ok" if ok else ("warn" if ok is False else "idle")
+            Lamp(row, t, level, bg="surface1").pack(
+                side="left", anchor="n", pady=(mid(t, "body_sm", px(8)), 0)
+            )
+            self._note(row, words, fg="text1").pack(
+                side="left", fill="x", expand=True, padx=(sp("sm"), 0)
+            )
+        frame(box, t, "surface1", height=sp("sm_plus")).pack()
+
+    def _note(self, parent, words: str, fg="text2", mono="text1") -> RichText:
+        """Wrapped words on a panel, its lines exactly (no spare line under a wrapped one)."""
+        note = RichText(parent, self.t, words, fg=fg, mono_fg=mono, bg="surface1")
+        note.configure(spacing2=0)
+        return note
+
+    def _games_panel(self, page, games, states: dict, store: tweaks.Store, running) -> None:
+        """Per-game tweaks for the captured games: Windows keeps these per exe."""
+        t = self.t
+        box = self._panel(page, "Per game", f"{len(games)} game{'s' if len(games) != 1 else ''}")
+        self._note(
+            box,
+            "Settings Windows keeps for one program, for the games you captured. Change one "
+            "only for a game that needs it.",
+        ).pack(fill="x", padx=sp("md"), pady=(0, sp("sm")))
+        for name, path in games:
+            rule(box, t).pack(fill="x", padx=sp("md"))
+            head = frame(box, t, "surface1")
+            head.pack(fill="x", padx=sp("md"), pady=(sp("sm"), 0))
+            label(head, t, name, bg="surface1").pack(anchor="w")
+            self._note(head, f"`{path}`", fg="text3", mono="text3").pack(fill="x")  # wraps
+            for tw in tweaks.game_tweaks([path]):
+                self._tweak_row(box, tw, states.get(tw.id, tweaks.UNKNOWN), store, running)
+        frame(box, t, "surface1", height=sp("sm")).pack()
+
+    def _settings_panel(self, page) -> None:
+        """Settings Frametrace points to instead of switching: Windows keeps them in a form
+        Frametrace can't put back exactly."""
+        t = self.t
+        box = self._panel(page, "In Windows Settings")
+        row = frame(box, t, "surface1")
+        row.pack(fill="x", padx=sp("md"), pady=(0, sp("sm_plus")))
+        FlatButton(
+            row, t, "Open Settings", lambda: self.open_settings("ms-settings:notifications"),
+            "ghost", small=True,
+        ).pack(side="right", anchor="n", padx=(sp("sm"), 0))  # fmt: skip
+        self._note(
+            row,
+            "Do Not Disturb while you play: under Notifications, turn on Do Not Disturb "
+            "automatically when playing a game. Alerts wait until you stop instead of going "
+            "away for good. Windows stores this rule in a form Frametrace can't put back "
+            "exactly, so it doesn't switch it.",
+        ).pack(side="left", fill="x", expand=True)
+
+    def open_settings(self, uri: str) -> None:
+        if sys.platform == "win32":
+            os.startfile(uri)  # a fixed ms-settings: page
+
+    def _tweak_banner(self, parent, level: str, text: str) -> None:
+        t = self.t
+        box = frame(parent, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("md")))
+        row = frame(box, t, "surface1")
+        row.pack(fill="x", padx=sp("md"), pady=sp("sm_plus"))
+        Lamp(row, t, level, bg="surface1").pack(
+            side="left", anchor="n", pady=(mid(t, "body_sm", px(8)), 0)
+        )
+        RichText(row, t, text, fg="text1", bg="surface1").pack(
+            side="left", fill="x", expand=True, padx=(sp("sm"), 0)
+        )
+
+    def _tweak_row(
+        self,
+        box,
+        tw: tweaks.Tweak,
+        st: str,
+        store: tweaks.Store,
+        running: bool,
+        result: dict | None = None,
+        hw: dict | None = None,
+    ) -> None:
+        """Tick (queue), switch, name and state, then what it changes and what it costs."""
+        t = self.t
+        r = frame(box, t, "surface1")
+        r.pack(fill="x", padx=sp("md"), pady=sp("sm"))
+        r.columnconfigure(2, weight=1)
+        top = mid(t, "body_sm", px(18))
+        if self.queue_on and not running:
+            cell = frame(r, t, "surface1", width=px(16) + sp("sm_plus"), height=px(18))
+            cell.grid(row=0, column=0, sticky="nw", pady=(top, 0))
+            cell.pack_propagate(False)
+            if self._testable(tw, st):
+                var = tk.BooleanVar(value=tw.id in self.test_pick)
+                Check(
+                    cell, t, "", var, bg="surface1",
+                    command=lambda v=var, i=tw.id: self.pick_tweak(i, v.get()),
+                ).pack(side="left")  # fmt: skip
+        applied = tw.id in store.applied
+        gated = None if applied else tweaks.gate(tw, self.tweak_machine)
+        can_flip = st != tweaks.MISSING and (st != tweaks.ON or applied or tw.off_known)
+        if gated:  # no switch; an empty cell of its size keeps the names in line
+            cell = frame(r, t, "surface1", width=px(34) + 2, height=px(18) + 2)  # ring: 1 px
+            cell.grid(row=0, column=1, sticky="nw", padx=(0, sp("sm_plus")), pady=(top, 0))
+        else:
+            sw = Switch(
+                r, t, on=st == tweaks.ON, command=lambda w=tw: self.flip_tweak(w),
+                bg="surface1", enabled=can_flip and not running and not self.tweak_busy,
+            )  # fmt: skip
+            sw.grid(row=0, column=1, sticky="nw", padx=(0, sp("sm_plus")), pady=(top, 0))
+        text = frame(r, t, "surface1")
+        text.grid(row=0, column=2, sticky="ew")
+        line = frame(text, t, "surface1")
+        line.pack(fill="x")
+        label(line, t, tw.name, bg="surface1").pack(side="left")
+        word = "not for this PC" if gated else {
+            tweaks.CUSTOM: "custom", tweaks.PENDING: "restart pending",
+            tweaks.UNKNOWN: "unknown", tweaks.MISSING: "not on this PC",
+        }.get(st)  # fmt: skip
+        if word:
+            label(line, t, word, font="mono_xs", fg="text3", bg="surface1").pack(
+                side="left", padx=(sp("sm"), 0)
+            )
+        if applied and not running:  # beside the row, so the title line keeps its height
+            FlatButton(
+                r, t, "Restore", lambda w=tw: self.restore_tweak(w), "ghost", small=True
+            ).grid(row=0, column=3, sticky="ne", padx=(sp("sm"), 0))
+        tags = ([] if tw.documented else ["Undocumented"]) + (["Restart"] if tw.restart else [])
+        for tag in tags:
+            silk(line, t, tag, bg="surface1").pack(side="right", padx=(sp("sm"), 0))
+        extra = f"Guides say: {tw.claim}" + (f" {tw.note}" if tw.note else "")
+        lines = [(tw.does, "text2", "text1", True)]  # (words, colour, numbers, gap above)
+        if gated:  # why there is no switch, under what it would change
+            lines.append((gated, "text2", "text1", False))
+        lines.append((extra, "text3", "text3", False))
+        if result:  # what Frametrace measured on this PC
+            lines.append((testqueue.tested_line(result, hw or {}), "text2", "text1", True))
+        for words, fg, mono, gap in lines:
+            note = RichText(text, t, words, fg=fg, mono_fg=mono)
+            note.configure(spacing2=0)  # a two-line note fits its lines exactly, no spare one
+            note.pack(fill="x", pady=(sp("2xs") if gap else 0, 0))
+
+    def _presets_panel(self, page, states: dict, store: tweaks.Store) -> None:
+        """Presets: tweaks that measured better together for a goal, applied in one go."""
+        t = self.t
+        box = frame(page, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("md")))
+        head = frame(box, t, "surface1")
+        head.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("sm")))
+        silk(head, t, "Presets", bg="surface1").pack(side="left")
+        busy = bool(self.tweak_busy or self.tweak_queue)
+        for i, preset in enumerate(tweaks.PRESETS):
+            if i:
+                rule(box, t).pack(fill="x", padx=sp("md"))
+            r = frame(box, t, "surface1")
+            r.pack(fill="x", padx=sp("md"), pady=sp("sm"))
+            r.columnconfigure(0, weight=1)
+            text = frame(r, t, "surface1")
+            text.grid(row=0, column=0, sticky="ew")
+            line = frame(text, t, "surface1")
+            line.pack(fill="x")
+            label(line, t, preset.name, bg="surface1").pack(side="left")
+            st = tweaks.preset_state(preset, states)
+            if st != tweaks.OFF:
+                word = "on" if st == tweaks.ON else "partly on"
+                label(line, t, word, font="mono_xs", fg="text3", bg="surface1").pack(
+                    side="left", padx=(sp("sm"), 0)
+                )
+            if preset.goal:
+                silk(line, t, goals.get(preset.goal).label, bg="surface1").pack(
+                    side="right", padx=(sp("sm"), 0)
+                )
+            names = ", ".join(tweaks.get(tid).name for tid in preset.tweaks if tid in tweaks.BY_ID)
+            for j, (words, fg) in enumerate(((names, "text2"), (preset.measured, "text3"))):
+                note = RichText(text, t, words, fg=fg, mono_fg="text1" if j == 0 else fg)
+                note.configure(spacing2=0)
+                note.pack(fill="x", pady=(sp("2xs") if j == 0 else 0, 0))
+            buttons = frame(r, t, "surface1")
+            buttons.grid(row=0, column=1, sticky="ne", padx=(sp("md"), 0))
+            apply = FlatButton(
+                buttons, t, "Apply", lambda p=preset: self.apply_preset(p), "secondary", small=True
+            )
+            ok = tweaks.preset_switch(preset, states, self.tweak_machine)
+            apply.set_enabled(not busy and bool(ok))
+            apply.pack(side="left")
+            if tweaks.preset_restore(preset, store):
+                back = FlatButton(
+                    buttons, t, "Restore", lambda p=preset: self.restore_preset(p), "ghost",
+                    small=True,
+                )  # fmt: skip
+                back.set_enabled(not busy)
+                back.pack(side="left", padx=(sp("xs"), 0))
+        frame(box, t, "surface1", height=sp("sm")).pack()
+
+    def _queue_panel(self, page, states: dict | None) -> None:
+        """The test queue: how it works and Start, or where it is and what to do now."""
+        t = self.t
+        q = self.tweak_queue
+        box = frame(page, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("md")))
+        inner = frame(box, t, "surface1")
+        inner.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("md")))
+        head = frame(inner, t, "surface1")
+        head.pack(fill="x", pady=(0, sp("sm")))
+        silk(head, t, "Test queue", bg="surface1").pack(side="left")
+        if q is None:
+            quick = self.queue_mode_var.get() == testqueue.QUICK
+            how = (
+                "Tick the tweaks to test, then start. Frametrace runs its own system test "
+                "(timers, wake-up delay, a steady frame loop; no game) on a baseline, switches "
+                "each tweak in turn and tests it, puts it back, and tests the baseline again "
+                "at the end. Leave the PC alone while it runs. Use 5 runs: with fewer, chance "
+                "alone can make a tweak look better."
+                if quick
+                else "Tick the tweaks to test, then start. Frametrace records a baseline, "
+                "switches each tweak in turn while you record your benchmark, puts it back, "
+                "and records the baseline again at the end. Every tweak lands under one "
+                "baseline, ranked for your goal."
+            )
+            RichText(inner, t, how, bg="surface1").pack(fill="x")
+            row = frame(inner, t, "surface1")
+            row.pack(fill="x", pady=(sp("md"), 0))
+            silk(row, t, "Test with", bg="surface1").pack(side="left", padx=(0, sp("sm")))
+            Segmented(
+                row, t, [("Quick test", testqueue.QUICK), ("Benchmark", testqueue.BENCH)],
+                self.queue_mode_var, self.render_main,
+            ).pack(side="left")  # fmt: skip
+            silk(row, t, "Runs each", bg="surface1").pack(side="left", padx=(sp("lg"), sp("sm")))
+            Segmented(
+                row, t, [(str(n), n) for n in testqueue.RUN_CHOICES], self.queue_runs_var
+            ).pack(side="left")
+            if not quick:
+                silk(row, t, "Benchmark", bg="surface1").pack(
+                    side="left", padx=(sp("lg"), sp("sm"))
+                )
+                bench = self.benchmark_var.get().strip()
+                label(
+                    row, t, bench or "set one in the rail", font="body_sm",
+                    fg="text1" if bench else "text3", bg="surface1",
+                ).pack(side="left")  # fmt: skip
+            start = FlatButton(row, t, "Start queue", self.start_queue, "secondary")
+            start.pack(side="right")
+            count = label(row, t, "", font="mono_xs", fg="text3", bg="surface1")
+            count.pack(side="right", padx=(0, sp("md")))
+            self.queue_widgets = {"start": start, "count": count}
+            self._paint_queue_start()
+            picks = frame(inner, t, "surface1")
+            picks.pack(fill="x", pady=(sp("sm"), 0))
+            FlatButton(picks, t, "Tick all", lambda: self.pick_all(True), "ghost", small=True).pack(
+                side="left"
+            )
+            FlatButton(picks, t, "Clear", lambda: self.pick_all(False), "ghost", small=True).pack(
+                side="left", padx=(sp("xs"), 0)
+            )
+            if sys.platform == "win32" and not presentmon.is_admin():
+                note = frame(inner, t, "surface1")
+                note.pack(fill="x", pady=(sp("sm"), 0))
+                RichText(
+                    note, t,
+                    "Windows asks for administrator rights at each switch. Run Frametrace "
+                    "as administrator to answer once.",
+                    fg="text3", mono_fg="text3", bg="surface1",
+                ).pack(side="left", fill="x", expand=True)  # fmt: skip
+                FlatButton(
+                    note, t, "Run as administrator", self.restart_as_admin, "ghost", small=True
+                ).pack(side="right")
+            return
+
+        done, total = q.counts()
+        label(head, t, f"run {done} of {total}", font="mono_xs", fg="text3", bg="surface1").pack(
+            side="right"
+        )
+        action, arg = q.todo(states or {}) if states is not None else (None, None)
+        if self.tweak_busy:
+            say, level = self.tweak_busy, "info"
+        elif self.queue_paused:
+            say, level = f"The queue is waiting: {self.tweak_error or 'a switch failed'}", "error"
+        elif action is None:
+            say, level = "Reading this PC's settings…", "info"
+        else:
+            say = q.instruction(action, arg, self.hotkey_var.get())
+            level = {
+                testqueue.DONE: "ok", testqueue.RESTART: "warn", testqueue.FIX: "warn",
+            }.get(action, "info")  # fmt: skip
+        now = frame(inner, t, "surface1")
+        now.pack(fill="x")
+        Lamp(now, t, level, bg="surface1").pack(
+            side="left", anchor="n", pady=(mid(t, "body_sm", px(8)), 0)
+        )
+        RichText(now, t, say, fg="text1", bg="surface1").pack(
+            side="left", fill="x", expand=True, padx=(sp("sm"), 0)
+        )
+        if self.queue_note:
+            RichText(inner, t, self.queue_note, fg="text3", mono_fg="text3", bg="surface1").pack(
+                fill="x", pady=(sp("xs"), 0)
+            )
+        if action == testqueue.DONE and q.quick:
+            self._quick_results(inner, q)
+            return
+        steps = frame(inner, t, "surface1")
+        steps.pack(fill="x", pady=(sp("md"), 0))
+        steps.columnconfigure(1, weight=1)
+        for i, step in enumerate(q.steps):
+            lamp = "ok" if i < q.at else "info" if i == q.at else "idle"
+            Lamp(steps, t, lamp, bg="surface1").grid(row=i, column=0, sticky="w")
+            label(
+                steps, t, q.label(step), fg="text1" if i == q.at else "text2", bg="surface1"
+            ).grid(row=i, column=1, sticky="w", padx=(sp("sm"), 0), pady=sp("2xs"))
+            label(
+                steps, t, f"{q.done(step)}/{q.runs}", font="mono_xs", fg="text3", bg="surface1"
+            ).grid(row=i, column=2, sticky="e")
+        for tid, why in q.skipped.items():
+            RichText(
+                inner, t, f"Not tested: {tweaks.get(tid).setting}, {why}.",
+                fg="text3", mono_fg="text3", bg="surface1",
+            ).pack(fill="x", pady=(sp("xs"), 0))  # fmt: skip
+        buttons = frame(inner, t, "surface1")
+        buttons.pack(fill="x", pady=(sp("md"), 0))
+        if action == testqueue.DONE:
+            FlatButton(buttons, t, "Open results", self.queue_results, "secondary").pack(
+                side="left"
+            )
+            FlatButton(buttons, t, "Close", self.close_queue, "ghost").pack(
+                side="left", padx=(sp("sm"), 0)
+            )
+            return
+        first = None
+        if self.queue_paused and not self.tweak_busy:
+            first = FlatButton(buttons, t, "Retry", self.retry_queue, "secondary")
+        elif action == testqueue.RESTART and sys.platform == "win32":
+            first = FlatButton(buttons, t, "Restart now", self.restart_windows, "secondary")
+        if first is not None:
+            first.pack(side="left")
+        stop = FlatButton(buttons, t, "Stop queue", self.stop_queue, "ghost")
+        stop.set_enabled(not self.tweak_busy)
+        stop.pack(side="left", padx=(sp("sm"), 0) if first is not None else 0)
+
+    def _quick_results(self, inner, q: testqueue.Queue) -> None:
+        """A finished quick queue: each tweak against the baseline, what moved and how far."""
+        t = self.t
+        table = frame(inner, t, "surface1")
+        table.pack(fill="x", pady=(sp("md"), 0))
+        table.columnconfigure(1, weight=1)
+        for i, (step, rows) in enumerate(q.results()):
+            moved = [r for r in rows if r.verdict != "same"]
+            lamp = (
+                "idle" if not moved
+                else "ok" if all(r.verdict == "better" for r in moved)
+                else "error" if all(r.verdict == "worse" for r in moved)
+                else "warn"
+            )  # fmt: skip
+            Lamp(table, t, lamp, bg="surface1").grid(
+                row=i, column=0, sticky="nw", pady=(mid(t, "body_sm", px(8)) + sp("2xs"), 0)
+            )
+            cell = frame(table, t, "surface1")
+            cell.grid(row=i, column=1, sticky="ew", padx=(sp("sm"), 0), pady=sp("2xs"))
+            label(cell, t, q.label(step), bg="surface1").pack(anchor="w")
+            line = RichText(
+                cell, t, systest.summary_line(rows), fg="text2" if moved else "text3",
+                mono_fg="text1" if moved else "text3", bg="surface1",
+            )  # fmt: skip
+            line.configure(spacing2=0)
+            line.pack(fill="x")
+        moved = q.drift()
+        drift = (
+            f"Drift: the last baseline differed from the first in {', '.join(moved)}. Treat "
+            "small results with care."
+            if moved
+            else "No drift: the last baseline matched the first. Better or worse means every "
+            "tweak run beat, or lost to, every baseline run."
+        )
+        RichText(inner, t, drift, fg="text3", mono_fg="text3", bg="surface1").pack(
+            fill="x", pady=(sp("sm"), 0)
+        )
+        for tid, why in q.skipped.items():
+            RichText(
+                inner, t, f"Not tested: {tweaks.get(tid).setting}, {why}.",
+                fg="text3", mono_fg="text3", bg="surface1",
+            ).pack(fill="x", pady=(sp("xs"), 0))  # fmt: skip
+        buttons = frame(inner, t, "surface1")
+        buttons.pack(fill="x", pady=(sp("md"), 0))
+        FlatButton(
+            buttons, t, "Copy results",
+            lambda: self.copy_shown(note="Results copied to the clipboard."), "secondary",
+        ).pack(side="left")  # fmt: skip
+        if q.saved_to:
+            FlatButton(buttons, t, "Open folder", self.open_quick_results, "ghost").pack(
+                side="left", padx=(sp("sm"), 0)
+            )
+        FlatButton(buttons, t, "Close", self.close_queue, "ghost").pack(
+            side="left", padx=(sp("sm"), 0)
+        )
+
     # --- a baseline's page: every row bound to it, against it ---------------------------------
 
     def render_layer(self) -> None:
@@ -3357,7 +4435,7 @@ class App:
         self.tabs.pack_forget()
         for page in (
             self.page_summary, self.page_text, self.page_game, self.page_system,
-            self.page_compare,
+            self.page_compare, self.page_tweaks,
         ):  # fmt: skip
             page.pack_forget()
         self.fill_layer(ls)
@@ -3624,7 +4702,7 @@ class App:
         self.tabs.pack_forget()
         for page in (
             self.page_summary, self.page_text, self.page_game, self.page_system,
-            self.page_compare,
+            self.page_compare, self.page_tweaks,
         ):  # fmt: skip
             page.pack_forget()
         self.fill_profile(prof)
@@ -3898,8 +4976,14 @@ class App:
     def result_for(self, folder: Path) -> dict:
         return next(r for f, r in self.captures if f == folder)
 
+    @property
+    def on_page(self) -> bool:
+        """A page fills the main column (a profile, a baseline, System tweaks): no row is
+        shown, so none is drawn as selected."""
+        return bool(self.profile_key or self.view_tweaks)
+
     def current_result(self) -> dict | None:
-        if not self.selected or self.profile_key:
+        if not self.selected or self.on_page:
             return None
         try:
             return self.view_for(self.selected[-1])
@@ -3928,8 +5012,9 @@ class App:
         self.render_main()
 
     def select(self, folder: Path, add: bool) -> None:
-        if self.profile_key:  # leaving the profile: a plain click shows the row
+        if self.profile_key or self.view_tweaks:  # leaving a page: a plain click shows the row
             self.profile_key = None
+            self.view_tweaks = False
             if not add:
                 self.selected = []
         if add and self.selected and folder not in self.selected:
@@ -3997,15 +5082,16 @@ class App:
         return ("ok", "Sharing", f"{total} shared")
 
     def consent_issue(self) -> tuple[str, str, list] | None:
-        """Asked once: share captures and comparisons with the Frametrace dataset?"""
+        """Asked once (again when CONSENT_VERSION rises): share with the Frametrace dataset?"""
         if not self.sharer.available or self.sharing() or self.settings.get("share") is False:
             return None
         return (
             "info",
             (
-                "Help build Frametrace's game skills: share your captures and comparisons,"
-                " the ones already saved included, with the open Frametrace dataset? Sent:"
-                " frame times, the game and its settings, your hardware and Windows settings."
+                "Help build Frametrace's game skills and tweak presets: share your captures,"
+                " comparisons and system tests, saved ones included, with the open Frametrace"
+                " dataset? Sent: frame times and test results, the game and its settings, your"
+                " hardware and Windows settings."
                 " Never sent: names, account IDs, file paths or the other apps you had open."
                 " Turn it off or delete what you shared at any time."
             ),
@@ -4046,9 +5132,10 @@ class App:
             return
         self.share_busy, self.share_again = True, False
         captures = list(self.captures)
+        tests_dir = self.systests_dir()
 
         def work() -> None:
-            outcome = self.sharer.sync(captures)
+            outcome = self.sharer.sync(captures, share.load_systests(tests_dir))
             self.events.put(("shared", {"outcome": outcome}))
 
         threading.Thread(target=work, daemon=True).start()
@@ -4096,11 +5183,12 @@ class App:
     def do_forget(self) -> None:
         self.confirm = None
         self.render_setup()
+        old_id = self.sharer.contributor  # named in the note: its page goes at the next export
 
         def work() -> None:
             try:
                 n = self.sharer.forget()
-                self.events.put(("forgot", {"deleted": n, "error": None}))
+                self.events.put(("forgot", {"deleted": n, "error": None, "id": old_id}))
             except Exception as e:  # a failed delete must be reported, never lost  # noqa: BLE001
                 self.events.put(("forgot", {"deleted": 0, "error": str(e)}))
 
@@ -4394,6 +5482,7 @@ class App:
             self.toggle_capture()
         elif kind == "started":
             self.profile_key = None
+            self.view_tweaks = False
             if self.sound_var.get():
                 capture.beep("start")
             self.capture_error = None
@@ -4417,6 +5506,8 @@ class App:
             self.shown_text = p["report"]
             self.copy_shown(note="Report copied to the clipboard.")
             self.kick_share()
+            if self.tweak_queue is not None and folder:
+                self.queue_capture(Path(folder))
         elif kind == "error":
             if self.sound_var.get():
                 capture.beep("error")
@@ -4444,17 +5535,30 @@ class App:
                 self.settings["share"] = False
                 save_settings(self.settings)
                 self.show_note(
-                    f"Deleted {n} shared item{'s' if n != 1 else ''}. Sharing is off.", ""
+                    f"Deleted {n} shared item{'s' if n != 1 else ''}. Sharing is off.",
+                    p.get("id", ""),
                 )
             self.share_status = self._share_status()
             self._render_foot()
+        elif kind == "tweak_states":
+            self.tweak_reading = False
+            self.tweak_machine = p.get("machine") or self.tweak_machine
+            self.x3d_status = p.get("x3d") or self.x3d_status
+            if p["states"] is not None:
+                self.tweak_states = p["states"]
+            self.queue_next()
+            self._refresh_tweaks()
+        elif kind == "tweaked":
+            self.tweaked(p)
+        elif kind == "systest":
+            self.quick_tested(p)
         elif kind == "trace":
             self.traces[p["folder"]] = p["trace"]
             self.loading.discard(p["folder"])
             if (
                 self.selected
                 and self.trace_folder(self.selected[-1]) == p["folder"]
-                and not self.profile_key
+                and not self.on_page
                 and not (
                     self.recorder and self.recorder.state in ("recording", "stopping", "analyzing")
                 )
@@ -4485,9 +5589,10 @@ class App:
         if not self.shown_text:
             return
         self._to_clipboard(self.shown_text)
-        what = {"Compare": "Comparison", "Profile": "Profile", "Baseline": "Baseline"}.get(
-            self.shown, "Report"
-        )
+        what = {
+            "Compare": "Comparison", "Profile": "Profile", "Baseline": "Baseline",
+            "Tweaks": "Tweak list",
+        }.get(self.shown, "Report")  # fmt: skip
         if self.shown == "Compare" and len(getattr(self, "compare_folders", ())) == 2:
             self.note_comparison(*self.compare_folders, copied=True)
         self.show_note(
@@ -4528,6 +5633,10 @@ class App:
             pass
 
     def open_selected(self) -> None:
+        if self.view_tweaks:  # tweaks.json and restore-tweaks.cmd
+            tweaks.STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            _open(tweaks.STORE_PATH.parent)
+            return
         if self.selected:
             _open(self.folder_of(self.selected[-1]))
         else:

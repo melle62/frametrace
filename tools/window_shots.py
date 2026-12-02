@@ -46,8 +46,10 @@ from frametrace import (
     report,
     share,
     sysinfo,
+    testqueue,
     theme,
     trace,
+    tweaks,
 )
 
 W, H = 1200, 820
@@ -296,6 +298,80 @@ class _Recording:
         return 12.4
 
 
+def demo_tweaks() -> dict[str, str]:
+    """A PC as the System tweaks page reads it: mostly Windows' defaults, a few tweaks on, one
+    the PC lacks, one waiting for a restart, one Frametrace can't read without admin rights.
+    DEMO_PC has 16 GB, so memory compression reads "not for this PC"."""
+    states = {tw.id: tweaks.OFF for tw in tweaks.CATALOG}
+    states.update(
+        power_plan_high=tweaks.ON, hags=tweaks.ON, game_mode=tweaks.ON, core_parking=tweaks.ON,
+        windowed_optimizations=tweaks.ON, system_responsiveness=tweaks.CUSTOM,
+        mpo=tweaks.PENDING, dynamic_tick=tweaks.UNKNOWN, print_spooler=tweaks.MISSING,
+    )  # fmt: skip
+    return states
+
+
+DEMO_PC = tweaks.Machine(
+    x3d_dual=False, hybrid=False, laptop=False, ram_gb=16, ssd=True, build=26100
+)
+DEMO_X3D = tweaks.Machine(
+    x3d_dual=True, hybrid=False, laptop=False, ram_gb=64, ssd=True, build=26100, gpus=2
+)
+DEMO_X3D_CHECK = [  # what tweaks.x3d_check says on a two-CCD X3D PC that needs one fix
+    (False, ("The power plan is High performance. The driver parks the second CCD only on "
+             "Balanced: restore Frametrace's power tweaks, or pick Balanced in Power Options.")),
+    (True, "Game Mode is on, so Windows tells the driver when a game runs."),
+    (None, "Frametrace couldn't tell whether Xbox Game Bar is installed."),
+    (True, "AMD's 3D V-Cache Performance Optimizer service is running."),
+]  # fmt: skip
+DEMO_EXE = (
+    r"C:\Program Files (x86)\Steam\steamapps\common\Counter-Strike Global Offensive"
+    r"\game\bin\win64\cs2.exe"
+)
+
+
+def _no_real_tweaks(tmp: Path) -> None:
+    """Screenshots never read or change the PC's tweaks: a demo store and fake states."""
+    tweaks.STORE_PATH = tmp / "tweaks.json"
+    testqueue.QUEUE_PATH = tmp / "queue.json"
+    testqueue.RESULTS_PATH = tmp / "tweak-results.json"
+    hw = {"cpu": "AMD Ryzen 7 7800X3D 8-Core Processor", "gpu": "NVIDIA GeForce RTX 4070 Ti SUPER"}
+    testqueue.remember(
+        {
+            "core_parking": testqueue.entry(
+                testqueue.QUICK, 5, "Core parking default → off", "better",
+                "Timer wake-up delay, 99th percentile 61 → 40 µs (−34%, better)", hw,
+            ),
+            "min_processor_state": testqueue.entry(
+                testqueue.QUICK, 5, "Minimum processor state default → 100%", "same",
+                "no clear change", hw,
+            ),
+        }
+    )  # fmt: skip
+    tweaks.probe = demo_tweaks
+    tweaks.detect = lambda: DEMO_PC
+
+    def refuse(*_a, **_k):
+        raise RuntimeError("window_shots never switches a tweak")
+
+    tweaks.run = tweaks.run_elevated = tweaks.execute = refuse
+    tweaks.PRESETS = (  # demo presets: the real ones come from Melvin's queue runs
+        tweaks.Preset(
+            "demo_steady", "Steadier frame times", "lows",
+            ("core_parking", "timer_global", "system_responsiveness"),
+            "Demo: the line that says what the runs showed, on which PC, game and scene.",
+        ),
+        tweaks.Preset(
+            "demo_quiet", "Quieter background", None,
+            ("background_apps", "game_capture", "memory_compression"),
+            "Demo: a preset for every goal has no goal tag.",
+        ),
+    )  # fmt: skip
+    saved = {"power:x": {"scheme": tweaks.BALANCED, "ac": 10}}
+    store = {"applied": {"core_parking": {"at": 1.0, "saved": saved, "made": [], "on": True}}}
+    tweaks.STORE_PATH.write_text(json.dumps({"version": 1, **store}), encoding="utf-8")
+
+
 def grab(root: tk.Tk, path: Path) -> None:
     for _ in range(8):
         root.update()
@@ -316,6 +392,9 @@ def _offline(method, url, body, ctype):
     return 200, b'{"ok": true, "changed": true, "csv_upload": null}'
 
 
+DEMO_INSTALL = "5c0ffee0-a11d-4b0b-8f00-0123456789ab"  # not a real install
+
+
 def open_window(
     theme_name: str, captures: Path, setup_missing=False, sharing="off", height: int = H
 ):
@@ -327,7 +406,10 @@ def open_window(
         settings["share_version"] = share.CONSENT_VERSION
     gui.SETTINGS_PATH.write_text(json.dumps(settings), encoding="utf-8")
     share.STATE_PATH = tmp / "shared.json"
+    # a fixed install, so the rail's Contributor ID is the same in every image
+    share.STATE_PATH.write_text(json.dumps({"install": DEMO_INSTALL}), encoding="utf-8")
     share.request = _offline
+    _no_real_tweaks(tmp)
     hotkey.HotkeyListener = _Listener
     sysinfo.collect = demo_system
     sysinfo.refresh_settings = lambda s: s
@@ -471,6 +553,81 @@ def shots(out: Path, themes: list[str], readme: bool) -> None:
         app.goal_var.set(goals.GOALS["avg_fps"].label)
         app.target_var.set("")
         app.apply_goal()
+        app.open_tweaks()  # the System tweaks page, from the top bar
+        for _ in range(100):
+            root.after(20)
+            root.update()
+            while not app.events.empty():
+                app.handle(*app.events.get())
+            if app.tweak_states is not None:
+                break
+        grab(root, out / f"{name}-tweaks.png")
+        app.page_tweaks.canvas.yview_moveto(0.6)  # Memory: a tweak not for DEMO_PC
+        grab(root, out / f"{name}-tweaks-gated.png")
+        app.page_tweaks.canvas.yview_moveto(1.0)
+        grab(root, out / f"{name}-tweaks-bottom.png")
+        # a two-CCD X3D PC with a captured game: the X3D check, then the per-game tweaks
+        app.tweak_machine, app.x3d_status = DEMO_X3D, DEMO_X3D_CHECK
+        app.game_paths = lambda: [("Counter-Strike 2", DEMO_EXE)]
+        app.tweak_states = {
+            **demo_tweaks(), f"game_fso@{DEMO_EXE}": tweaks.OFF, f"game_gpu@{DEMO_EXE}": tweaks.ON
+        }
+        app.render_main()
+        app.page_tweaks.canvas.yview_moveto(0.0)
+        grab(root, out / f"{name}-tweaks-x3d.png")
+        app.page_tweaks.canvas.yview_moveto(1.0)
+        grab(root, out / f"{name}-tweaks-games.png")
+        app.tweak_machine, app.x3d_status, app.tweak_states = DEMO_PC, None, demo_tweaks()
+        del app.game_paths
+        app.render_main()
+        app.page_tweaks.canvas.yview_moveto(0.0)
+        app.settings["test_queue"] = True  # Melvin's view: the test queue and tick boxes
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-dev.png")
+        states = demo_tweaks()
+        q = testqueue.Queue.plan(
+            ["core_parking", "timer_global", "memory_compression"], states, 3, "Benchmark map"
+        )
+        q.steps[0].runs, q.steps[1].runs = ["a", "b", "c"], ["d", "e", "f"]
+        q.at, q.steps[2].switched = 2, True  # the second tweak, switched: Windows restarts
+        app.tweak_queue, app.tweak_states = q, {**states, "timer_global": tweaks.PENDING}
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-queue-restart.png")
+        q.steps[2].runs = ["g"]
+        app.tweak_states = {**states, "timer_global": tweaks.ON}
+        app.queue_note = (
+            "That run didn't count: it is tagged Dust; the queue records Benchmark map."
+        )
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-queue.png")
+
+        # the quick test: running, then finished with results
+        app.queue_note = None
+
+        def result(wake, work=1.02, pace=0.41):
+            return {"metrics": {"sleep_mean": 1.02, "sleep_p99": 1.09, "wake_p50": wake * 0.6,
+                                "wake_p99": wake, "work_p50": work, "pace_p99": pace}}  # fmt: skip
+
+        q = testqueue.Queue.plan(
+            ["core_parking", "timer_global", "page_combining", "background_apps"], states, 3,
+            "", mode=testqueue.QUICK,
+        )  # fmt: skip
+        q.steps[0].tests = [result(62), result(60), result(61)]
+        q.steps[1].tests = [result(41), result(43), result(40)]
+        q.at, q.steps[2].switched = 2, True
+        app.tweak_queue, app.tweak_states = q, {**states, "timer_global": tweaks.ON}
+        app.tweak_busy = q.instruction(testqueue.TEST, None, "F10")
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-quick.png")
+        app.tweak_busy = None
+        q.steps[2].tests = [result(60, 1.02, 0.30), result(61, 1.01, 0.29), result(62, 1.0, 0.31)]
+        q.steps[3].tests = [result(61, 1.10), result(62, 1.11), result(60, 1.12)]
+        q.steps[4].tests = [result(60), result(62), result(61)]
+        q.steps[5].tests = [result(61), result(60), result(62)]
+        q.at, q.saved_to = len(q.steps), "demo.json"
+        app.render_main()
+        grab(root, out / f"{name}-tweaks-quick-done.png")
+        app.tweak_queue, app.queue_note = None, None
         app.select(msaa, add=False)
         app.recorder = _Recording()
         app.handle("started", {"foreground": "cs2.exe"})

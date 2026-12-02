@@ -10,7 +10,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from frametrace import __version__, goals, skill_index
+from frametrace import __version__, goals, skill_index, tweaks
 from frametrace.analyze import HIGH_FPS, Analysis
 from frametrace.game import GameInfo
 from frametrace.gamesettings import GameSettings
@@ -702,6 +702,9 @@ def render_system(sysd: dict) -> list[str]:
         f" | HAGS {onoff(sysd.get('hags'))} | memory integrity {onoff(sysd.get('memory_integrity'))}"
         f" | windowed optimizations {onoff(sysd.get('windowed_optimizations'))}"
     )
+    on = tweaks.active(sysd.get("tweaks") or {})
+    if on:
+        out.append("Tweaks: " + " | ".join(f"{name}: {value}" for name, value in on))
     return out
 
 

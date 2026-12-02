@@ -95,6 +95,7 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     r["game"]["path"] = r"C:\Users\Melvin\Games\cs2.exe"
     r["system"]["errors"] = [r"probe failed in C:\Users\Melvin"]
     r["user"]["baseline"] = "20261126-223000-cs2"  # the run it's measured against
+    r["system"]["tweaks"] = {"core_parking": "on", "mpo": "off", "game_fso": "on"}
     before = copy.deepcopy(r)
     b = share.capture_bundle(r)
     text = json.dumps(b)
@@ -103,6 +104,8 @@ def test_capture_bundle_drops_other_apps_window_title_and_probe_errors():
     assert "window_title" not in b["game"] and b["system"]["errors"] == 1
     assert b["user"]["label"] == "Baseline"
     assert b["user"]["baseline"] == "20261126-223000-cs2"  # PRIVACY.md: what you arranged
+    # PRIVACY.md: tweaks, the game's own included, never with its exe path
+    assert b["system"]["tweaks"] == {"core_parking": "on", "mpo": "off", "game_fso": "on"}
     assert b["analysis"] == json.loads(json.dumps(before["analysis"]))  # numbers untouched
     assert r == before  # the saved result is untouched
 
@@ -289,8 +292,33 @@ def test_forget_deletes_on_the_server_and_starts_over(tmp_path):
     first = sharer.install_id()
     assert sharer.forget() == 3
     assert server.calls[-1][0] == "forget"
-    assert sharer.state == {"install": None, "captures": {}, "pairs": {}, "csv_wait_until": 0}
+    assert sharer.state == {
+        "install": None, "captures": {}, "pairs": {}, "systests": {}, "csv_wait_until": 0,
+    }  # fmt: skip
     assert sharer.install_id() != first
+
+
+def test_the_contributor_id_is_made_on_the_pc_without_asking_the_server(tmp_path):
+    """Shown with sharing off: the install ID is made locally and nothing is sent."""
+    sharer = share.Sharer(tmp_path / "shared.json", "https://inbox/fn", lambda *a: pytest.fail())
+    key = sharer.contributor
+    assert len(key) == 16 and int(key, 16) >= 0
+    assert key == share.public_key(sharer.state["install"])
+    again = share.Sharer(tmp_path / "shared.json", "https://inbox/fn", lambda *a: pytest.fail())
+    assert again.contributor == key  # saved in shared.json: the same ID next start
+    sharer.reset()
+    assert sharer.contributor != key  # deleting starts over as a new contributor
+    assert share.contributor_url(key).endswith(f"/blob/data/contributors/{key}.md")
+
+
+def test_the_inbox_files_data_under_the_key_the_window_shows():
+    """The inbox's formula (WebCrypto SHA-256 in common.ts) gives this for the same ID."""
+    install = "0F8E3A52-6C1D-4B7A-9E2F-3D4C5B6A7980"
+    assert share.public_key(install) == "968ac1d32475696a"  # computed with Node's WebCrypto
+    ts = (ROOT / "server/supabase/functions/_shared/common.ts").read_text(encoding="utf-8")
+    assert f'export const KEY_PREFIX = "{share.KEY_PREFIX}";' in ts
+    assert f"export const PUBLIC_KEY_LEN = {share.PUBLIC_KEY_LEN};" in ts
+    assert "sha256(KEY_PREFIX + install.toLowerCase())" in ts
 
 
 def test_no_endpoint_means_no_sharing(tmp_path):
@@ -331,6 +359,29 @@ def test_one_change_in_the_same_scene_is_usable_for_costs():
 def test_two_identical_runs_are_an_agreeing_baseline():
     pair = quality.judge_pair(capture(), capture(seed=5))
     assert pair.baseline and pair.agreeing_baseline and not pair.usable_for_costs
+
+
+def test_a_tweak_pair_is_neither_a_baseline_nor_a_settings_cost():
+    a, b = capture(), capture(seed=5)
+    a["system"]["tweaks"] = {"core_parking": "off", "mpo": "off"}
+    b["system"]["tweaks"] = {"core_parking": "on", "mpo": "off"}
+    pair = quality.judge_pair(a, b)
+    assert pair.tweak_changes == [("Core parking", "default", "off")]
+    assert pair.usable_for_tweaks and not pair.baseline and not pair.usable_for_costs
+    c = capture(settings=[("msaa_samples", "2"), ("shadows", "2")], seed=2)
+    c["system"]["tweaks"] = b["system"]["tweaks"]  # a setting and a tweak: neither counts
+    both = quality.judge_pair(a, c)
+    assert not both.usable_for_costs and not both.usable_for_tweaks
+    d = capture(seed=7)
+    d["system"]["tweaks"] = {**a["system"]["tweaks"], "game_fso": "on"}
+    e = capture(seed=8)
+    e["system"]["tweaks"] = {**a["system"]["tweaks"], "game_fso": "off"}
+    per_game = quality.judge_pair(d, e)  # the game's own fullscreen optimizations flipped
+    assert per_game.tweak_changes == [("Fullscreen optimizations (this game)", "off", "on")]
+    assert per_game.usable_for_tweaks and not per_game.baseline
+    old = capture(seed=6)  # captures from before tweaks were recorded judge as before
+    assert quality.judge_pair(old, capture(seed=5)).baseline
+    assert quality.judge_pair(a, old).baseline
 
 
 def test_different_scene_system_or_several_changes_are_not_usable():
@@ -545,6 +596,11 @@ def test_aggregate_combines_bundles_and_pairs_the_runs_inside_them(tmp_path):
     assert len(aggregate.rows_for({"cs2.exe"}, judged, people)) == 1
     report = aggregate.report(judged, people)
     assert "| cs2.exe | Dust Benchmark | 3 | 1 | 3 | 2 (2) | 1 | 1 |" in report
+    # the counted pair is listed with both bundles' run IDs, oldest first
+    assert "## Counted pairs" in report
+    counted = [ln for ln in report.splitlines() if ln.startswith("| cs2.exe | Dust Benchmark | `")]
+    assert len(counted) == 1
+    assert f" | {ids[0]}, {ids[1]} | {ids[2]}, {ids[3]} | " in counted[0]
 
 
 def test_aggregate_pairs_each_bound_row_with_its_baseline(tmp_path):
@@ -627,3 +683,139 @@ def test_a_compared_bundle_is_shared_as_its_runs_combined(tmp_path):
     assert data["deltas"]["Average"]["a"] != pytest.approx(
         caps[1][1]["analysis"]["stats"]["avg_fps"]
     )
+
+
+def _systest_record(tmp_path):
+    from frametrace import testqueue
+
+    states = {"core_parking": "off"}
+    q = testqueue.Queue.plan(["core_parking"], states, 2, "", mode=testqueue.QUICK)
+    m = {"metrics": {"wake_p99": 60.0, "work_p50": 1.0}, "samples": {"wake": 900}}
+    for step in q.steps:
+        step.tests = [m, m]
+    record = q.as_record()
+    record["system"] = {
+        "cpu": "AMD Ryzen 7 7800X3D", "gpus": [{"name": "NVIDIA GeForce RTX 4070 Ti SUPER"}],
+        "board": r"C:\Users\melvin\x", "tweaks": {"core_parking": "off"},
+        "errors": ["probe failed for C:\\Users\\melvin"],
+    }  # fmt: skip
+    path = tmp_path / "20261201-141500-tweaks.json"
+    path.write_text(json.dumps(record))
+    return path, record
+
+
+def test_a_quick_test_is_shared_as_a_systest(tmp_path):
+    path, record = _systest_record(tmp_path)
+    b = share.systest_bundle(record)
+    # PRIVACY.md, "A system test": the PC as a capture shares it, the tests, the verdicts
+    assert set(b) == {"version", "started", "runs", "seconds", "steps", "skipped", "results",
+                      "drift", "system"}  # fmt: skip
+    assert "text" not in b and b["started"].endswith("+00:00")  # UTC, as captures
+    assert b["system"]["errors"] == 1 and "melvin" not in json.dumps(b)
+    assert b["steps"][1]["tweak"] == "core_parking" and b["steps"][1]["tests"][0]["metrics"]
+    assert b["results"][0]["tweak"] == "core_parking" and b["results"][0]["verdict"] == "same"
+    assert share.load_systests(tmp_path) == [(path, record)]
+    assert '"system"' in share.preview(path)
+
+    sent = []
+
+    def transport(method, url, body, ctype):
+        sent.append(json.loads(body))
+        return 200, b'{"ok": true}'
+
+    sharer = share.Sharer(tmp_path / "shared.json", "https://x/fn", transport)
+    out = sharer.sync([], [(path, record)])
+    assert out.sent == 1 and sent[0]["kind"] == "systest"
+    assert sent[0]["id"] == "20261201-141500-tweaks" and "csv" not in sent[0]
+    assert sharer.total == 1 and sharer.has_shared
+    assert sharer.sync([], [(path, record)]).unchanged == 1  # sent once
+    assert share.CONSENT_VERSION == 2  # a new kind of data: people agree again
+
+
+def _quick_test(who: str, root: Path, drift=False, n=5):
+    """A finished quick test of core parking as the dataset holds it: the tweak lowers the
+    timer wake-up delay's 99th percentile from about 100 µs to about 60 µs."""
+    from frametrace import testqueue
+
+    q = testqueue.Queue.plan(["core_parking"], {"core_parking": "off"}, n, "", mode=testqueue.QUICK)
+
+    def runs(wake):
+        return [
+            {"metrics": {"sleep_p99": 1.5, "wake_p99": wake + i, "pace_p99": 2.0, "work_p50": 1.0}}
+            for i in range(n)
+        ]
+
+    base, tweak, again = q.steps
+    base.tests, tweak.tests = runs(100), runs(60)
+    again.tests = runs(140 if drift else 100)
+    record = q.as_record()
+    record["system"] = {"cpu": "AMD Ryzen 7 7800X3D 8-Core Processor", "gpus": []}
+    path = root / "systests" / "amd-ryzen-7-7800x3d" / who / "20261201-141500-tweaks.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rec = {"kind": "systest", "contributor": who, "local_id": path.stem,
+           "updated_at": "2026-12-01T13:00:00+00:00", "data": share.systest_bundle(record)}  # fmt: skip
+    path.write_text(json.dumps(rec), encoding="utf-8")
+
+
+def _tweak_dataset(root: Path):
+    # trusted (two identical runs agree), then core parking switched with nothing else changed
+    caps = runs("14:00", HIGH, HIGH, HIGH)
+    for (_, r), state in zip(caps, ("off", "off", "on")):
+        r["system"]["tweaks"] = {"core_parking": state, "mpo": "off"}
+    write_dataset(root, "aaaaaaaaaaaaaaaa", caps)
+    _quick_test("aaaaaaaaaaaaaaaa", root)
+    _quick_test("bbbbbbbbbbbbbbbb", root, drift=True)
+
+
+def test_aggregate_builds_the_tweak_tables(tmp_path):
+    _tweak_dataset(tmp_path)
+    ds = aggregate.load(tmp_path)
+    assert len(ds.systests) == 2 and ds.newest.startswith("2026-12-01")
+    quick, drifted = aggregate.quick_rows(ds)
+    assert drifted == 1 and len(quick) == 1  # the drifting test is left out
+    row = quick[0]
+    assert (row["setting"], row["to"], row["tests"], row["people"]) == ("Core parking", "off", 1, 1)
+    assert (row["better"], row["worse"], row["same"]) == (1, 0, 0)
+    assert row["Wake-up p99"] == pytest.approx(-39.2, abs=0.1) and row["Work p50"] == 0
+    assert row["cpus"] == ["Ryzen 7 7800X3D"]
+
+    judged, people = aggregate.judge(ds)
+    assert people["aaaaaaaaaaaaaaaa"].level == "trusted"
+    pairs = aggregate.tweak_pair_rows(judged, people)
+    assert [(r["key"], r["a"], r["b"], r["runs"], r["games"]) for r in pairs] == [
+        ("Core parking", "default", "off", 1, ["cs2"])
+    ]
+    assert aggregate.rows_for({"cs2.exe"}, judged, people) == []  # not an in-game setting's cost
+
+    text = aggregate.tweak_table(quick, drifted, pairs, ds.newest)
+    assert "| Core parking | off | 1 | 1 | 1 | 0 | 0 | 0 | +0.0% | −39.2% |" in text
+    assert "1 more left out because their baseline drifted" in text
+    assert "As of 2026-12-01: 1 tweak test from 1 person on 1 CPU" in text
+    assert "| Core parking | default → off | 1 | 1 |" in text and "| cs2 |" in text
+
+
+def test_aggregate_writes_the_tweak_data_doc_and_checks(tmp_path, monkeypatch):
+    doc = tmp_path / "docs" / "tweak-data.md"
+    doc.parent.mkdir()
+    original = (ROOT / "docs" / "tweak-data.md").read_text(encoding="utf-8")
+    doc.write_text(original, encoding="utf-8")
+    monkeypatch.setattr(aggregate, "ROOT", tmp_path)
+    monkeypatch.setattr(aggregate, "game_skills", dict)
+    data = tmp_path / "data"
+    _tweak_dataset(data)
+    assert aggregate.main(["--data", str(data), "--check"]) == 1
+    assert aggregate.main(["--data", str(data)]) == 0
+    text = doc.read_text(encoding="utf-8")
+    assert "| Core parking | off |" in text and text.count("frametrace:tweak-data") == 2
+    pattern = aggregate.TWEAK_BLOCK
+    assert text.replace(pattern.search(text).group(0), "") == original.replace(
+        pattern.search(original).group(0), ""
+    )  # nothing outside the markers changed
+    assert aggregate.main(["--data", str(data), "--check"]) == 0
+
+
+def test_the_tweak_data_doc_has_the_markers_and_an_empty_dataset_reads_plainly():
+    assert aggregate.TWEAK_BLOCK.search((ROOT / "docs" / "tweak-data.md").read_text("utf-8"))
+    text = aggregate.tweak_table([], 2, [], "")
+    assert "No quick tests shared yet (2 with a drifting baseline left out)." in text
+    assert "No game benchmarks of a single tweak" in text

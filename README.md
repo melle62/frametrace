@@ -128,11 +128,13 @@ unbundle, measure against a baseline, move to a group) and to rename it, set it 
 its folder, copy its report
 or delete it. Deleted captures go to the Recycle Bin.
 
-**Sharing (optional).** On first start the window asks whether to share your captures and
-comparisons with the open [Frametrace dataset](https://github.com/melle62/frametrace-data). It
-sends the measurements, the game and its settings, and your hardware, never names, account IDs,
-file paths or the other apps you had open. The reliable runs end up as **Community data** in the
-game skills, so the AI can see what a setting costs on hardware like yours. Turn it off or
+**Sharing (optional).** On first start the window asks whether to share your captures,
+comparisons and system tests with the open
+[Frametrace dataset](https://github.com/melle62/frametrace-data). It sends the measurements, the
+game and its settings, and your hardware, never names, account IDs, file paths or the other apps
+you had open. The reliable runs end up as **Community data** in the game skills, so the AI can
+see what a setting costs on hardware like yours, and system tests in
+[docs/tweak-data.md](docs/tweak-data.md), for the tweak presets. Turn it off or
 delete what you shared at any time from the left rail. Details: [PRIVACY.md](PRIVACY.md) and
 [docs/data.md](docs/data.md).
 
@@ -154,7 +156,17 @@ the screen, above the taskbar.
 Command line: `python -m frametrace report capture.csv` analyzes an existing PresentMon CSV,
 and `python -m frametrace compare before after` compares two saved captures. Both take
 `--goal avg_fps|lows|latency|stutter|target` and `--target 144`.
-`python -m frametrace share-preview <capture folder>` prints exactly what sharing would send.
+`python -m frametrace share-preview <capture folder>` prints exactly what sharing would send
+(give it a system test's `.json` file for that).
+`python -m frametrace tweaks` lists the system tweaks and their state;
+`python -m frametrace systest` runs the quick system test (timers, wake-up delay, a frame loop).
+
+**System tweaks.** The top bar's System tweaks button lists Windows settings guides recommend
+for games (power plan, core parking, timers, HAGS, memory compression and more), each with a
+switch, what it changes and what it costs. Frametrace saves what was there before it changes
+anything, and Restore puts exactly that back. Presets apply the tweaks that measured better
+together for a goal in one go, and put them back in one go. No tweak turns off a security
+protection, and nothing touches the network.
 
 For PresentMon details (CSV formats, permissions, anti-cheat), see
 [docs/presentmon.md](docs/presentmon.md).
@@ -182,6 +194,9 @@ frametrace/          core package, game-agnostic (no game-specific code, ever)
   download.py        PresentMon download with hash check
   share.py           opt-in sharing: what's sent (and scrubbed), upload, delete
   quality.py         how far a shared capture, comparison or contributor can be trusted
+  tweaks.py          system tweaks: what each changes, exact snapshot and restore
+  testqueue.py       the test queue that measures tweaks for presets
+  systest.py         the quick system test: timers, wake-up delay, a steady frame loop
   assets/            window icon; fonts/: IBM Plex Sans and Mono (SIL OFL 1.1)
 design/              the Frametrace design system (hue skill: tokens, components, previews)
 skills/              AI skills: a general one, one per tested game (CS2), the template
@@ -211,6 +226,9 @@ bin/                 PresentMon goes here (not committed)
 - [ ] Skills tested with real reports in several AIs
 - [x] Opt-in data collection: the [dataset](https://github.com/melle62/frametrace-data), quality
   scoring, community data in the game skills ([docs/data.md](docs/data.md))
+- [x] System tweaks with exact restore ([docs](docs/project/system-tweaks.md))
+- [ ] Tweak presets, from benchmarks of every tweak
+- [ ] Community data on system tweaks
 - [ ] Packaged `.exe` release
 
 ## Design

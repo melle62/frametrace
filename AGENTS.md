@@ -26,9 +26,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 
 ## 2. Current state (2026-11-30)
 
-- `main` has PR #35 (merged 2026-11-30). `pytest` on Linux: 166 pass, 12 skip (Tk and
-  Windows-only); with a display (`xvfb-run`) 177 pass, 1 skip; on the dev PC's Python 3.15
-  177 pass, 1 skip.
+- `main` has PR #41 (merged 2026-12-01). `pytest` on Linux: 171 pass, 15 skip (Tk and
+  Windows-only); with a display (`xvfb-run`, Python with Tk) 180 pass, 1 skip (PR #38); on
+  the dev PC's Python 3.15 177 pass, 1 skip (before PR #36).
 - The captures list (`feed.py`): one row per run, named after what changed from the row
   before, measured against a base; each game has a profile page. Checked on Windows by Cursor
   (2026-11-27, PR #8): the right-click menus and the real CS2 list (no separate `CS2.EXE`
@@ -103,6 +103,14 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 - The Summary page reads as one column: verdict with the split bar and each part's busy time,
   readouts under FRAME RATE / LATENCY legends, a bundle's runs, the scope with its hitches line,
   then the checks. The Details panel is gone (its numbers sit next to what they explain).
+- Contributor ID (since 2026-12-01): the rail's foot shows it under Sharing, with sharing on or
+  off: the first 16 hex characters of SHA-256(`frametrace-contributor:` + install ID)
+  (`share.public_key`), which the inbox now uses as the key too (`common.ts`, a test keeps them
+  equal), so showing it asks nothing of the server. The install ID is made at first start and
+  never shown (it deletes the data). A click copies the ID and opens `contributors/<ID>.md` on
+  the dataset's data branch, or the contributors list when nothing was sent under it. The old,
+  salted keys move to the new ones on an install's next share (`renames`; the export moves the
+  files). Seen in `tools/window_shots.py` on Linux; not checked on the dev PC yet.
 - Live services: a Supabase inbox (project `frametrace`, eu-north-1) receives opt-in shared
   captures; a daily export publishes them to `melle62/frametrace-data`, started at 02:23 UTC
   by the inbox's pg_cron (GitHub ran its own schedules 8-11 hours late). When the export has
@@ -110,6 +118,38 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   Bots' daily chain, and starts the aggregate workflow, which opens a PR that updates the game
   skills' community-data tables (`docs/data.md`, "The daily release").
 - Skills: `frametrace` (general, runs game studies) and `frametrace-cs2` (tested on one PC).
+- System tweaks (since 2026-12-01, `docs/project/system-tweaks.md`): the top bar's System
+  tweaks button opens a page with 22 Windows settings in six groups (`tweaks.CATALOG`; 19 more
+  taken out in the safety review sit in `tweaks.RETIRED`, restore only), a switch each, Restore
+  and Restore all. Under the groups: per-game tweaks for the captured games
+  (`tweaks.GAME_TWEAKS`, bound to an exe: `game_fso@<exe>`), and on Windows 11 a pointer to the
+  Do Not Disturb game rule; above them, on a two-CCD X3D CPU, a read-only X3D check
+  (`tweaks.x3d_check`). A tweak gated for this PC's hardware (`tweaks.GATES`: two-CCD X3D, laptop,
+  Intel hybrid on Windows 10, RAM, hard disk, Windows build) reads "not for this PC" and has
+  no switch; presets never apply one. Frametrace saves exactly what was there before it changes a
+  setting (`%APPDATA%\Frametrace\tweaks.json`, plus `restore-tweaks.cmd` beside it) and
+  Restore writes that back. Not elevated, HKCU tweaks switch in the window and the rest
+  run through the elevated helper (one UAC prompt, `--store` the user's `tweaks.json`).
+  Every capture records every tweak's state (`system.tweaks`), so runs are named after a
+  tweak's change; `quality` keeps tweak pairs out of baselines and in-game costs
+  (`Pair.tweak_changes`, `usable_for_tweaks`). Presets (`tweaks.PRESETS`, shipped empty) apply
+  several tweaks in one go for a goal; they are filled from Melvin's benchmarks
+  (`docs/project/system-tweaks.md`, "Presets"). The test queue (`testqueue.py`, saved in
+  `queue.json`) is Melvin's, shown only with `"test_queue": true` in settings.json: a
+  baseline, each ticked tweak switched, measured and put back, then the baseline again; it
+  survives a restart of Windows (Restart now reopens Frametrace through RunOnce). Two modes:
+  Quick test (default: `systest.py`, Frametrace's own 12 s test of Sleep(1), timer wake-up
+  delay and a 240 Hz frame loop, in its own process, unattended; results saved to
+  `Documents\Frametrace\system-tests\`) and Benchmark (he records N runs per step; they land
+  under one baseline and the baseline page ranks them). Each finished tweak's result stays on
+  its row (`testqueue.remember`, `%APPDATA%\Frametrace\tweak-results.json`). Tested on Linux with a fake Windows
+  and on CI's Windows with a test key; not checked on the dev PC yet.
+- Sharing system tests (the PR after #44; nothing deployed until Melvin approves): with sharing
+  on, a finished quick test goes to the inbox as kind `systest` (`share.systest_bundle`,
+  consent version 2, PRIVACY.md "A system test"); the inbox needs migration
+  `20261201000002_frametrace_systest.sql` and the new `share` function, the dataset's export
+  writes `systests/<cpu>/...` (a melle62/frametrace-data PR), and `tools/aggregate.py` fills
+  `docs/tweak-data.md` from them and from game pairs in which one tweak changed.
 - The team's docs live in `docs/project/` (moved from the claude.ai Project, which syncs the
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
 - Extensions (PR #49, 2026-12-02; `docs/extensions.md`): add-ons in their
@@ -144,15 +184,16 @@ CI, the tests and the PR template check most of these. Breaking one means the PR
    through `result.json.tmp` and `os.replace`.
 6. **Generated files are never edited by hand:** `frametrace/skill_index.py` and the shared-rules
    copies in game skills (`python tools/sync_skills.py`), the `frametrace:community-data`
-   tables (`tools/aggregate.py`), README images (`tools/window_shots.py`, `tools/brand.py`).
+   tables and `docs/tweak-data.md`'s `frametrace:tweak-data` block (`tools/aggregate.py`),
+   README images (`tools/window_shots.py`, `tools/brand.py`).
 7. **The answer templates** `report.REPORT_ANSWER` and `report.COMPARE_ANSWER` must equal the
    templates in `skills/frametrace/SKILL.md`, every line under 56 characters
    (`tests/test_skills.py`).
 8. **Privacy.** Settings readers drop keys that look like accounts, IDs, tokens or e-mail, and
    values with paths, `@` or over 60 characters; user folders become `%USERPROFILE%`. Changing
-   what sharing sends means: the field in `share.capture_bundle()` or `comparison_bundle()`
-   with a test, a line in `PRIVACY.md`, and `share.CONSENT_VERSION` raised if people would want
-   to know first. Never commit keys, tokens or `.env` files.
+   what sharing sends means: the field in `share.capture_bundle()`, `comparison_bundle()` or
+   `systest_bundle()` with a test, a line in `PRIVACY.md`, and `share.CONSENT_VERSION` raised
+   if people would want to know first. Never commit keys, tokens or `.env` files.
 9. **Only Melvin merges to `main`.** Work on a branch, open a PR, run `pytest` and
    `ruff check .` first.
 
@@ -170,6 +211,11 @@ Melvin's standing decisions (follow them, don't re-argue them):
 - The goal stays out of the captures rail: it shapes the report for the AI, not the benchmark.
 - Users will keep Discord running: recommend Discord settings that cut its cost, each one
   benchmarked first, instead of telling them to quit it.
+- System tweaks (2026-12-01): never a tweak that turns off a security protection (CPU
+  mitigations, VBS or memory integrity, Defender, SEHOP, kernel patches), and no network
+  tweaks until Frametrace can measure the network. Every tweak restores exactly what was there;
+  one that can't isn't added. `tests/test_tweaks.py` checks the catalog. Users don't benchmark
+  each tweak: they get presets built from Melvin's queue runs; the queue stays his.
 - Every PR ends "ready for Melvin" with its docs up to date; smaller improvements are done in
   the loop, never left as "optional" for him. He comments or merges (section 9).
 
@@ -187,7 +233,11 @@ python -m frametrace                # the window (or Frametrace.bat)
 python -m frametrace report CAPTURE.csv --goal lows
 python -m frametrace compare A B --goal target --target 144
 python -m frametrace inspect CAPTURE.csv
-python -m frametrace share-preview CAPTURE_FOLDER
+python -m frametrace share-preview CAPTURE_FOLDER   # or a system test's .json file
+python -m frametrace tweaks         # every system tweak and its state; on|off|restore ID...
+python -m frametrace tweaks restore --all   # put back everything Frametrace changed
+python -m frametrace systest        # the quick system test (Windows): timers, wake-up, frame loop
+python tools/registry_reads.py --all  # which Windows files name the retired tweaks' values
 python -m frametrace ext list       # extensions: install FOLDER, remove ID, run ID [ARGS...]
 
 python tools/sync_skills.py         # after editing the shared rules or a skill's process names
@@ -226,11 +276,13 @@ comparisons → `summary` words the window → `gui` shows it.
 | `game.py`, `gamesettings.py` | game name (Steam manifest, exe version, title), engine, settings readers |
 | `sysinfo.py` | CPU, GPU, RAM vs kit, BIOS, displays, power plan, Game Mode, HAGS, memory integrity |
 | `share.py`, `quality.py` | opt-in sharing (scrubbing, upload, delete); trust scores |
+| `tweaks.py`, `testqueue.py`, `systest.py` | system tweaks: catalog, exact snapshot and restore, elevation; the test queue; the quick system test |
 | `skill_index.py` | generated: process name → game skill, for the report's `Skill:` line |
 
 Elsewhere: `skills/` (AI skills), `design/frametrace-design/` (design system), `server/supabase/`
 (inbox: migrations and edge functions), `tools/` (setup, probe, sync, aggregate, images),
 `docs/presentmon.md` (PresentMon findings, thresholds), `docs/data.md` (data pipeline),
+`docs/tweak-data.md` (generated: what the dataset says about each tweak),
 `docs/extensions.md` (the extension API).
 
 Numbers to know: compare noise bands (from two identical CS2 runs) are 1% for average and
@@ -336,14 +388,18 @@ order:
    on the Workshop map (its README's "First runs" list).
 2. Labels, groups and delete to the Recycle Bin (`SHFileOperationW`) on Windows; the
    `TextDialog` title bar.
-3. The window on real hardware: Compare with real captures, the sharing foot row. (Light mode,
-   125% and 150% and every view were checked with real Plex on 2026-11-30, design audit stage
-   5; light mode by eye is still Melvin's.)
+3. The window on real hardware: Compare with real captures, the sharing foot row and its
+   Contributor ID link (hover, focus ring, click). (Light mode, 125% and 150% and every view
+   were checked with real Plex on 2026-11-30, design audit stage 5; light mode by eye is still
+   Melvin's.)
 4. Settings readers on a real Unreal game and a real Unity game installed on the PC: find the
    files, compare with what Frametrace reads, fix the reader (per engine, not per game).
 5. CH2 drawn under CH1 on GPU-limited captures (check by toggling CH1 off).
 6. HAGS state through D3DKMT (ctypes), since its registry value is missing on the dev PC.
-7. Later: package as an `.exe` with PyInstaller (PresentMon, its notices, fonts, icon).
+7. System tweaks on the dev PC (`docs/project/system-tweaks.md`, "Not checked on Windows"):
+   switch and restore one tweak of each kind, elevated and not; the UAC helper; the restore
+   script; the page at 125% and 150%; then a whole test queue with a restart tweak.
+8. Later: package as an `.exe` with PyInstaller (PresentMon, its notices, fonts, icon).
 
 **Claude:** the Windows queue above; review the Skills Bot's PRs; game studies for DayZ and
 Forza Horizon 6 with the general skill (Melvin does the runs); next engine readers (ForzaTech

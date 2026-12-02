@@ -403,6 +403,16 @@ components:
     columns: "one grid for header and rows, so columns line up; SETUP and the bar share the spare width, the bar a third at 64-320px"
     narrow: "under 720px of page a row is two lines: the name, then silk + mono value pairs with the change and lamp"
     justified_by: "A tuning session is one question: which change helped. The page answers it in one table, measured against the reference the user chose."
+  tweaks_page:
+    source: "derived"
+    order: "header (System tweaks, how many Windows settings, how many Frametrace changed), presets when there are any, the test queue panel (only with the test_queue setting), a banner when a tweak waits for a restart or a switch failed, the X3D check (only on a two-CCD X3D CPU), one panel per group (Power, Timers, Scheduling, Graphics, Memory, Background), the per-game panel (when a capture recorded its game's exe), the Windows Settings panel (Windows 11), then Restore all with how restoring works"
+    x3d_check: "a panel, silk X3D CHECK, right: N of 4 hold in mono {text3}; one sentence {text2} saying what it is and that Frametrace doesn't change it; then a row per check: a lamp (success when it holds, warning when it doesn't, idle when Windows didn't say) and one sentence {text1} on what was found and, when it doesn't hold, what to do. Read-only: no toggle"
+    per_game: "a panel, silk PER GAME, right: N games in mono {text3}; one sentence {text2}; per captured game (newest first, at most six), after a 1px {border} rule: its name {text1}, its exe path in mono {text3} (wraps), then a tweak row for each per-game tweak (the same row as the groups, never a queue checkbox)"
+    windows_settings: "a panel, silk IN WINDOWS SETTINGS; a row per setting Frametrace points to instead of switching: what to set and why Frametrace doesn't switch it {text2}, and Open Settings (small ghost) on the right"
+    presets: "a panel, silk PRESETS; a row per preset: its name {text1}, on or partly on in mono {text3}, its goal as a silk tag on the right, Apply (small secondary) and Restore (small ghost, when Frametrace switched any of its tweaks); under it its tweaks {text2}, then what was measured {text3}"
+    row: "a checkbox (ticked for the queue; only with the test_queue setting), the toggle, the tweak's name {text1} with its state in mono {text3} when it isn't plain on or off (custom, restart pending, unknown, not on this PC), silk RESTART and UNDOCUMENTED tags on the right, a ghost Restore beside the row when Frametrace changed it; under it what it changes {text2}, then, for a tweak not for this PC (no toggle, an empty cell of its size, the state reads not for this PC), why in one line {text2}, then what guides say it does and what it costs {text3}, then once tested when, how and what moved {text2}"
+    queue: "idle: how the queue works, test with (a segmented Quick test / Benchmark), runs each (a segmented 2 / 3 / 5), the benchmark tag (Benchmark only), the count ticked, Start queue (secondary); running: a lamp and one sentence saying what to do now, why the last run didn't count, every step with a lamp (done {success}, now {text3}, to come {text4}) and its runs in mono, then Restart now (when Windows must restart) and Stop queue; a finished quick test: each tweak with a lamp (better {success}, worse {error}, mixed {warning}, no clear change {text4}), its label {text1} and what moved {text2}, the drift line {text3}, then Copy results, Open folder, Close"
+    justified_by: "A tweak is a setting change like any other: switched with the same neutral toggle, measured with the same bundles and baseline, and ranked on the baseline page. Nothing about it is a signal, so nothing on the page is yellow."
   modal:
     source: "derived"
     width: 440
@@ -514,7 +524,7 @@ components:
   top_bar:
     source: "derived"
     height: 52
-    layout: "wordmark left, the status lamp and its word, the hotkey hint; right: the Dark / Light switch, then the primary button"
+    layout: "wordmark left, the status lamp and its word, the hotkey hint; right: the System tweaks ghost button, the Dark / Light switch, then the primary button"
     recording_line: "2px {text1} along the bar's bottom, filling as elapsed over length (a fixed-length capture only: a manual one has no end)"
   wordmark:
     source: "derived"

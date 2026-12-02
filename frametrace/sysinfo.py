@@ -95,6 +95,7 @@ class SystemInfo:
     hags: bool | None = None
     memory_integrity: bool | None = None
     windowed_optimizations: bool | None = None
+    tweaks: dict[str, str] | None = None  # tweak id -> on/off/custom/unknown/pending/n/a
     errors: list[str] = field(default_factory=list)
 
     @property
@@ -263,7 +264,8 @@ def _reg(root, path: str, name: str):
 
 
 def collect_settings(info: SystemInfo) -> None:
-    """Fast, changeable settings: OS build, power plan, Game Mode, HAGS, windowed optimizations."""
+    """Fast, changeable settings: OS build, power plan, Game Mode, HAGS, windowed optimizations
+    and every system tweak's state (tweaks.py)."""
     import winreg
 
     nt = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion"
@@ -293,6 +295,13 @@ def collect_settings(info: SystemInfo) -> None:
         info.power_plan = parse_powercfg(_run(["powercfg", "/getactivescheme"], timeout=10))
     except (OSError, subprocess.SubprocessError) as e:
         info.errors.append(f"power plan: {e}")
+
+    from frametrace import tweaks
+
+    try:
+        info.tweaks = tweaks.probe()
+    except (OSError, subprocess.SubprocessError, tweaks.TweakError) as e:
+        info.errors.append(f"tweaks: {e}")
 
     try:
         info.displays = list_displays()
