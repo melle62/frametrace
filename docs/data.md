@@ -49,7 +49,7 @@ Frametrace window ── share ──▶ inbox (Supabase, Stockholm)
   Steam IDs and `userdata\<id>` → `<account>`). Labels, groups, benchmark tags (`user.benchmark`, the scene the user named), `user.bundle` (the bundle the user dragged a run
   into in the captures list), `user.baseline` (the baseline the user measured the run against:
   the folder name of one of the baseline's runs, a capture ID) and `user.advice` ("Changes suggested by" in Compare) are kept. A run an extension recorded also carries
-  `capture.extension`, `capture.window_s`, `capture.measured_s` and `sections` (`docs/extensions.md`), kept as they are. `filtered_csv()` keeps the header and the rows of the
+  `capture.extension`, `capture.window_s`, `capture.measured_s`, `sections` and, when the game printed its own report, `game_report` (`docs/extensions.md`), kept as they are (strings scrubbed like the rest). `filtered_csv()` keeps the header and the rows of the
   game's process ID, gzipped, at most 50 MB. `system.tweaks` (each system tweak's state:
   on, off, custom, unknown, pending or n/a, since 2026-12-01; plus `game_fso` and `game_gpu`,
   the captured game's own per-game tweaks, without its path) goes with the rest of `system`.

@@ -21,9 +21,11 @@ from __future__ import annotations
 import datetime as dt
 import json
 import logging
+import math
 import os
 import re
 import shutil
+import statistics
 import subprocess
 import threading
 import time
@@ -109,12 +111,14 @@ class Recorder:
         self.on_event = on_event
         self.root = root or DEFAULT_ROOT
         self.system_provider = system_provider or (lambda: sysinfo.collect())
-        self.state = "idle"  # idle | recording | analyzing
+        self.state = "idle"  # idle | recording | halted | analyzing
         self._lock = threading.Lock()
         self._proc: subprocess.Popen | None = None
         self._log_file = None
         self._timer: threading.Timer | None = None
         self._started_at = 0.0
+        self._duration = 0.0
+        self._stop_method = ""
         self._ctx: dict = {}
 
     # --- control ---------------------------------------------------------------------------
@@ -184,31 +188,54 @@ class Recorder:
             },
         )
 
-    def stop(self, window: Window | None = None) -> None:
-        """End the recording and analyze it. A marked recording can pass the window to keep."""
+    def stop(self, window: Window | None = None, game_report: dict | None = None) -> None:
+        """End the recording and analyze it. A marked recording can pass the window to keep and
+        the game's own report on the same run (see _game_report). Also analyzes a halted one."""
         with self._lock:
-            if self.state != "recording":
+            if self.state not in ("recording", "halted"):
                 return
+            halted = self.state == "halted"
             self.state = "analyzing"
             self._ctx["window"] = window
+            self._ctx["game_report"] = game_report
             if self._timer:
                 self._timer.cancel()
                 self._timer = None
-            duration = time.monotonic() - self._started_at
+            duration = self._duration if halted else time.monotonic() - self._started_at
         self.on_event("stopping", {})
-        threading.Thread(target=self._finish, args=(duration,), daemon=True).start()
+        threading.Thread(target=self._finish, args=(duration, halted), daemon=True).start()
+
+    def halt(self) -> bool:
+        """Stop PresentMon now and keep what it recorded for stop() to analyze later. An
+        extension halts each run as it ends and analyzes them once the game has closed, so the
+        analysis never takes CPU time from a run being measured. False if it wasn't recording."""
+        with self._lock:
+            if self.state != "recording":
+                return False
+            self.state = "halted"
+            if self._timer:
+                self._timer.cancel()
+                self._timer = None
+            self._duration = time.monotonic() - self._started_at
+        self._stop_method = self._stop_presentmon()
+        self._close_log()
+        with self._lock:
+            self._proc = None
+        return True
 
     def cancel(self) -> None:
         """End the recording without analyzing it and delete its folder (a failed run)."""
         with self._lock:
-            if self.state != "recording":
+            if self.state not in ("recording", "halted"):
                 return
+            halted = self.state == "halted"
             self.state = "analyzing"
             if self._timer:
                 self._timer.cancel()
                 self._timer = None
         try:
-            self._stop_presentmon()
+            if not halted:
+                self._stop_presentmon()
             self._close_log()
             shutil.rmtree(self._ctx["folder"], ignore_errors=True)
         finally:
@@ -256,8 +283,8 @@ class Recorder:
             proc.wait(timeout=5)
             return "killed (CSV may be incomplete)"
 
-    def _finish(self, duration: float) -> None:
-        stop_method = self._stop_presentmon()
+    def _finish(self, duration: float, halted: bool = False) -> None:
+        stop_method = self._stop_method if halted else self._stop_presentmon()
         self._close_log()
         ctx = self._ctx
         try:
@@ -317,6 +344,7 @@ class Recorder:
             ]
         sections: list[dict] | None = None
         span: tuple[float, float] | None = None
+        game_report = _game_report(main, ctx.get("game_report"), origin_s)
         if window is not None and origin_s is not None:
             main, span, sections = _cut(main, window, origin_s, target.name)
             analysis = analyze.analyze(main, target.name, target.pid, skip_start_s=0)
@@ -356,6 +384,8 @@ class Recorder:
                 log.exception("could not read the game's tweaks")
         if sections:
             result["sections"] = sections
+        if game_report:
+            result["game_report"] = game_report
         tag = (settings.benchmark or "").strip()[:80]
         if tag:  # the scene the user named before the run; the list keeps one base per tag
             result["user"] = {**(result.get("user") or {}), "benchmark": tag}
@@ -435,6 +465,69 @@ def _cut(
     if len(measured) < 2:
         raise CaptureError(f"No frames of {app} between the run's start and end marks.")
     return measured, (start, end), sections
+
+
+GAME_REPORT_ROWS = 64  # timings kept from a game's own report
+
+
+def _game_report(rows: list[dict], report: dict | None, origin_s: float | None) -> dict | None:
+    """A game's own report on the run (CS2's VProf summary, say), as an extension read it, and
+    PresentMon's numbers over the same seconds, so the two can be compared like for like.
+
+    report: "source" (what produced it), "span" ([start, end] on the capture clock: the seconds
+    the game's report covers), numbers such as "avg_fps", "p1_fps", "frames", and "timings": a
+    list of {"name": ..., <number fields>}. Kept: short strings, finite numbers, at most
+    GAME_REPORT_ROWS timings; anything else is dropped. Without a span, or a span the recording
+    doesn't cover, there is no PresentMon side."""
+    if not isinstance(report, dict):
+        return None
+
+    def clean(d: dict) -> dict:
+        out = {}
+        for k, v in d.items():
+            if not isinstance(k, str) or len(k) > 40 or k in ("span", "timings", "presentmon"):
+                continue
+            if isinstance(v, bool):
+                continue
+            if isinstance(v, (int, float)) and math.isfinite(v):
+                out[k] = round(v, 4) if isinstance(v, float) else v
+            elif isinstance(v, str) and len(v) <= 80:
+                out[k] = v
+        return out
+
+    out = clean(report)
+    timings = report.get("timings")
+    if isinstance(timings, list):
+        rows_out = [clean(t) for t in timings[:GAME_REPORT_ROWS] if isinstance(t, dict)]
+        out["timings"] = [t for t in rows_out if isinstance(t.get("name"), str)]
+    span = report.get("span")
+    if (
+        origin_s is not None
+        and isinstance(span, (list, tuple))
+        and len(span) == 2
+        and all(isinstance(x, (int, float)) for x in span)
+        and span[1] > span[0]
+    ):
+        a, b = span[0] - origin_s, span[1] - origin_s
+        out["span_s"] = [round(a, 3), round(b, 3)]  # where it sits in presentmon.csv, seconds
+        ft = sorted(
+            r["ms_between_presents"]
+            for r in rows
+            if r.get("time_s") is not None
+            and a <= r["time_s"] <= b
+            and r.get("ms_between_presents")
+            and r["ms_between_presents"] > 0
+        )
+        times = [r["time_s"] for r in rows if r.get("time_s") is not None]
+        covered = bool(times) and min(times) <= a + 1.0 and max(times) >= b - 1.0
+        if len(ft) >= 100:
+            out["presentmon"] = {
+                "frames": len(ft),
+                "avg_fps": round(1000 / statistics.fmean(ft), 2),
+                "p1_fps": round(1000 / analyze.quantile(ft, 0.99), 2),
+                "covers_span": covered,  # False: the recording started late or ended early
+            }
+    return out if out else None
 
 
 def identify_game(
