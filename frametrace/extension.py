@@ -97,6 +97,7 @@ class Manifest:
     license: str = ""  # empty while extensions are free
     min_frametrace: str = ""
     api: int = API_VERSION
+    options: list[dict] = field(default_factory=list)  # what the window asks before a run
 
     @classmethod
     def read(cls, folder: Path) -> Manifest:
@@ -126,7 +127,76 @@ class Manifest:
             )
         if m.min_frametrace and _version(__version__) < _version(m.min_frametrace):
             raise ExtensionError(f"{m.name} needs Frametrace {m.min_frametrace} or later")
+        m.options = _options(m.options, path)
         return m
+
+
+OPTION_KINDS = ("int", "choice", "text", "flag")
+
+
+def _options(raw, path: Path) -> list[dict]:
+    """A manifest's "options": the fields the window shows before a run, each turned into
+    command-line arguments for run(host, argv) (argv_for). Each one: "arg" (an option such as
+    "--runs"), "label", "kind" (int, choice, text or flag), "default", and for int "min"/"max",
+    for choice "choices": [{"label": ..., "value": "1" or null (left out)}], an optional "help"."""
+    if raw in (None, []):
+        return []
+    if not isinstance(raw, list):
+        raise ExtensionError(f"{path}: options is a list")
+    out = []
+    for o in raw:
+        if not isinstance(o, dict):
+            raise ExtensionError(f"{path}: each option is an object")
+        arg, kind = o.get("arg"), o.get("kind")
+        if not isinstance(arg, str) or not re.fullmatch(r"--[a-z0-9][a-z0-9-]*", arg):
+            raise ExtensionError(f"{path}: option arg {arg!r} is like --runs")
+        if kind not in OPTION_KINDS:
+            raise ExtensionError(f"{path}: option {arg} kind is one of {', '.join(OPTION_KINDS)}")
+        if not isinstance(o.get("label"), str) or not o["label"]:
+            raise ExtensionError(f"{path}: option {arg} needs a label")
+        if kind == "choice":
+            choices = o.get("choices")
+            if not isinstance(choices, list) or not choices or not all(
+                isinstance(c, dict) and isinstance(c.get("label"), str)
+                and (c.get("value") is None or isinstance(c.get("value"), str))
+                for c in choices
+            ):  # fmt: skip
+                raise ExtensionError(f"{path}: option {arg} needs choices with a label and value")
+        if kind == "int":
+            for k in ("default", "min", "max"):
+                if o.get(k) is not None and (isinstance(o[k], bool) or not isinstance(o[k], int)):
+                    raise ExtensionError(f"{path}: option {arg} {k} is a whole number")
+        out.append(dict(o))
+    return out
+
+
+def argv_for(options: list[dict], values: dict[str, object]) -> list[str]:
+    """The arguments for run(host, argv) from the window's fields: values by "arg", the option's
+    default where there's none. An int is kept within min and max; a choice whose value is null,
+    an empty text and a flag that's off are left out."""
+    argv: list[str] = []
+    for o in options:
+        arg, kind = o["arg"], o["kind"]
+        v = values.get(arg, o.get("default"))
+        if kind == "int":
+            try:
+                n = int(v)  # type: ignore[arg-type]
+            except (TypeError, ValueError):
+                n = o.get("default")
+                if n is None:
+                    continue
+            n = max(o.get("min", n), min(o.get("max", n), n))
+            argv += [arg, str(n)]
+        elif kind == "choice":
+            if v is not None and v != "":
+                argv += [arg, str(v)]
+        elif kind == "text":
+            text = str(v or "").strip()
+            if text:
+                argv += [arg, text]
+        elif v:  # flag
+            argv.append(arg)
+    return argv
 
 
 @dataclass
@@ -209,7 +279,8 @@ def load(inst: Installed) -> ModuleType:
 
 def run(ext_id: str, argv: list[str], say: Callable[[str], None] = print, **host_args) -> int:
     """Run an installed extension to the end. Files it backed up are put back afterwards, and
-    before it starts if an earlier run stopped without doing so."""
+    before it starts if an earlier run stopped without doing so. host_args go to Host: the
+    window passes stopping (an Event it sets for Stop) and its captures_root."""
     inst = find(ext_id, host_args.pop("root", None))
     module = load(inst)
     host = Host(inst.manifest, say=say, **host_args)
@@ -395,11 +466,12 @@ class Host:
         data_root: Path | None = None,
         captures_root: Path | None = None,
         presentmon_path: str | None = None,
+        stopping: threading.Event | None = None,
     ):
         self.manifest = manifest
         self.data_dir = (data_root or DATA_ROOT) / manifest.id
         self.captures_root = captures_root or capture.DEFAULT_ROOT
-        self.stopping = threading.Event()
+        self.stopping = stopping or threading.Event()
         self._say = say
         self._presentmon_path = presentmon_path
         self._lock = threading.Lock()
