@@ -201,6 +201,8 @@ class App:
         self.note_job: str | None = None
         self.poll_job: str | None = None
         self.closed = False
+        self.captures_sig: tuple = ()  # capture.captures_signature at the last refresh
+        self.captures_checked = 0.0  # time.monotonic() of the last look at the folder
         self.pm_status = ("idle", "PresentMon", "checking")
         self.trace_status = ("idle", "Trace access", "checking")
         self.sharer = share.Sharer()
@@ -4996,6 +4998,8 @@ class App:
         return s.trace_folder if s else folder
 
     def refresh_history(self, select_first=False, select: Path | None = None) -> None:
+        self.captures_sig = capture.captures_signature(self.captures_root)
+        self.captures_checked = time.monotonic()
         self.captures = [
             (f, r)
             for f, r in capture.list_captures(self.captures_root)
@@ -5475,7 +5479,22 @@ class App:
         if self.recorder and self.recorder.state == "recording":
             self.set_status()
             self.update_recording()
+        self.watch_captures()
         self.poll_job = self.root.after(100, self.poll)
+
+    CAPTURES_CHECK_S = 2.0  # how often the captures folder is looked at
+
+    def watch_captures(self) -> None:
+        """Show runs saved outside this window (an extension's, from the command line) and
+        changes to saved ones, within a couple of seconds and without moving the selection."""
+        now = time.monotonic()
+        if now - self.captures_checked < self.CAPTURES_CHECK_S:
+            return
+        self.captures_checked = now
+        if self.recorder and self.recorder.state != "idle":
+            return  # this window's own capture refreshes the list when it's saved
+        if capture.captures_signature(self.captures_root) != self.captures_sig:
+            self.refresh_history()
 
     def handle(self, kind: str, p: dict) -> None:
         if kind == "hotkey":

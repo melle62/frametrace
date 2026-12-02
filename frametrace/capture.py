@@ -540,6 +540,27 @@ def identify_game(
     return info, gamesettings.read(info)
 
 
+def captures_signature(root: Path | None = None) -> tuple:
+    """What changes when a capture is saved, removed or its result.json rewritten (a label, a
+    bundle): every folder with its result.json's change time. Cheap enough to check every few
+    seconds, so runs another process saved (an extension run from the command line) show up."""
+    root = root or DEFAULT_ROOT
+    out = []
+    try:
+        with os.scandir(root) as it:
+            for entry in it:
+                if not entry.is_dir():
+                    continue
+                try:
+                    st = os.stat(os.path.join(entry.path, "result.json"))
+                except OSError:
+                    continue
+                out.append((entry.name, st.st_mtime_ns, st.st_size))
+    except OSError:
+        return ()
+    return tuple(sorted(out))
+
+
 def list_captures(root: Path | None = None) -> list[tuple[Path, dict]]:
     """Saved captures, newest first."""
     root = root or DEFAULT_ROOT
