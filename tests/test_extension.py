@@ -419,3 +419,17 @@ def test_tasklist_output_in_the_console_code_page_is_read(monkeypatch):
     assert extension._pids(out, "CS2.EXE") == [18312, 20]
     assert extension._pids(out, "steam.exe") == []
     assert extension._quiet(["no-such-command-anywhere"]) == ""
+
+
+def test_foreground_is_the_front_window_s_image_name(dirs, monkeypatch):
+    from frametrace import process
+
+    host = Host(Manifest(**MANIFEST), say=lambda _: None)
+    fg = process.ForegroundProcess(pid=7, exe=r"C:\Games\game\bin\win64\cs2.exe", window_title="")
+    monkeypatch.setattr(process, "get_foreground_process", lambda: fg)
+    assert host.foreground() == "cs2.exe"
+    monkeypatch.setattr(process, "get_foreground_process", lambda: None)
+    assert host.foreground() is None
+    blind = process.ForegroundProcess(pid=7, exe=None, window_title="")  # a protected process
+    monkeypatch.setattr(process, "get_foreground_process", lambda: blind)
+    assert host.foreground() is None

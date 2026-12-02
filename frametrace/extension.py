@@ -9,7 +9,7 @@ own settings) in %APPDATA%\\Frametrace\\extension-data\\<id>.
 The Host, API version 1:
 
     processes   running(name), wait_for(name), close(name): a normal window close, never the
-                game's memory, never a forced kill
+                game's memory, never a forced kill; foreground(): which program is in front
     Steam       steam_root(), steam_app_dir(appid), steam_launch(appid, args)
     files       backup(path), edit_keyvalues(path, changes), restore(): a file is backed up before
                 it's changed and put back when the run ends, or on the next run after a crash
@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 
-from frametrace import __version__, capture, clock, game, goals, presentmon
+from frametrace import __version__, capture, clock, game, goals, presentmon, process
 from frametrace.capture import Section, Window
 
 __all__ = [
@@ -433,6 +433,13 @@ class Host:
                 return False
             time.sleep(0.5)
         return True
+
+    def foreground(self) -> str | None:
+        """Image name of the program whose window is in front (cs2.exe, say), or None when
+        that can't be told. Many games slow themselves down when they aren't the active window,
+        so a run can check that its game stayed in front."""
+        fg = process.get_foreground_process()
+        return fg.name if fg else None
 
     # --- Steam ---
 
