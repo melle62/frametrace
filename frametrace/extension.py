@@ -25,6 +25,8 @@ Nothing here is game-specific: game knowledge lives in the extension.
 from __future__ import annotations
 
 import csv
+import fnmatch
+import hashlib
 import importlib.util
 import io
 import json
@@ -229,6 +231,33 @@ def find(ext_id: str, root: Path | None = None) -> Installed:
     raise ExtensionError(f"No extension {ext_id!r} installed. `ext list` shows what is.")
 
 
+COPY_IGNORE = (".git", "__pycache__", "*.pyc")  # what install leaves out of the copy
+
+
+def _copied(name: str) -> bool:
+    return not any(fnmatch.fnmatch(name, pat) for pat in COPY_IGNORE)
+
+
+def content_hash(folder: Path) -> str:
+    """SHA-256 of what install copies from a folder: every file's path (with /) and its own
+    SHA-256, in path order. The Market's index lists it for each official extension, so a
+    download is checked whatever form GitHub zips it in. Line ends count as LF: a clone on
+    Windows (Git's autocrlf) hashes the same as GitHub's zip."""
+    folder = Path(folder)
+    files = []
+    for dirpath, dirnames, filenames in os.walk(folder):
+        dirnames[:] = sorted(d for d in dirnames if _copied(d))
+        for name in filenames:
+            if _copied(name):
+                path = Path(dirpath) / name
+                files.append((path.relative_to(folder).as_posix(), path))
+    h = hashlib.sha256()
+    for rel, path in sorted(files):
+        data = path.read_bytes().replace(b"\r\n", b"\n")
+        h.update(rel.encode("utf-8") + b"\0" + hashlib.sha256(data).digest())
+    return h.hexdigest()
+
+
 def install(source: Path, root: Path | None = None) -> Manifest:
     """Copy an extension's folder (a clone of its repo) into the extensions folder, replacing
     an older copy. Its data folder is kept."""
@@ -239,7 +268,7 @@ def install(source: Path, root: Path | None = None) -> Manifest:
     dest = (root or ROOT) / manifest.id
     tmp = dest.with_name(dest.name + ".installing")
     shutil.rmtree(tmp, ignore_errors=True)
-    shutil.copytree(source, tmp, ignore=shutil.ignore_patterns(".git", "__pycache__", "*.pyc"))
+    shutil.copytree(source, tmp, ignore=shutil.ignore_patterns(*COPY_IGNORE))
     if dest.exists():
         shutil.rmtree(dest)
     os.replace(tmp, dest)
@@ -733,7 +762,8 @@ def _pids(tasklist_csv: str, name: str) -> list[int]:
 USAGE = """python -m frametrace ext list              installed extensions
 python -m frametrace ext install FOLDER    install one from a clone of its repo
 python -m frametrace ext remove ID         uninstall (puts back files it left changed)
-python -m frametrace ext run ID [ARGS...]  run one; ext run ID --help shows its options"""
+python -m frametrace ext run ID [ARGS...]  run one; ext run ID --help shows its options
+python -m frametrace ext hash FOLDER       its content hash, as the Market's index lists it"""
 
 
 def cli(argv: list[str]) -> int:
@@ -765,6 +795,9 @@ def cli(argv: list[str]) -> int:
             return 0
         if command == "run" and rest:
             return run(rest[0], rest[1:])
+        if command == "hash" and len(rest) == 1:
+            print(content_hash(Path(rest[0])))  # for the Market's index
+            return 0
     except ExtensionError as e:
         print(e)
         return 1

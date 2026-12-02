@@ -31,6 +31,7 @@ from frametrace import (
     feed,
     goals,
     hotkey,
+    market,
     presentmon,
     report,
     share,
@@ -218,6 +219,11 @@ class App:
         self.share_again = False  # something changed while it ran
         self.share_status = self._share_status()
         self.view_tweaks = False  # the System tweaks page is shown
+        self.view_market = False  # the Market page is shown
+        self.market_items: list | None = None  # market.Listing: the index, read on a worker
+        self.market_error: str | None = None
+        self.market_busy: str | None = None  # what the worker is doing, in words
+        self.market_custom: market.Custom | None = None  # downloaded, waiting for a yes
         self.tweak_states: dict[str, str] | None = None  # tweak id -> state, read on a worker
         self.tweak_reading = False
         self.tweak_machine: tweaks.Machine | None = None  # this PC, for the gates (tweaks.GATES)
@@ -272,6 +278,7 @@ class App:
             runs = testqueue.QUICK_RUNS if quick else testqueue.DEFAULT_RUNS
         self.queue_runs_var = tk.IntVar(value=runs)
         self.hotkey_note = ("", "text3")
+        self.market_url_var = tk.StringVar()
 
         self.build()
         self.manual_var.trace_add("write", lambda *_: self._paint_length())
@@ -433,6 +440,8 @@ class App:
         ).pack(side="right")
         self.tweaks_btn = FlatButton(bar, t, "System tweaks", self.open_tweaks, "ghost")
         self.tweaks_btn.pack(side="right", padx=(0, sp("md")))
+        self.market_btn = FlatButton(bar, t, "Market", self.open_market, "ghost")
+        self.market_btn.pack(side="right", padx=(0, sp("xs")))
 
     def default_rail_width(self) -> int:
         """A fifth of the screen (in 100% pixels), within 320 to 440: long run names get room
@@ -828,6 +837,7 @@ class App:
         self.page_profile = ScrollFrame(self.pages, t)
         self.page_profile.bind("<Configure>", self._relayout_layer, add="+")
         self.page_tweaks = ScrollFrame(self.pages, t)
+        self.page_market = ScrollFrame(self.pages, t)
         self.compare_scope: Scope | None = None
         self.shown = "Summary"
         self.shown_text = ""
@@ -2242,6 +2252,7 @@ class App:
     def open_profile(self, key: str) -> None:
         self.profile_key = key
         self.view_tweaks = False
+        self.view_market = False
         self.render_rail()
         self.render_main()
 
@@ -2450,6 +2461,312 @@ class App:
         start = FlatButton(row, t, "Start", lambda: self.start_extension(inst), "secondary")
         start.pack(side="right")
         start.set_enabled(not busy)
+
+    # --- the Market ---------------------------------------------------------------------------
+
+    def open_market(self) -> None:
+        self.view_market = True
+        self.view_tweaks = False
+        self.profile_key = None
+        self.render_rail()
+        self.render_main()
+        if self.market_items is None and not self.market_busy:
+            self.refresh_market()
+
+    def _market_work(self, busy: str, work, done_kind: str) -> None:
+        """Run work() on a worker; its result comes back as done_kind, a failure as
+        market_error, so the window never waits on GitHub."""
+        if self.market_busy:
+            return
+        self.market_busy = busy
+        self.market_error = None
+        events = self.events
+
+        def run() -> None:
+            try:
+                events.put((done_kind, {"value": work()}))
+            except (market.MarketError, extension.ExtensionError, OSError) as e:
+                events.put(("market_error", {"message": str(e)}))
+
+        threading.Thread(target=run, daemon=True).start()
+        self._repaint_market()
+
+    def refresh_market(self) -> None:
+        self._market_work("Reading the Market's list…", market.fetch_index, "market_index")
+
+    def market_install(self, item: market.Listing) -> None:
+        root = self.extensions_root
+        self._market_work(
+            f"Downloading {item.name} {item.version} from GitHub and checking it…",
+            lambda: market.install_listing(item, root=root),
+            "market_installed",
+        )
+
+    def market_check_custom(self) -> None:
+        text = self.market_url_var.get().strip()
+        if not text:
+            return
+        if self.market_custom:
+            self.market_custom.discard()
+            self.market_custom = None
+        self._market_work(
+            f"Downloading {text} to read what it says it does…",
+            lambda: market.fetch_custom(text),
+            "market_custom",
+        )
+
+    def market_install_custom(self) -> None:
+        c = self.market_custom
+        if c is None:
+            return
+        self.market_custom = None
+        try:
+            m = c.install(self.extensions_root)
+        except (extension.ExtensionError, OSError) as e:
+            self.market_error = str(e)
+        else:
+            self.market_url_var.set("")
+            self.show_note(f"Installed {m.name} {m.version}.", "not reviewed")
+        self._repaint_market()
+
+    def market_cancel_custom(self) -> None:
+        if self.market_custom:
+            self.market_custom.discard()
+            self.market_custom = None
+        self._repaint_market()
+
+    def ask_remove_extension(self, inst: extension.Installed) -> None:
+        m = inst.manifest
+        text = (
+            f"Remove {m.name}? Frametrace puts back any file it left changed, then deletes it "
+            "and its data. Your captures stay."
+        )
+        self.confirm = (
+            text,
+            [
+                ("Remove", lambda: self.remove_extension(m.id)),
+                ("Cancel", self.cancel_confirm),
+            ],
+        )
+        self.render_setup()
+
+    def remove_extension(self, ext_id: str) -> None:
+        self.confirm = None
+        self.render_setup()
+        try:
+            restored = extension.remove(ext_id, self.extensions_root)
+        except (extension.ExtensionError, OSError) as e:
+            self.market_error = str(e)
+        else:
+            back = f"Put back {len(restored)} file(s)." if restored else ""
+            self.show_note("Extension removed.", back)
+        self._repaint_market()
+
+    def market_event(self, kind: str, p: dict) -> None:
+        self.market_busy = None
+        if kind == "market_index":
+            self.market_items = p["value"]
+        elif kind == "market_installed":
+            m = p["value"]
+            self.show_note(f"Installed {m.name} {m.version}.", "checked")
+        elif kind == "market_custom":
+            self.market_custom = p["value"]
+        else:
+            self.market_error = p["message"]
+        self._repaint_market()
+
+    def _repaint_market(self) -> None:
+        if self.view_market and not self.closed:
+            self.render_main()
+
+    def render_market(self) -> None:
+        """The Market page in the main column: no tabs, one page."""
+        installed = market.installed_by_id(self.extensions_root)
+        items = self.market_items
+        n = "…" if items is None else str(len(items))
+        sub = f"Extensions for Frametrace · {n} official · {len(installed)} installed"
+        self._header("MK", "Market", sub, [])
+        self.tabs.pack_forget()
+        for page in (
+            self.page_summary, self.page_text, self.page_game, self.page_system,
+            self.page_compare, self.page_profile, self.page_tweaks,
+        ):  # fmt: skip
+            page.pack_forget()
+        self.fill_market(items, installed)
+        self.page_market.pack(fill="both", expand=True)
+        self.shown = "Market"
+        lines = ["Frametrace Market"]
+        for item in items or []:
+            lines.append(f"{item.name} {item.version} ({item.repo}): {item.purpose}")
+        self.shown_text = "\n".join(lines)
+        self.copy_btn.set_text("Copy list")
+        self.copy_btn.set_enabled(bool(items))
+        self.folder_btn.set_enabled(True)
+        self.compare_btn.set_enabled(False)
+
+    def fill_market(self, items, installed: dict) -> None:
+        t = self.t
+        page = self.page_market.inner
+        for child in page.winfo_children():
+            child.destroy()
+        intro = frame(page, t, "surface1", border="border")
+        intro.pack(fill="x", pady=(0, sp("md")))
+        inner = frame(intro, t, "surface1")
+        inner.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("md")))
+        silk(inner, t, "Extensions", bg="surface1").pack(anchor="w", pady=(0, sp("sm")))
+        RichText(
+            inner, t,
+            "An extension runs Frametrace for one purpose, such as benchmarking a game's map "
+            "again and again. It shows on its game's page in the list on the left. Official "
+            "ones are reviewed, and each download is checked against the Market's list before "
+            "it installs. Each one says what it touches.",
+            bg="surface1",
+        ).pack(fill="x")  # fmt: skip
+        if self.market_busy or self.market_error:
+            row = frame(inner, t, "surface1")
+            row.pack(fill="x", pady=(sp("md"), 0))
+            level = "info" if self.market_busy else "error"
+            Lamp(row, t, level, bg="surface1").pack(side="left", padx=(0, sp("sm")))
+            text = self.market_busy or self.market_error or ""
+            RichText(row, t, text, bg="surface1").pack(side="left", fill="x", expand=True)
+            if self.market_error:
+                FlatButton(row, t, "Try again", self.refresh_market, "ghost", small=True).pack(
+                    side="right"
+                )
+        running = self.ext_run["id"] if self.ext_running() and self.ext_run else None
+        listed = set()
+        silk(page, t, "Official").pack(anchor="w", pady=(sp("sm"), sp("sm")))
+        if items is None:
+            label(page, t, "Reading the list…", fg="text3").pack(anchor="w")
+        elif not items:
+            label(page, t, "No official extensions yet.", fg="text3").pack(anchor="w")
+        for item in items or []:
+            listed.add(item.id)
+            self._market_card(page, item, installed.get(item.id), market.state(item, installed),
+                              running)  # fmt: skip
+        others = [i for k, i in installed.items() if k not in listed]
+        if others:
+            silk(page, t, "Installed from elsewhere").pack(anchor="w", pady=(sp("md"), sp("sm")))
+            for inst in others:
+                self._market_card(page, None, inst, "custom", running)
+        self._custom_panel(page)
+
+    def _market_card(self, page, item, inst, state: str, running: str | None) -> None:
+        """One extension: name, version, games, purpose, what it touches, its state and the
+        button for it."""
+        t = self.t
+        m = inst.manifest if inst else None
+        name = item.name if item else m.name
+        version = item.version if item else m.version
+        games = item.games if item else m.games
+        purpose = item.purpose if item else m.purpose
+        access = item.access if item else m.access
+        ext_id = item.id if item else m.id
+        box = frame(page, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("sm")))
+        inner = frame(box, t, "surface1")
+        inner.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("md")))
+        head = frame(inner, t, "surface1")
+        head.pack(fill="x")
+        label(head, t, name, font="subheading", bg="surface1").pack(side="left")
+        label(head, t, f"  v{version}", font="mono_sm", fg="text3", bg="surface1").pack(
+            side="left", anchor="s"
+        )
+        label(
+            head, t, ", ".join(games) or "any game", font="mono_xs", fg="text3", bg="surface1"
+        ).pack(side="right")
+        RichText(inner, t, purpose, bg="surface1").pack(fill="x", pady=(sp("xs"), 0))
+        RichText(inner, t, f"Touches: {access}.", fg="text3", mono_fg="text3",
+                 bg="surface1").pack(fill="x", pady=(sp("xs"), 0))  # fmt: skip
+        row = frame(inner, t, "surface1")
+        row.pack(fill="x", pady=(sp("sm"), 0))
+        level, word = {
+            "install": ("idle", "Not installed"),
+            "installed": ("ok", "Installed"),
+            "update": ("warn", f"Update: v{m.version if m else '?'} installed"),
+            "changed": ("warn", "Not the reviewed copy"),
+            "custom": ("warn", "Not reviewed"),
+        }[state]
+        Lamp(row, t, level, bg="surface1").pack(side="left", padx=(0, sp("sm")))
+        silk(row, t, word, bg="surface1", fg="text1").pack(side="left")
+        busy = bool(self.market_busy) or running == ext_id
+        if state in ("install", "update", "changed") and item is not None:
+            word = {"install": "Install", "update": "Update", "changed": "Reinstall"}[state]
+            b = FlatButton(row, t, word, lambda i=item: self.market_install(i), "secondary")
+            b.pack(side="right")
+            b.set_enabled(not busy)
+        if inst is not None:
+            r = FlatButton(row, t, "Remove", lambda i=inst: self.ask_remove_extension(i), "ghost")
+            r.pack(side="right", padx=(0, sp("sm")))
+            r.set_enabled(not busy)
+        if running == ext_id:
+            label(row, t, "running now", font="caption", fg="text3", bg="surface1").pack(
+                side="right", padx=(0, sp("sm"))
+            )
+
+    def _custom_panel(self, page) -> None:
+        """Add custom extension: a GitHub address, Check, then what it says it touches and that
+        nobody reviewed it, and Install anyway."""
+        t = self.t
+        silk(page, t, "Add custom extension").pack(anchor="w", pady=(sp("md"), sp("sm")))
+        box = frame(page, t, "surface1", border="border")
+        box.pack(fill="x", pady=(0, sp("md")))
+        inner = frame(box, t, "surface1")
+        inner.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("md")))
+        RichText(
+            inner, t,
+            "Any GitHub repo with a frametrace-extension.json. Frametrace downloads it and shows "
+            "what it says it touches before anything is installed.",
+            fg="text2", bg="surface1",
+        ).pack(fill="x")  # fmt: skip
+        row = frame(inner, t, "surface1")
+        row.pack(fill="x", pady=(sp("sm"), 0))
+        entry = ttk.Entry(row, textvariable=self.market_url_var, font=t.fonts["mono_sm"])
+        entry.pack(side="left", fill="x", expand=True, padx=(0, sp("sm")))
+        entry.bind("<Return>", lambda _e: self.market_check_custom())
+        check = FlatButton(row, t, "Check", self.market_check_custom, "secondary")
+        check.pack(side="right")
+        check.set_enabled(not self.market_busy)
+        c = self.market_custom
+        if c is None:
+            return
+        m = c.manifest
+        warn = frame(inner, t, "surface2", border="border_visible")
+        warn.pack(fill="x", pady=(sp("md"), 0))
+        w = frame(warn, t, "surface2")
+        w.pack(fill="x", padx=sp("md"), pady=(sp("sm_plus"), sp("md")))
+        head = frame(w, t, "surface2")
+        head.pack(fill="x")
+        label(head, t, m.name, font="subheading", bg="surface2").pack(side="left")
+        label(head, t, f"  v{m.version}", font="mono_sm", fg="text3", bg="surface2").pack(
+            side="left", anchor="s"
+        )
+        label(head, t, f"{c.repo} @ {c.ref}", font="mono_xs", fg="text3", bg="surface2").pack(
+            side="right"
+        )
+        RichText(w, t, m.purpose, bg="surface2").pack(fill="x", pady=(sp("xs"), 0))
+        RichText(w, t, f"Says it touches: {m.access}.", bg="surface2").pack(
+            fill="x", pady=(sp("xs"), 0)
+        )
+        lamp = frame(w, t, "surface2")
+        lamp.pack(fill="x", pady=(sp("sm"), 0))
+        Lamp(lamp, t, "warn", bg="surface2").pack(
+            side="left", anchor="n", padx=(0, sp("sm")), pady=(mid(t, "body_sm", px(8)), 0)
+        )
+        RichText(
+            lamp, t,
+            "Nobody has reviewed this extension. It runs with your Windows account's rights "
+            "when you start it: install it only if you trust whoever wrote it.",
+            bg="surface2",
+        ).pack(side="left", fill="x", expand=True)  # fmt: skip
+        btns = frame(w, t, "surface2")
+        btns.pack(fill="x", pady=(sp("sm"), 0))
+        FlatButton(btns, t, "Install anyway", self.market_install_custom, "secondary").pack(
+            side="right"
+        )
+        FlatButton(btns, t, "Cancel", self.market_cancel_custom, "ghost").pack(
+            side="right", padx=(0, sp("sm"))
+        )
 
     # --- organizing captures -------------------------------------------------------------------
 
@@ -2730,6 +3047,9 @@ class App:
                 self.record_info.get("sub", ""),
                 [],
             )
+        elif self.view_market:
+            self.render_market()
+            return
         elif self.view_tweaks:
             self.render_tweaks()
             return
@@ -2764,6 +3084,7 @@ class App:
             self.tabs.pack(fill="x", padx=(sp("lg"), sp("lg")), after=self.header)
         self.page_profile.pack_forget()
         self.page_tweaks.pack_forget()
+        self.page_market.pack_forget()
         two = len(self.selected) == 2
         pair = bool(self.compare_keys())  # two rows, or one row and its baseline
         self.tabs.set_disabled("Compare", not pair)
@@ -3012,7 +3333,7 @@ class App:
         frame(p, t, "surface1", height=sp("sm")).pack()
 
     def show_tab(self, name: str) -> None:
-        if self.profile_key or self.view_tweaks:  # the profile and tweaks pages have no tabs
+        if self.profile_key or self.view_tweaks or self.view_market:  # pages have no tabs
             return
         self.shown = name
         for page in (
@@ -3023,6 +3344,7 @@ class App:
             self.page_compare,
             self.page_profile,
             self.page_tweaks,
+            self.page_market,
         ):
             page.pack_forget()
         result = self.current_result()
@@ -3640,6 +3962,7 @@ class App:
 
     def open_tweaks(self) -> None:
         self.view_tweaks = True
+        self.view_market = False
         self.profile_key = None
         self.render_rail()
         self.render_main()
@@ -4651,7 +4974,7 @@ class App:
         self.tabs.pack_forget()
         for page in (
             self.page_summary, self.page_text, self.page_game, self.page_system,
-            self.page_compare, self.page_tweaks,
+            self.page_compare, self.page_tweaks, self.page_market,
         ):  # fmt: skip
             page.pack_forget()
         self.fill_layer(ls)
@@ -4918,7 +5241,7 @@ class App:
         self.tabs.pack_forget()
         for page in (
             self.page_summary, self.page_text, self.page_game, self.page_system,
-            self.page_compare, self.page_tweaks,
+            self.page_compare, self.page_tweaks, self.page_market,
         ):  # fmt: skip
             page.pack_forget()
         self.fill_profile(prof)
@@ -5199,7 +5522,7 @@ class App:
     def on_page(self) -> bool:
         """A page fills the main column (a profile, a baseline, System tweaks): no row is
         shown, so none is drawn as selected."""
-        return bool(self.profile_key or self.view_tweaks)
+        return bool(self.profile_key or self.view_tweaks or self.view_market)
 
     def current_result(self) -> dict | None:
         if not self.selected or self.on_page:
@@ -5233,9 +5556,10 @@ class App:
         self.render_main()
 
     def select(self, folder: Path, add: bool) -> None:
-        if self.profile_key or self.view_tweaks:  # leaving a page: a plain click shows the row
+        if self.on_page:  # leaving a page: a plain click shows the row
             self.profile_key = None
             self.view_tweaks = False
+            self.view_market = False
             if not add:
                 self.selected = []
         if add and self.selected and folder not in self.selected:
@@ -5735,6 +6059,7 @@ class App:
         elif kind == "started":
             self.profile_key = None
             self.view_tweaks = False
+            self.view_market = False
             if self.sound_var.get():
                 capture.beep("start")
             self.capture_error = None
@@ -5774,6 +6099,8 @@ class App:
                 run["lines"] = [*run["lines"], p["text"]][-EXT_LINES:]
                 self._repaint_ext()
                 self.set_status()
+        elif kind in ("market_index", "market_installed", "market_custom", "market_error"):
+            self.market_event(kind, p)
         elif kind == "ext_done":
             self.ext_finished(p.get("code", 1), p.get("error"))
         elif kind == "system":
@@ -5851,7 +6178,7 @@ class App:
         self._to_clipboard(self.shown_text)
         what = {
             "Compare": "Comparison", "Profile": "Profile", "Baseline": "Baseline",
-            "Tweaks": "Tweak list",
+            "Tweaks": "Tweak list", "Market": "Market list",
         }.get(self.shown, "Report")  # fmt: skip
         if self.shown == "Compare" and len(getattr(self, "compare_folders", ())) == 2:
             self.note_comparison(*self.compare_folders, copied=True)
@@ -5893,6 +6220,11 @@ class App:
             pass
 
     def open_selected(self) -> None:
+        if self.view_market:  # where extensions are installed
+            root = self.extensions_root or extension.ROOT
+            root.mkdir(parents=True, exist_ok=True)
+            _open(root)
+            return
         if self.view_tweaks:  # tweaks.json and restore-tweaks.cmd
             tweaks.STORE_PATH.parent.mkdir(parents=True, exist_ok=True)
             _open(tweaks.STORE_PATH.parent)

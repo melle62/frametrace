@@ -157,7 +157,10 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   follow its log, back up and edit config files with crash-safe restore, marked recordings,
   bundles). `python -m frametrace ext list|install|remove|run`. An installed extension shows
   on its games' profile pages in the window, with its options (manifest `options`), Start, its
-  lines as they come and Stop (PR #54); no Market page yet.
+  lines as they come and Stop (PR #54). The top bar's Market installs, updates and removes
+  them: official ones from `melle62/frametrace-market`'s `index.json` (a commit and a content
+  hash each, checked before install), custom ones from a GitHub address after a warning (PR
+  #55, `frametrace/market.py`).
   The window looks at the captures folder every 2 s and lists runs saved outside it (an
   extension's) as they land (PR #53); `report.md` lists a marked scene's sections.
   A recording can `stop()` as its run ends and `finish()` after the game closes; `finish()` also
@@ -245,6 +248,7 @@ python -m frametrace tweaks restore --all   # put back everything Frametrace cha
 python -m frametrace systest        # the quick system test (Windows): timers, wake-up, frame loop
 python tools/registry_reads.py --all  # which Windows files name the retired tweaks' values
 python -m frametrace ext list       # extensions: install FOLDER, remove ID, run ID [ARGS...]
+python -m frametrace ext hash FOLDER  # an extension's content hash, for the Market's index
 
 python tools/sync_skills.py         # after editing the shared rules or a skill's process names
 python tools/sync_skills.py --check
@@ -279,6 +283,7 @@ comparisons → `summary` words the window → `gui` shows it.
 | `columns.py`, `process.py`, `presentmon.py`, `download.py` | PresentMon schema, game pick, driving and downloading it |
 | `capture.py`, `hotkey.py`, `trace.py` | recording controller (also marked recordings cut to a window), `RegisterHotKey`, the scope's compact trace |
 | `extension.py`, `clock.py` | the extension API and loader (`docs/extensions.md`); the performance counter marks share with PresentMon |
+| `market.py` | the Market: the official index, GitHub downloads checked against it, custom extensions |
 | `game.py`, `gamesettings.py` | game name (Steam manifest, exe version, title), engine, settings readers |
 | `sysinfo.py` | CPU, GPU, RAM vs kit, BIOS, displays, power plan, Game Mode, HAGS, memory integrity |
 | `share.py`, `quality.py` | opt-in sharing (scrubbing, upload, delete); trust scores |
