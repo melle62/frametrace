@@ -140,7 +140,9 @@ def _options(raw, path: Path) -> list[dict]:
     """A manifest's "options": the fields the window shows before a run, each turned into
     command-line arguments for run(host, argv) (argv_for). Each one: "arg" (an option such as
     "--runs"), "label", "kind" (int, choice, text or flag), "default", and for int "min"/"max",
-    for choice "choices": [{"label": ..., "value": "1" or null (left out)}], an optional "help"."""
+    for choice "choices": [{"label": ..., "value": "1" or null (left out)}], an optional "help".
+    A flag may name a "group": the window draws flags under the row as a grid of checkboxes,
+    each group under its own heading."""
     if raw in (None, []):
         return []
     if not isinstance(raw, list):
@@ -156,6 +158,8 @@ def _options(raw, path: Path) -> list[dict]:
             raise ExtensionError(f"{path}: option {arg} kind is one of {', '.join(OPTION_KINDS)}")
         if not isinstance(o.get("label"), str) or not o["label"]:
             raise ExtensionError(f"{path}: option {arg} needs a label")
+        if "group" in o and (kind != "flag" or not isinstance(o["group"], str) or not o["group"]):
+            raise ExtensionError(f"{path}: option {arg} group is a heading, for flags only")
         if kind == "choice":
             choices = o.get("choices")
             if not isinstance(choices, list) or not choices or not all(
