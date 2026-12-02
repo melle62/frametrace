@@ -1582,6 +1582,7 @@ def _run(args: list[str], timeout: float = 30) -> subprocess.CompletedProcess:
         args,
         capture_output=True,
         text=True,
+        errors="replace",  # console code page, not UTF-8
         timeout=timeout,
         check=False,
         creationflags=CREATE_NO_WINDOW if sys.platform == "win32" else 0,

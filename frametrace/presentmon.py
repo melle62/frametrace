@@ -78,6 +78,7 @@ def in_perf_log_users() -> bool | None:
             ["whoami", "/groups"],
             capture_output=True,
             text=True,
+            errors="replace",  # console code page, not UTF-8
             timeout=10,
             check=False,
             creationflags=0x08000000,  # CREATE_NO_WINDOW: no console flash from the GUI
