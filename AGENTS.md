@@ -155,7 +155,11 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
 - Extensions (PR #49, 2026-12-02; `docs/extensions.md`): add-ons in their
   own repos that drive Frametrace through `frametrace/extension.py` only (launch a Steam game,
   follow its log, back up and edit config files with crash-safe restore, marked recordings,
-  bundles). `python -m frametrace ext list|install|remove|run`; no window UI or Market page yet.
+  bundles). `python -m frametrace ext list|install|remove|run`. An installed extension shows
+  on its games' profile pages in the window, with its options (manifest `options`), Start, its
+  lines as they come and Stop (PR #54); no Market page yet.
+  The window looks at the captures folder every 2 s and lists runs saved outside it (an
+  extension's) as they land (PR #53); `report.md` lists a marked scene's sections.
   A recording can `stop()` as its run ends and `finish()` after the game closes; `finish()` also
   takes the game's own report (`result.json` `game_report`, with PresentMon over the same span).
   A marked recording runs PresentMon with `--qpc_time` and is cut to the window the extension
