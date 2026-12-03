@@ -1,4 +1,4 @@
-# Claude's PR task works a new Claude PR on its next run
+# Claude's PR task works a new Claude PR on its next run (#61)
 
 - Why: Melvin didn't want to wait (2026-12-03). The task "Frametrace PRs" skipped a Claude PR
   whose head commit was under 30 minutes old, so a fresh PR could wait one extra hourly run.
