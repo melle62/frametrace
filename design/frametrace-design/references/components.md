@@ -976,3 +976,17 @@ What the top bar's System tweaks button opens: every Windows setting Frametrace 
 | Copy | `Copy tweaks`: every tweak's state as text, marked where Frametrace changed it. `Open folder` opens `%APPDATA%\Frametrace` (tweaks.json, restore-tweaks.cmd) |
 | Colour | Nothing on the page is yellow: a tweak is a setting, not a signal. The toggle when on is `--text1`, like a checked box |
 
+
+## 52. EXTENSION PANEL (game profile)
+
+An installed extension on its game's profile page (section 46), above the best panel (`gui.App._ext_panel`). Its fields come from the manifest's `options` (`docs/extensions.md`).
+
+| Part | Value |
+|------|-------|
+| Head | Silk name, mono `vX.Y.Z` in `--text3` right; the purpose in `--text2`, `Touches: …` in `--text3` |
+| Row | The options without a group: silk label + field each, left to right; `Start` (secondary) at its right end unless the extension has a preview |
+| Group | Silk heading, then its fields in a grid (`gui.flow`, as many columns as fit): a checkbox, or silk label + field. Up to three choices outside a table are a segmented control, more a list field |
+| Table | A group whose options name a row and a column: column headings in caption `--text3`, a row heading per row in body-sm `--text2`, each field filling its column so the columns line up; choices are list fields here |
+| Checklist field | A `multi` option: a read-only list field showing the ticked values (`2X MSAA, 4X MSAA`, or `–`); a click opens the native menu (section 7, desktop app) with a `✓` per ticked value, and it opens again after each tick so several are picked in one go (a click outside closes it) |
+| Preview | When the extension has `preview()`: a `--background` well with a 1px `--border`, its lines in `mono_xs` `--text2`, wrapped to the well; redrawn 200 ms after a field changes. `Start` sits right of it, top-aligned: the plan is the last thing read before starting |
+| Running | Lamp + word (`Running`, `Stopping`, `Done`, `Stopped`, `Failed`), the run's arguments in mono `--text3`, `Stop` or `Close` right; the extension's last 14 lines in a `--background` well |

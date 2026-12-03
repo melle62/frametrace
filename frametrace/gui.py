@@ -103,6 +103,7 @@ TABS = ["Summary", "Report", "Game", "System", "Compare"]
 LAYER_PAGE = "baseline:"  # profile_key for a baseline's page: LAYER_PAGE + its id
 EXT_LINES = 200  # an extension run's lines kept for its panel
 EXT_SHOWN = 14  # the newest of them the panel shows
+EXT_PREVIEW_MS = 200  # an extension's preview is drawn again this long after the last change
 LAYER_WIDE = 720  # px of page: a baseline's table goes one line a row (two metrics)
 ROW_H = 28  # a one-line row in the captures rail (design-model capture_list.row)
 CHEVRON = 10  # the rail's fold chevrons (design-model iconography.sizes.chevron)
@@ -234,6 +235,8 @@ class App:
         self.closed = False
         self.ext_run: dict | None = None  # an extension run from a game's page (start_extension)
         self.close_after_ext = False  # the window closes once the run has stopped
+        self.ext_preview: dict | None = None  # the shown preview's extension and lines box
+        self.ext_preview_job: str | None = None
         self.captures_sig: tuple = ()  # capture.captures_signature at the last refresh
         self.captures_checked = 0.0  # time.monotonic() of the last look at the folder
         self.pm_status = ("idle", "PresentMon", "checking")
@@ -2307,6 +2310,29 @@ class App:
         opts[ext_id] = {**opts.get(ext_id, {}), arg: value}
         self.settings["ext_options"] = opts
         save_settings(self.settings)
+        if self.ext_preview and self.ext_preview["id"] == ext_id:
+            if self.ext_preview_job:
+                self.root.after_cancel(self.ext_preview_job)
+            self.ext_preview_job = self.root.after(EXT_PREVIEW_MS, self.refresh_ext_preview)
+
+    def ext_preview_lines(self, inst: extension.Installed) -> list[str] | None:
+        """The extension's preview of a run with the options as set, or None when it has none.
+        An extension that doesn't load shows none (Start says why); a preview that fails says
+        so in the box."""
+        argv = extension.argv_for(inst.manifest.options, self.ext_values(inst.manifest.id))
+        try:
+            return extension.preview(inst, argv)
+        except extension.ExtensionError:
+            return None
+        except Exception as e:  # noqa: BLE001  an extension's bug, shown, never a crash
+            return [f"Preview failed: {e}"]
+
+    def refresh_ext_preview(self) -> None:
+        self.ext_preview_job = None
+        shown = self.ext_preview
+        if not shown or self.closed or not shown["box"].winfo_exists():
+            return
+        self._fill_preview(shown["box"], self.ext_preview_lines(shown["inst"]) or [])
 
     def start_extension(self, inst: extension.Installed) -> None:
         """Run an installed extension on a thread with the options its panel shows; its lines
@@ -2437,67 +2463,207 @@ class App:
             )
 
     def _ext_options(self, parent, inst: extension.Installed) -> None:
-        """The manifest's options in one row, then Start; its flags under the row, as a grid of
-        checkboxes under their group's heading, so a long list never pushes Start off."""
+        """The manifest's options: those without a group in one row, its flags in a grid under
+        it, then each group under its heading, as a grid of fields or, when its options name a
+        row and a column, a table. An extension with a preview shows it last, redrawn as the
+        options change. Start ends the row, or the preview when there is one, so a long list
+        never pushes it off."""
         t = self.t
         m = inst.manifest
         values = self.ext_values(m.id)
-        row = frame(parent, t, "surface1")
-        row.pack(fill="x", pady=(sp("md"), 0))
         busy = self.ext_running() or bool(self.recorder and self.recorder.state != "idle")
-        start = FlatButton(row, t, "Start", lambda: self.start_extension(inst), "secondary")
-        start.pack(side="right")  # packed first: the fields get what's left of the row
+        lines = self.ext_preview_lines(inst)
+        row = frame(parent, t, "surface1")
+        loose = [o for o in m.options if not o.get("group") and o["kind"] != "flag"]
+        if loose or lines is None:
+            row.pack(fill="x", pady=(sp("md"), 0))
+        start = FlatButton(
+            row if lines is None else frame(parent, t, "surface1"), t, "Start",
+            lambda: self.start_extension(inst), "secondary",
+        )  # fmt: skip
         start.set_enabled(not busy)
-        flags: dict[str | None, list[dict]] = {}
-        for o in m.options:
-            if o["kind"] == "flag":
-                flags.setdefault(o.get("group"), []).append(o)
-                continue
-            arg, kind = o["arg"], o["kind"]
-            current = values.get(arg, o.get("default"))
+        if lines is None:
+            start.pack(side="right")  # packed first: the fields get what's left of the row
+        for o in loose:
             silk(row, t, o["label"], bg="surface1").pack(side="left", padx=(0, sp("sm")))
-            if kind == "choice":
-                var = tk.StringVar(value="" if current is None else str(current))
-                choices = [
-                    (c["label"], "" if c.get("value") is None else c["value"]) for c in o["choices"]
-                ]
-                Segmented(
-                    row, t, choices, var,
-                    lambda a=arg, v=var: self.set_ext_value(m.id, a, v.get() or None),
-                ).pack(side="left", padx=(0, sp("lg")))  # fmt: skip
-            elif kind == "int":
-                var = tk.StringVar(value="" if current is None else str(current))
-                lo, hi = o.get("min", 1), o.get("max", 50)
-                picks = [n for n in (1, 2, 3, 5, 8, 10, 15, 20, 30) if lo <= n <= hi]
-                ttk.Combobox(
-                    row, textvariable=var, values=[str(n) for n in picks], width=4,
-                    font=t.fonts["mono_sm"],
-                ).pack(side="left", padx=(0, sp("lg")))  # fmt: skip
-                var.trace_add(
-                    "write", lambda *_a, a=arg, v=var: self.set_ext_value(m.id, a, v.get())
-                )
-            else:  # text
-                var = tk.StringVar(value=str(current or ""))
-                ttk.Entry(row, textvariable=var, width=18, font=t.fonts["body_sm"]).pack(
-                    side="left", padx=(0, sp("lg"))
-                )
-                var.trace_add(
-                    "write", lambda *_a, a=arg, v=var: self.set_ext_value(m.id, a, v.get())
-                )
-        for group, opts in flags.items():
+            self._ext_control(row, inst, o, values).pack(side="left", padx=(0, sp("lg")))
+        groups: dict[str | None, list[dict]] = {}
+        flags = [o for o in m.options if not o.get("group") and o["kind"] == "flag"]
+        if flags:
+            groups[None] = flags
+        for o in m.options:
+            if o.get("group"):
+                groups.setdefault(o["group"], []).append(o)
+        for group, opts in groups.items():
             if group:
                 silk(parent, t, group, bg="surface1").pack(anchor="w", pady=(sp("md"), 0))
             grid = frame(parent, t, "surface1")
             grid.pack(fill="x", pady=(sp("sm") if group else sp("md"), 0))
+            if any("row" in o for o in opts):
+                self._ext_table(grid, inst, opts, values)
+                continue
             cells = []
             for o in opts:
-                arg = o["arg"]
-                var = tk.BooleanVar(value=bool(values.get(arg, o.get("default"))))
-                cells.append(Check(
-                    grid, t, o.get("help") or o["label"], var,
-                    lambda a=arg, v=var: self.set_ext_value(m.id, a, v.get()), bg="surface1",
-                ))  # fmt: skip
+                if o["kind"] == "flag":
+                    cells.append(self._ext_control(grid, inst, o, values))
+                    continue
+                cell = frame(grid, t, "surface1")
+                silk(cell, t, o["label"], bg="surface1").pack(side="left", padx=(0, sp("sm")))
+                self._ext_control(cell, inst, o, values).pack(side="left")
+                cells.append(cell)
             flow(grid, cells, sp("lg"), sp("xs"))
+        if lines is None:
+            self.ext_preview = None
+            return
+        foot = start.master
+        foot.pack(fill="x", pady=(sp("md"), 0))
+        start.pack(side="right", anchor="n")
+        box = frame(foot, t, "background", border="border")
+        box.pack(side="left", fill="x", expand=True, padx=(0, sp("md")))
+        self.ext_preview = {"id": m.id, "inst": inst, "box": box}
+        self._fill_preview(box, lines)
+
+    def _fill_preview(self, box, lines: list[str]) -> None:
+        """An extension's preview lines in their box, wrapped to its width."""
+        t = self.t
+        for w in box.winfo_children():
+            w.destroy()
+        width = box.winfo_width()
+        lines = lines or ["…"]
+        for i, text in enumerate(lines):
+            lab = label(
+                box, t, text, font="mono_xs", fg="text2", bg="background", anchor="w",
+                justify="left",
+            )  # fmt: skip
+            if width > 1:
+                lab.configure(wraplength=max(width - 2 * sp("sm"), 100))
+            last = sp("xs") if i == len(lines) - 1 else 0
+            lab.pack(fill="x", padx=sp("sm"), pady=(sp("2xs"), last))
+        if not box.bind("<Configure>"):
+            box.bind("<Configure>", lambda e: [
+                w.configure(wraplength=max(e.width - 2 * sp("sm"), 100))
+                for w in box.winfo_children()
+            ])  # fmt: skip
+
+    def _ext_table(self, grid, inst: extension.Installed, opts: list[dict], values: dict) -> None:
+        """A group whose options name a row and a column: a row heading for each row (a
+        setting), a column heading for each column (its baseline, its test values), each
+        option's field in its cell."""
+        t = self.t
+        rows = list(dict.fromkeys(o["row"] for o in opts))
+        cols = list(dict.fromkeys(o["column"] for o in opts))
+        for j, name in enumerate(cols):
+            label(grid, t, name, font="caption", fg="text3", bg="surface1", anchor="w").grid(
+                row=0, column=j + 1, sticky="w", padx=(0, sp("lg")), pady=(0, sp("xs"))
+            )
+        for i, name in enumerate(rows):
+            label(grid, t, name, fg="text2", bg="surface1", anchor="w").grid(
+                row=i + 1, column=0, sticky="w", padx=(0, sp("lg")), pady=(0, sp("xs"))
+            )
+        for o in opts:  # each field as wide as its column's widest, so the columns line up
+            i, j = rows.index(o["row"]), cols.index(o["column"])
+            self._ext_control(grid, inst, o, values, table=True).grid(
+                row=i + 1, column=j + 1, sticky="ew", padx=(0, sp("lg")), pady=(0, sp("xs"))
+            )
+
+    def _ext_control(
+        self, holder, inst: extension.Installed, o: dict, values: dict, table: bool = False
+    ):
+        """One option's field: a number box, a segmented control (a few choices, outside a
+        table) or a list, a list of checkable values (multi), a text box or a checkbox."""
+        t = self.t
+        ext_id = inst.manifest.id
+        arg, kind = o["arg"], o["kind"]
+        current = values.get(arg, o.get("default"))
+
+        def save(value) -> None:
+            self.set_ext_value(ext_id, arg, value)
+
+        if kind == "flag":
+            var = tk.BooleanVar(value=bool(current))
+            text = o["label"] if table else o.get("help") or o["label"]
+            return Check(holder, t, text, var, lambda: save(var.get()), bg="surface1")
+        if kind == "multi":
+            return self._ext_multi(holder, o, current, save)
+        if kind == "choice":
+            choices = [(c["label"], "" if c.get("value") is None else c["value"])
+                       for c in o["choices"]]  # fmt: skip
+            now = "" if current is None else str(current)
+            if not table and len(choices) <= 3:
+                var = tk.StringVar(value=now)
+                return Segmented(holder, t, choices, var, lambda: save(var.get() or None))
+            words = [w for w, _ in choices]
+            var = tk.StringVar(value=next((w for w, v in choices if v == now), words[0]))
+            box = ttk.Combobox(
+                holder, textvariable=var, values=words, state="readonly",
+                font=t.fonts["body_sm"], width=max(len(w) for w in words) + 1,
+            )  # fmt: skip
+            box.bind(
+                "<<ComboboxSelected>>",
+                lambda _e: save(dict(choices).get(var.get()) or None),
+            )
+            return self._wheel_scrolls_page(box)
+        if kind == "int":
+            var = tk.StringVar(value="" if current is None else str(current))
+            lo, hi = o.get("min", 1), o.get("max", 50)
+            picks = [n for n in (1, 2, 3, 5, 8, 10, 15, 20, 30) if lo <= n <= hi]
+            box = ttk.Combobox(
+                holder, textvariable=var, values=[str(n) for n in picks], width=4,
+                font=t.fonts["mono_sm"],
+            )  # fmt: skip
+            var.trace_add("write", lambda *_a: save(var.get()))
+            return self._wheel_scrolls_page(box)
+        var = tk.StringVar(value=str(current or ""))  # text
+        entry = ttk.Entry(holder, textvariable=var, width=18, font=t.fonts["body_sm"])
+        var.trace_add("write", lambda *_a: save(var.get()))
+        return entry
+
+    def _wheel_scrolls_page(self, box: ttk.Combobox) -> ttk.Combobox:
+        """The wheel over a list field scrolls the page: Tk's own binding would change the
+        field's value as the pointer passes over it."""
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            box.bind(seq, lambda e: (self.page_profile.scroll(wheel_steps(e)), "break")[1])
+        return box
+
+    def _ext_multi(self, holder, o: dict, current, save):
+        """A multi option: a list field whose menu ticks any number of its values; it opens
+        again after each tick, so several are picked in one go (a click outside closes it)."""
+        t = self.t
+        choices = [(c["label"], c["value"]) for c in o["choices"]]
+        picked = set(current) if isinstance(current, (list, tuple)) else set()
+        ticks = {v: tk.BooleanVar(value=v in picked) for _, v in choices}
+
+        def words() -> str:
+            return ", ".join(w for w, v in choices if ticks[v].get()) or "–"
+
+        var = tk.StringVar(value=words())
+        box = ttk.Combobox(
+            holder, textvariable=var, values=[], state="readonly", font=t.fonts["body_sm"],
+            width=max(len(w) for w, _ in choices) + 6,
+        )  # fmt: skip
+        menu = self._menu(box)
+        box.menu = menu  # for tests
+        opened = {"by_user": False}
+
+        def open_(_e=None) -> str:
+            opened["by_user"] = True
+            menu.tk_popup(box.winfo_rootx(), box.winfo_rooty() + box.winfo_height())
+            return "break"
+
+        def tick() -> None:
+            save([v for _, v in choices if ticks[v].get()])
+            var.set(words())
+            # open it again only after a tick in the menu the user opened: on Windows posting a
+            # menu waits until it closes, so a tick from code (a test) must never post it
+            if opened["by_user"] and box.winfo_ismapped():
+                opened["by_user"] = False
+                box.after_idle(open_)
+
+        for w, v in choices:
+            menu.add_checkbutton(label=w, variable=ticks[v], command=tick, selectcolor=t.c["text1"])
+        for seq in ("<Button-1>", "<space>", "<Return>", "<Down>"):
+            box.bind(seq, open_)
+        return box
 
     # --- the Market ---------------------------------------------------------------------------
 

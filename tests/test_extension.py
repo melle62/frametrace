@@ -549,3 +549,48 @@ def test_focus_finds_and_activates_a_real_window(tmp_path):
     finally:
         child.kill()
         child.wait(10)
+
+
+# --- preview ----------------------------------------------------------------------------------
+
+
+def _inst(folder: Path) -> extension.Installed:
+    return extension.Installed(folder, Manifest.read(folder))
+
+
+def test_preview_is_the_extension_s_own_and_optional(tmp_path):
+    plain = write_ext(tmp_path / "plain", "def run(host, argv): return 0\n")
+    assert extension.preview(_inst(plain), ["--runs", "3"]) is None
+    code = """
+        def run(host, argv):
+            return 0
+
+        def preview(look, argv):
+            assert isinstance(look, LOOKUPS)  # finds and reads, nothing a Host could change
+            assert not hasattr(look, "edit_keyvalues") and not hasattr(look, "steam_launch")
+            return ["plan " + " ".join(argv)] + ["x" * 400] * 20
+    """.replace("LOOKUPS", "__import__('frametrace.extension').extension.Lookups")
+    folder = write_ext(tmp_path / "planner", code, id="planner-ext")
+    lines = extension.preview(_inst(folder), ["--runs", "3"])
+    assert lines[0] == "plan --runs 3"
+    assert len(lines) == extension.PREVIEW_LINES and len(lines[1]) == 300
+    one = write_ext(tmp_path / "one", 'def run(h, a): return 0\ndef preview(l, a): return "one"\n',
+                    id="one-ext")  # fmt: skip
+    assert extension.preview(_inst(one), []) == ["one"]  # a string is one line
+
+
+def test_preview_loads_an_updated_extension_afresh(tmp_path):
+    """The window keeps an extension's module for its preview; an update in the Market (a new
+    version) loads it again, submodules too, so neither the preview nor the run is stale."""
+    folder = write_ext(
+        tmp_path / "ext",
+        "from . import helper\ndef run(h, a): return 0\ndef preview(l, a): return helper.WORD\n",
+        version="1.0.0",
+    )
+    (folder / "helper.py").write_text('WORD = "old"\n')
+    assert extension.preview(_inst(folder), []) == ["old"]
+    (folder / "helper.py").write_text('WORD = "newer"\n')  # another size: the .pyc can't pass
+    write_ext(folder, "from . import helper\ndef run(h, a): return 0\n"
+                      "def preview(l, a): return helper.WORD\n", version="1.1.0")  # fmt: skip
+    assert extension.preview(_inst(folder), []) == ["newer"]
+    assert extension.load(_inst(folder)).helper.WORD == "newer"
