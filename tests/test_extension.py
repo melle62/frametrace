@@ -494,3 +494,58 @@ def test_a_game_report_without_a_usable_span_has_no_presentmon_side():
     assert g["presentmon"]["covers_span"] is False  # the recording ends at 4 s
     assert capture._game_report(rows, None, 0.0) is None
     assert capture._game_report(rows, {"span": [0, 1]}, None) is None  # no counter times
+
+
+def test_focus_picks_the_game_s_main_window(dirs, monkeypatch):
+    from frametrace import process
+
+    windows = [  # (hwnd, pid, visible, owned), front to back
+        (11, 7, True, False),  # another program
+        (12, 42, False, False),  # the game's hidden window
+        (13, 42, True, True),  # the game's dialog (owned)
+        (14, 42, True, False),  # the game's main window
+        (15, 42, True, False),  # a second one further back
+    ]
+    assert process.main_window([42], windows) == 14
+    assert process.main_window([99], windows) is None
+    assert process.main_window([], windows) is None
+    if sys.platform != "win32":
+        assert process.bring_to_front([42]) is False and process.top_level_windows() == []
+    assert process.bring_to_front([]) is False
+
+    host = Host(Manifest(**MANIFEST), say=lambda _: None)
+    seen = []
+    monkeypatch.setattr(host, "running", lambda name: [42] if name == "cs2.exe" else [])
+    monkeypatch.setattr(process, "bring_to_front", lambda pids: seen.append(pids) or True)
+    assert host.focus("cs2.exe") is True and seen == [[42]]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows' window manager")
+def test_focus_finds_and_activates_a_real_window(tmp_path):
+    """On a real Windows desktop (CI's windows-latest): another process's Tk window is found
+    through EnumWindows, and activating it either works or says it didn't, without errors."""
+    import subprocess
+
+    from frametrace import process
+
+    code = (
+        "import tkinter as t; r = t.Tk(); r.title('frametrace focus'); "
+        "r.after(20000, r.destroy); r.mainloop()"
+    )
+    child = subprocess.Popen([sys.executable, "-c", code])
+    try:
+        hwnd = None
+        for _ in range(100):  # Tk's window appears within a few seconds
+            hwnd = process.main_window([child.pid], process.top_level_windows())
+            if hwnd:
+                break
+            time.sleep(0.1)
+        assert hwnd, "the child's window wasn't listed"
+        ok = process.bring_to_front([child.pid])
+        assert isinstance(ok, bool)
+        if ok:
+            fg = process.get_foreground_process()
+            assert fg is not None and fg.pid == child.pid
+    finally:
+        child.kill()
+        child.wait(10)
