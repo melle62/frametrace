@@ -113,6 +113,21 @@ RULES
    other bundles under "seen, not counted".
    For every new bundle without a label, name in the digest the one setting that differs
    from its comparison partner, and add "label your runs" to NEEDS.
+   When the table's Failed column shows "both clean" for every pair of a benchmark, its runs
+   have more than 1% of their time in hitches (quality.CLEAN_HITCH_PCT), so no test on that
+   tag can become a measured cost: say so, and never propose a test there as one that will
+   move a skill's measured numbers (on 2026-12-03 every "Frametrace Mirage v2" run had
+   1.03-1.41%).
+   List any run with capture.foreground_is_game false (the game wasn't the window in
+   front, so it may have run slowed down). In a bundle of three or more runs, the window and
+   aggregate.py already leave out a run that disagrees with the others beyond noise (the
+   combined result's stack.left_out names it), so say whether it was left out; in a bundle
+   of two, the bundle reads as spread.
+   Contributor keys: since PR #45 a contributor's key is computed from their install, and the
+   export moves an old key's files to the new key on that install's next share. When a key
+   disappears and another key's captures grow by the same count, say it is the same person
+   under a new key, not a new contributor (2026-12-03: `81bdccf7…` became `5d05acd8…`). The
+   level comes from aggregate.py's Contributors table, not from the key's history.
 
 FRESHNESS: at the start of every digest, read
 https://api.github.com/repos/melle62/frametrace-data/actions/workflows/export.yml/runs?per_page=1
