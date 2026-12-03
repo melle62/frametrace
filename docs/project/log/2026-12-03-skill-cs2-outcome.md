@@ -1,4 +1,4 @@
-# cs2 skill: Model / Texture Detail runs Low → High, seen 0 = Low, Shader '1 run'
+# cs2 skill: Model / Texture Detail runs Low → High, seen 0 = Low, Shader '1 run' (#59)
 
 - Why: the three "Skills Bot" lines in the Outcome of `docs/reports/2026-12-01-improve.md`
   waited on PR #42; it merged on 2026-12-02.
