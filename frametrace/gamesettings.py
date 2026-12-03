@@ -112,6 +112,16 @@ def _mtime(p: Path) -> float | None:
 SOURCE2_AUTODETECT = frozenset({"cpu_level", "gpu_level", "gpu_mem_level"})
 
 
+def _not_the_game_s(p: Path) -> bool:
+    """A Source 2 config that isn't the game's own: the Workshop Tools (Hammer) keep their own
+    video config and convars next to the game's (cs2_video_tools.txt), and a game update gives
+    shipped defaults (machine_convars_default.vcfg) a new date. Either one, newer than the
+    user's file, would win: the dev PC's CS2 runs read the Tools' MSAA 4X, High, High for a
+    day (2026-12-02) while the game ran None, Medium, Low."""
+    name = p.name.lower()
+    return "default" in name or "tools" in name
+
+
 def source2_candidates(game: GameInfo, steam: Path | None) -> list[Path]:
     out: list[Path] = []
     if steam and game.store_id:
@@ -124,7 +134,7 @@ def source2_candidates(game: GameInfo, steam: Path | None) -> list[Path]:
             out += list(Path(game.install_dir).glob("game/*/cfg/*video*.txt"))
         except OSError:
             pass
-    return out
+    return [p for p in out if not _not_the_game_s(p)]
 
 
 # Console variables that change rendering or the frame rate. Source engines name them by
@@ -153,9 +163,8 @@ def source2_convar_files(video: Path, game: GameInfo) -> list[Path]:
             found += list(Path(game.install_dir).glob("game/*/cfg/*machine_convars*.vcfg"))
     except OSError:
         return []
-    # Shipped defaults (machine_convars_default.vcfg) aren't the user's settings, and a game
-    # update gives them a new date, which would let them win over what the user set
-    found = [p for p in found if "default" not in p.name.lower()]
+    # Shipped defaults and the Workshop Tools' files aren't the user's settings (_not_the_game_s)
+    found = [p for p in found if not _not_the_game_s(p)]
     files = [(m, p) for p in found if (m := _mtime(p)) is not None]
     return [p for _, p in sorted(files)]
 
