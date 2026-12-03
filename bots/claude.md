@@ -138,10 +138,11 @@ that fit the files changed; check k always), but apply the changes yourself on t
 instead of listing them: commit with the trailer `Claude-Work: yes`, then comment
 "Claude work · <YYYY-MM-DD> · ready for Melvin" with what you changed. Skip the PR when the
 head commit already carries that trailer and no Melvin comment is newer than your last
-comment. If the head commit is under 30 minutes old, skip it this run: the session that
-opened it may still be pushing. Never post a second "ready for Melvin" on an unchanged head
-sha with no newer Melvin comment, and re-fetch the comments right before posting (section 2,
-step 5).
+comment. Work it even when its head commit is brand new. If your push is refused because the
+branch moved on (the session that opened it pushed again), fetch the branch, merge its new
+commits into yours and push again; never force-push. Never post a second "ready for Melvin"
+on an unchanged head sha with no newer Melvin comment, and re-fetch the comments right before
+posting (section 2, step 5).
 
 ## 4. Finish
 

@@ -366,7 +366,7 @@ How work moves between them:
 2. **One agent per branch.** Never commit to another agent's branch unless Melvin asks.
    Branch names: `feature/<slug>` or `fix/<slug>`. Two exceptions: a report PR
    (`feature/report-<YYYYMMDD>`) is opened by the Skills Bot and worked by Claude, and
-   Claude's task may finish a Claude PR whose head commit is over 30 minutes old.
+   Claude's task may finish any open Claude PR.
 3. **Check before you start.** `git fetch`, then look at open PRs. If one touches the files you
    need (above all `gui.py`, `report.py`, `summary.py`, `skills/frametrace/SKILL.md`), stop and
    ask Melvin, or build on that branch with his OK.
