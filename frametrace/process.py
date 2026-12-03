@@ -169,6 +169,103 @@ def get_foreground_process() -> ForegroundProcess | None:
     return ForegroundProcess(pid=pid.value, exe=exe, window_title=title.value)
 
 
+def main_window(pids: Iterable[int], windows: Iterable[tuple[int, int, bool, bool]]) -> int | None:
+    """The window to bring to the front for these processes: the first visible top-level window
+    without an owner (a dialog or tool window has one), in front-to-back order. windows:
+    (hwnd, pid, visible, owned) as EnumWindows lists them."""
+    wanted = set(pids)
+    return next((h for h, pid, visible, owned in windows
+                 if pid in wanted and visible and not owned), None)  # fmt: skip
+
+
+def _user32():
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.EnumWindows.argtypes = [_enum_proc(), wintypes.LPARAM]
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+    user32.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
+    user32.GetWindow.restype = wintypes.HWND
+    user32.GetForegroundWindow.restype = wintypes.HWND
+    for name in ("IsWindowVisible", "IsIconic", "BringWindowToTop", "SetForegroundWindow"):
+        getattr(user32, name).argtypes = [wintypes.HWND]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.AttachThreadInput.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.BOOL]
+    user32.PeekMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT,
+                                    wintypes.UINT, wintypes.UINT]  # fmt: skip
+    return user32
+
+
+def _enum_proc():
+    """EnumWindows' callback type (ctypes keeps one per signature). Windows only."""
+    import ctypes
+    from ctypes import wintypes
+
+    return ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+
+def top_level_windows() -> list[tuple[int, int, bool, bool]]:
+    """Every top-level window, front to back: (hwnd, pid, visible, owned). Windows only."""
+    if sys.platform != "win32":
+        return []
+    import ctypes
+    from ctypes import wintypes
+
+    user32 = _user32()
+    out: list[tuple[int, int, bool, bool]] = []
+
+    def visit(hwnd, _lparam):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        owned = bool(user32.GetWindow(hwnd, 4))  # GW_OWNER: a dialog or tool window
+        out.append((hwnd, pid.value, bool(user32.IsWindowVisible(hwnd)), owned))
+        return True
+
+    user32.EnumWindows(_enum_proc()(visit), 0)
+    return out
+
+
+def bring_to_front(pids: Iterable[int]) -> bool:
+    """Make a process's main window the one in front, as a click on it in the taskbar does:
+    restore it if minimized, then activate it. True when it is in front afterwards. Windows only.
+
+    Windows lets a program activate another program's window only while it is in front itself
+    or had the last input, so a game Frametrace starts through Steam opens behind the window you
+    were in. Sharing input state with the window in front for the length of the call
+    (AttachThreadInput) gives this thread that right. No key press or message is sent to the
+    game, and nothing is read from or written to it."""
+    pids = list(pids)
+    if sys.platform != "win32" or not pids:
+        return False
+    import ctypes
+    from ctypes import wintypes
+
+    hwnd = main_window(pids, top_level_windows())
+    if hwnd is None:
+        return False
+    user32 = _user32()
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    if user32.GetForegroundWindow() == hwnd:
+        return True
+    msg = wintypes.MSG()  # AttachThreadInput needs this thread to have a message queue
+    user32.PeekMessageW(ctypes.byref(msg), None, 0, 0, 0)  # PM_NOREMOVE
+    me = kernel32.GetCurrentThreadId()
+    front = user32.GetForegroundWindow()
+    other = user32.GetWindowThreadProcessId(front, None) if front else 0
+    attached = bool(other and other != me and user32.AttachThreadInput(me, other, True))
+    try:
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+    finally:
+        if attached:
+            user32.AttachThreadInput(me, other, False)
+    return user32.GetForegroundWindow() == hwnd
+
+
 def image_path(pid: int) -> str | None:
     """Full image path of a running process, or None (not Windows, gone, or protected)."""
     if sys.platform != "win32" or not pid:

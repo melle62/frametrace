@@ -154,8 +154,9 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   repo), daily improvement reports in `docs/reports/`, each AI's instructions in `bots/`.
 - Extensions (PR #49, 2026-12-02; `docs/extensions.md`): add-ons in their
   own repos that drive Frametrace through `frametrace/extension.py` only (launch a Steam game,
-  follow its log, back up and edit config files with crash-safe restore, marked recordings,
-  bundles). `python -m frametrace ext list|install|remove|run`. An installed extension shows
+  bring its window to the front (PR #57), follow its log, back up and edit config files with
+  crash-safe restore, marked recordings, bundles).
+  `python -m frametrace ext list|install|remove|run`. An installed extension shows
   on its games' profile pages in the window, with its options (manifest `options`), Start, its
   lines as they come and Stop (PR #54); its flags sit under the options row as a grid of
   checkboxes, under their `group` heading (`gui.flow`). The top bar's Market installs, updates
@@ -365,7 +366,7 @@ How work moves between them:
 2. **One agent per branch.** Never commit to another agent's branch unless Melvin asks.
    Branch names: `feature/<slug>` or `fix/<slug>`. Two exceptions: a report PR
    (`feature/report-<YYYYMMDD>`) is opened by the Skills Bot and worked by Claude, and
-   Claude's task may finish a Claude PR whose head commit is over 30 minutes old.
+   Claude's task may finish any open Claude PR.
 3. **Check before you start.** `git fetch`, then look at open PRs. If one touches the files you
    need (above all `gui.py`, `report.py`, `summary.py`, `skills/frametrace/SKILL.md`), stop and
    ask Melvin, or build on that branch with his OK.
