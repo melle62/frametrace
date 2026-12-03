@@ -15,9 +15,10 @@ The user can always override with an explicit process name or PID.
 
 from __future__ import annotations
 
+import contextlib
 import sys
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 
 # Processes that present frames but are never the game. Lowercase exe names.
@@ -264,6 +265,37 @@ def bring_to_front(pids: Iterable[int]) -> bool:
         if attached:
             user32.AttachThreadInput(me, other, False)
     return user32.GetForegroundWindow() == hwnd
+
+
+ES_CONTINUOUS = 0x80000000
+ES_SYSTEM_REQUIRED = 0x00000001
+ES_DISPLAY_REQUIRED = 0x00000002
+
+
+@contextlib.contextmanager
+def keep_awake() -> Iterator[bool]:
+    """While it's open, Windows doesn't sleep or turn the display off for idleness: an
+    unattended run (an extension's plan for a day) needs the PC and the game's window to stay
+    on. It holds on the thread that opens it and lets go when it closes; it yields whether it
+    holds. A screen saver or a lock on idle still comes (Windows doesn't let a program stop
+    those). Nothing on other systems."""
+    on = _execution_state(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+    try:
+        yield on
+    finally:
+        if on:
+            _execution_state(ES_CONTINUOUS)
+
+
+def _execution_state(flags: int) -> bool:
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.SetThreadExecutionState.restype = ctypes.c_uint
+    kernel32.SetThreadExecutionState.argtypes = [ctypes.c_uint]
+    return bool(kernel32.SetThreadExecutionState(flags))
 
 
 def image_path(pid: int) -> str | None:
