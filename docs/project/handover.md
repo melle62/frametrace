@@ -5,13 +5,15 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-12-01):** alpha. `main` = PR #41 (`213a562`, the community tables on data
-`fec4eaf`). Open: PR #42 (CS2 skill: MSAA None, CMAA2, Shader and Texture Filtering costs, in
-Claude's review loop) and PR #43 (the 2026-12-01 report). `pytest` on Linux: 171 pass, 15
-skip; with a display 180 pass, 1 skip; on the dev PC's Python 3.15 177 pass, 1 skip (before
-PR #36). CI on Python 3.10 and 3.13.
-Dataset `data` `fec4eaf` (2026-12-01 02:25 UTC): 122 captures, 36 comparisons, 2
-contributors (Melvin trusted), 16 usable one-change pairs (CS2, Dust Benchmark).
+**Status (2026-12-03):** alpha. `main` = PR #58 (`67783f5`). Open: PR #60 (the 2026-12-03
+report). `pytest` on Linux (no Tk): 290 pass, 40 skip. CI on Python 3.10 and 3.13.
+Dataset `data` `a69db08` (2026-12-03 02:26 UTC): 165 captures, 36 comparisons, 2
+contributors (Melvin trusted, now under key `5d05acd8…` since PR #45), 16 usable one-change
+pairs (CS2, Dust Benchmark). New since 2026-12-01: 43 runs of the Auto CS2 Benchmark
+extension on "Frametrace Mirage v1" and "v2", CS2 build 27045800; none count yet (hitch time
+over 1%), and their recorded game settings are the CS2 Workshop Tools', not the game's
+(PR #62). The benchmark map is version 3 since 2026-12-03 (runs tagged "Frametrace Mirage
+v3").
 
 ## Docs
 
@@ -114,7 +116,22 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
   link to the live SKILL.md. Account copies in Melvin's Claude account don't follow the repo:
   refresh them after a skill PR merges.
 - **Saved captures:** `Documents\Frametrace\captures\<date>-<game>\` (raw CSV, `result.json`,
-  `report.md`, `trace.json`). CLI: `report`, `compare`, `inspect`, `share-preview`.
+  `report.md`, `trace.json`). CLI: `report`, `compare`, `inspect`, `share-preview`. The rail
+  lists runs saved by another process as they land (PR #53).
+- **Contributor ID** (PR #45): the rail's foot shows each install its key, SHA-256 of its
+  install ID, computed alike by the app and the inbox; a click opens its page in the dataset.
+  Old salted keys move to the new ones on an install's next share.
+- **System tweaks** (PR #44, #47; `docs/project/system-tweaks.md`): 22 Windows settings with
+  a switch each and exact restore, hardware gates, per-game tweaks, the X3D check, presets
+  (shipped empty) and Melvin's test queue with the 12 s quick system test. Every capture
+  records every tweak's state. Sharing quick tests (PR #46) waits on Melvin deploying its
+  migration and `share` function.
+- **Extensions** (PR #49-#56; `docs/extensions.md`): add-ons in their own repos drive
+  Frametrace through `frametrace/extension.py` (Steam launch, logs, config edits with
+  crash-safe restore, marked recordings cut to sections on PresentMon's clock, the game's own
+  report). Run from a game's profile page with options and flags, or `python -m frametrace ext`;
+  installed from the Market (official index in `melle62/frametrace-market`, hash-checked, or a
+  GitHub address). First: Auto CS2 Benchmark (`melle62/frametrace-cs2-auto`, private for now).
 
 ## Key numbers and rules
 
@@ -179,7 +196,10 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
    FSR. MSAA 2X → None and CMAA2 from None are measured (the two-key 2X → CMAA2 path is not a
    counted pair); Shader Low → High and Texture Filtering 16X → 4X are measured. Same-settings
    Base bundles of two sessions on 2026-11-30 differ by about 7%: compare only within one
-   session.
+   session. "Frametrace Mirage v2" bundles agree within about 1.5% across one evening, but
+   its runs have 1.03-1.41% hitch time, over the 1% clean bar, so no v2 pair counts yet
+   (2026-12-03 report, Outcome). The map is version 3 since 2026-12-03 (a shorter start);
+   whether v3's runs are clean isn't known yet.
 2. Windows checks by hand of PR #11, #13, #17, #18, #19 and #28 (lists in AGENTS.md section 2:
    dragging with a real mouse, multi-select, benchmark tags); light mode by Melvin's own eye.
 3. The ForzaTech settings reader for FH6, then FH6 one-change runs.
@@ -190,6 +210,54 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 ## Latest changes
 
 Folded in from `docs/project/log/` (newest first):
+
+- 2026-12-03: PR #60 (this report's PR): `bots/research.md` rule 10 says when a benchmark's
+  pairs all fail "both clean" (Mirage v2), lists background runs and whether their bundle left
+  them out, reads a vanished contributor key as PR #45's new key, and never reads a Base's
+  settings from a run that recorded the Workshop Tools' config. The report's Outcome corrects
+  the Mirage Base: Model / Texture Detail and Shader Detail Low, so tests run Low → High.
+- 2026-12-03: PR #59 (merged): the CS2 skill: Model / Texture Detail runs Low → High on Dust
+  (seen 0 = Low), Shader Detail's cost is "1 run".
+- 2026-12-03: PR #61 (merged): Claude's PR task works a new Claude PR on its next run.
+- 2026-12-03: PR #62 (merged): the Source 2 reader skips files with "tools" or "default" in
+  the name. Every dev-PC CS2 run of 2026-12-02, and of 2026-12-03 before it, recorded the
+  Workshop Tools' `cs2_video_tools.txt` (MSAA 4X, Shadows High, Texture Detail High) while the
+  game ran `cs2_video.txt` (None, Medium, Low). Open: Melvin decides whether to repair those
+  runs' `game_settings`, local and shared.
+- 2026-12-02: PR #57 (merged): `Host.focus()`: an extension brings its game's window to the
+  front (Auto CS2 Benchmark 0.4.1 does it at every launch).
+- 2026-12-02: PR #56 (merged): an extension's flags as a grid of checkboxes under its options
+  row, grouped. Open: the panel on the dev PC at 100%, 125%, 150%.
+- 2026-12-02: PR #55 (merged): the Market (`frametrace/market.py`): official extensions from
+  `melle62/frametrace-market`'s index, hash-checked; custom ones from a GitHub address after a
+  warning. Open: frametrace-cs2-auto is private, so the Market can't install it yet.
+- 2026-12-02: PR #54 (merged): run an extension from its game's profile page (options,
+  Start, its lines, Stop).
+- 2026-12-02: PR #53 (merged): the rail lists runs saved outside the window every 2 s;
+  `report.md` lists a marked run's sections.
+- 2026-12-02: PR #52 (merged): `Recorder.halt()` stops PresentMon and analyses later; an
+  extension can pass the game's own report (`result.json` `game_report`).
+- 2026-12-02: PR #51 (merged): `Host.foreground()`, after a 40.6 FPS run with CS2 in the
+  background (`20261202-165718-cs2`).
+- 2026-12-02: PR #50 (merged): Windows command output read with `errors="replace"` (tasklist's
+  0xFF digit grouping broke the extension on the dev PC).
+- 2026-12-02: PR #49 (merged): the extension API and loader, marked recordings cut to the
+  extension's window on PresentMon's clock (`clock.py`). Open: a marked recording on real
+  PresentMon, the first Workshop-map runs.
+- 2026-12-02: PR #48 (merged, the 2026-12-02 report): `bots/research.md` reads the previous
+  report as Claude worked it and carries its Outcome over.
+- 2026-12-01: PR #46 (merged): quick system tests shared as kind `systest` (consent version
+  2), `docs/tweak-data.md` from `tools/aggregate.py`. Open: Melvin applies the migration and
+  deploys `share`, and merges the frametrace-data PR.
+- 2026-12-01: PR #47 (merged): per-game tweaks, VRR, the platform clock fix, a GPU count gate
+  and the X3D check. Open: Melvin's registry trace.
+- 2026-12-01: PR #44 (merged): system tweaks, exact restore, gates after the safety review
+  (19 taken out), presets and the test queue. Open: the "Not checked on Windows" list in
+  `docs/project/system-tweaks.md`.
+- 2026-12-01: PR #45 (merged): the Contributor ID in the rail; keys computed from the install.
+  Open: the dev PC check of the row.
+- 2026-12-01: PR #42 (merged): the CS2 skill's MSAA None, CMAA2, Shader and Texture Filtering
+  costs (export `fec4eaf`).
 
 - 2026-12-01: PR #43 (this report's PR): `tools/aggregate.py --report` lists the counted
   pairs with both sides' capture IDs; `bots/skills.md` cites a measured cost only with them,
