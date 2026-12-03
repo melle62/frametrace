@@ -335,6 +335,34 @@ def test_source2_shipped_defaults_never_override_the_user(tmp_path):
     assert "machine_convars_default" not in found.source
 
 
+def test_source2_workshop_tools_config_never_overrides_the_game_s(tmp_path):
+    """Dev PC, 2026-12-02/03: Hammer wrote cs2_video_tools.txt next to cs2_video.txt, newer, so
+    every CS2 run recorded the Tools' settings (MSAA 4X, shadows High, textures High) instead
+    of the game's (None, Medium, Low). The settings queue's check caught it."""
+    import os
+    import time
+
+    exe = steam_library(tmp_path)
+    cfg = tmp_path / "Steam" / "userdata" / "42" / "730" / "local" / "cfg"
+    cfg.mkdir(parents=True)
+    (cfg / "cs2_video.txt").write_text(CS2_VIDEO, encoding="utf-8")
+    tools = cfg / "cs2_video_tools.txt"
+    tools.write_text(CS2_VIDEO.replace('quality"\t\t"2"', 'quality"\t\t"3"'), encoding="utf-8")
+    (cfg / "cs2_machine_convars_tools.vcfg").write_text(
+        '"config" { "convars" { "fps_max" "999" } }', encoding="utf-8"
+    )
+    later = time.time() + 60
+    for f in cfg.glob("*tools*"):
+        os.utime(f, (later, later))
+    found = gamesettings.read_source2(game.identify("cs2.exe", str(exe)), tmp_path / "Steam")
+    d = dict(found.settings)
+    assert d["videocfg_shadow_quality"] == "2"  # the game's, not the Tools' 3
+    assert "fps_max" not in d  # the Tools' convars aren't read either
+    assert found.source.replace("\\", "/").endswith("/cfg/cs2_video.txt")
+    (cfg / "cs2_video.txt").unlink()  # only the Tools' file: nothing to read
+    assert gamesettings.read_source2(game.identify("cs2.exe", str(exe)), tmp_path / "Steam") is None
+
+
 def test_still_read_applies_todays_filters_to_saved_settings():
     still = gamesettings.still_read
     assert not still("Source 2 video config", "cpu_level", "3")  # filtered since 44772ac
