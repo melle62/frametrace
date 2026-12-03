@@ -129,7 +129,7 @@ def test_windows_stays_awake_while_an_extension_runs(dirs, monkeypatch):
     code = "def run(host, argv):\n    host.say(str(len(CALLS)))\n    return 0\n"
     write_ext(dirs / "extensions" / "demo-ext", code.replace("CALLS", "__import__('frametrace')"
               ".process._calls"))  # fmt: skip
-    process._calls = calls
+    monkeypatch.setattr(process, "_calls", calls, raising=False)
     said: list[str] = []
     assert extension.run("demo-ext", [], say=said.append) == 0
     awake = process.ES_CONTINUOUS | process.ES_SYSTEM_REQUIRED | process.ES_DISPLAY_REQUIRED
@@ -139,7 +139,6 @@ def test_windows_stays_awake_while_an_extension_runs(dirs, monkeypatch):
     calls.clear()
     assert extension.run("demo-ext", []) == 130
     assert calls == [awake, process.ES_CONTINUOUS]
-    del process._calls
 
 
 def test_keep_awake_does_nothing_off_windows(monkeypatch):
