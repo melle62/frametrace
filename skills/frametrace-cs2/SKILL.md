@@ -212,7 +212,11 @@ Frametrace reads `cs2_video.txt` from `Steam\userdata\<account>\730\local\cfg\` 
 when several Steam accounts have played) and lists its `setting.*` entries. From the convar files
 in the same folder (`cs2_user_convars_0_slot0.vcfg`) and the install's
 `cs2_machine_convars.vcfg` it adds the rendering convars (names starting with `fps_max`, `r_`,
-`mat_` or `engine_low_latency`); shipped defaults (`machine_convars_default.vcfg`) are skipped.
+`mat_` or `engine_low_latency`); shipped defaults (`machine_convars_default.vcfg`) are skipped,
+and so are the Workshop Tools' own files (`cs2_video_tools.txt`, written by Hammer next to the
+game's). Before that fix (PR #62, 2026-12-03), a PC with the Tools recorded the Tools'
+settings: on the maintainer's PC every run of 2026-12-02 and 2026-12-03 says MSAA 4X, Global
+Shadow Quality High, Model / Texture Detail High, where the game ran None, Medium and Low.
 
 Checked against the Video settings page on the maintainer's PC (2026-11-26). "Seen" marks a value
 matched to the menu; the rest of each range follows the menu's order and is unverified.
