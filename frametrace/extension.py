@@ -348,8 +348,8 @@ def preview(inst: Installed, argv: list[str]) -> list[str] | None:
     """What the extension would do with these arguments, from its optional
     preview(look, argv): lines the window shows under its options and redraws as they change (a
     plan, its order and how long it takes). None when it has none. look is a Lookups: it may
-    find files and read them, never change anything. The window calls it on its own thread, so
-    it must be quick. Errors are the caller's to show."""
+    find files and read them, never change anything. The window calls it on the thread that
+    draws it, so it must be quick. Errors are the caller's to show."""
     folder = inst.folder
     try:
         stamp = (inst.manifest.version, (folder / "__init__.py").stat().st_mtime_ns)

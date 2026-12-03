@@ -24,8 +24,12 @@
   preview). `pytest` with Tk (Linux, Xvfb): 327 pass, 8 skip; Python 3.10: 294 pass, 41 skip;
   `ruff check .`. The panel looked at under Xvfb in dark and light, with Auto CS2 Benchmark
   0.5.0 and the dev PC's `cs2_video.txt`. On Windows: no.
+- Review (Claude's PR task, 2026-12-03): the mouse wheel over a list field in the panel changed
+  its value as the page scrolled past (Tk's own combobox binding); the panel's list and number
+  fields now pass the wheel to the page (`_wheel_scrolls_page`), with a test that fails
+  without it. `preview()`'s docstring said "its own thread"; it runs on the window's thread.
 - Not checked on Windows: the panel at 100%, 125% and 150%; the checklist menu reopening after
-  a tick (Tk menus on Windows), and closing with a click outside or Esc; list fields scrolled
-  with the mouse wheel.
+  a tick (Tk menus on Windows), and closing with a click outside or Esc; the wheel over a list
+  field scrolling the page (`<MouseWheel>`; Linux's `<Button-4>`/`<Button-5>` are tested).
 - Open: Auto CS2 Benchmark 0.5.0 (frametrace-cs2-auto) uses all of it; an older Frametrace
   refuses its manifest, so merge this first. Ready for Melvin.

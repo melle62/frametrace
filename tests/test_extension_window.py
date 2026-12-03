@@ -329,6 +329,8 @@ def test_a_planner_draws_its_groups_a_table_and_its_preview(tk_root, tmp_path, m
     aa_base.set("4X")
     aa_base.event_generate("<<ComboboxSelected>>")
     assert app.ext_values("demo-ext")["--aa-base"] == "4"
+    aa_base.event_generate("<Button-5>", x=2, y=2)  # the wheel scrolls the page, not the value
+    assert aa_base.get() == "4X"
     assert _pump(tk_root, lambda: "plan --order rounds --every 3 --aa-base 4 --aa 2,8"
                  in _texts(app.page_profile))  # fmt: skip
     boom = next(w for w in _walk(page)

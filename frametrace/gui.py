@@ -2602,7 +2602,7 @@ class App:
                 "<<ComboboxSelected>>",
                 lambda _e: save(dict(choices).get(var.get()) or None),
             )
-            return box
+            return self._wheel_scrolls_page(box)
         if kind == "int":
             var = tk.StringVar(value="" if current is None else str(current))
             lo, hi = o.get("min", 1), o.get("max", 50)
@@ -2612,11 +2612,18 @@ class App:
                 font=t.fonts["mono_sm"],
             )  # fmt: skip
             var.trace_add("write", lambda *_a: save(var.get()))
-            return box
+            return self._wheel_scrolls_page(box)
         var = tk.StringVar(value=str(current or ""))  # text
         entry = ttk.Entry(holder, textvariable=var, width=18, font=t.fonts["body_sm"])
         var.trace_add("write", lambda *_a: save(var.get()))
         return entry
+
+    def _wheel_scrolls_page(self, box: ttk.Combobox) -> ttk.Combobox:
+        """The wheel over a list field scrolls the page: Tk's own binding would change the
+        field's value as the pointer passes over it."""
+        for seq in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+            box.bind(seq, lambda e: (self.page_profile.scroll(wheel_steps(e)), "break")[1])
+        return box
 
     def _ext_multi(self, holder, o: dict, current, save):
         """A multi option: a list field whose menu ticks any number of its values; it opens
