@@ -158,11 +158,13 @@ wrapping the PresentMon console 2.6.0. MIT. Alpha.
   crash-safe restore, marked recordings, bundles).
   `python -m frametrace ext list|install|remove|run`. An installed extension shows
   on its games' profile pages in the window, with its options (manifest `options`), Start, its
-  lines as they come and Stop (PR #54); its flags sit under the options row as a grid of
-  checkboxes, under their `group` heading (`gui.flow`). The top bar's Market installs, updates
-  and removes them: official ones from `melle62/frametrace-market`'s `index.json` (a commit
-  and a content hash each, checked before install), custom ones from a GitHub address after a
-  warning (PR #55, `frametrace/market.py`).
+  lines as they come and Stop (PR #54); grouped options sit under the row, each `group` under
+  its heading as a grid (`gui.flow`) or, with `row` and `column`, a table; a `multi` option
+  picks several values; an extension's `preview(look, argv)` shows its plan under the options,
+  redrawn as they change, with Start beside it (PR #63). The top bar's Market installs,
+  updates and removes them: official ones from `melle62/frametrace-market`'s `index.json` (a
+  commit and a content hash each, checked before install), custom ones from a GitHub address
+  after a warning (PR #55, `frametrace/market.py`).
   The window looks at the captures folder every 2 s and lists runs saved outside it (an
   extension's) as they land (PR #53); `report.md` lists a marked scene's sections.
   A recording can `stop()` as its run ends and `finish()` after the game closes; `finish()` also

@@ -19,6 +19,10 @@ The Host, API version 1:
     runs        bundle(folders, label), save_user(folders, **fields)
     progress    say(text), stopping, sleep(seconds), check()
 
+An extension may also have preview(look, argv) -> lines: the window shows them under its options
+before a run (a plan and how long it takes) and redraws them as the options change. look is a
+Lookups (steam_root, steam_app_dir): it finds and reads, never changes anything.
+
 Nothing here is game-specific: game knowledge lives in the extension.
 """
 
@@ -133,16 +137,19 @@ class Manifest:
         return m
 
 
-OPTION_KINDS = ("int", "choice", "text", "flag")
+OPTION_KINDS = ("int", "choice", "multi", "text", "flag")
 
 
 def _options(raw, path: Path) -> list[dict]:
     """A manifest's "options": the fields the window shows before a run, each turned into
     command-line arguments for run(host, argv) (argv_for). Each one: "arg" (an option such as
-    "--runs"), "label", "kind" (int, choice, text or flag), "default", and for int "min"/"max",
-    for choice "choices": [{"label": ..., "value": "1" or null (left out)}], an optional "help".
-    A flag may name a "group": the window draws flags under the row as a grid of checkboxes,
-    each group under its own heading."""
+    "--runs"), "label", "kind" (int, choice, multi, text or flag), "default", and for int
+    "min"/"max", for choice and multi "choices": [{"label": ..., "value": "1" or null (left
+    out; choice only)}], an optional "help". multi picks several of its choices (argv:
+    "--aa 2,4"); its default is a list of values. Any option may name a "group": the window
+    draws each group under the row with its own heading, its options in a grid, or as a table
+    when they name a "row" and a "column" (one setting per row, say, with a column for each of
+    its fields)."""
     if raw in (None, []):
         return []
     if not isinstance(raw, list):
@@ -158,9 +165,15 @@ def _options(raw, path: Path) -> list[dict]:
             raise ExtensionError(f"{path}: option {arg} kind is one of {', '.join(OPTION_KINDS)}")
         if not isinstance(o.get("label"), str) or not o["label"]:
             raise ExtensionError(f"{path}: option {arg} needs a label")
-        if "group" in o and (kind != "flag" or not isinstance(o["group"], str) or not o["group"]):
-            raise ExtensionError(f"{path}: option {arg} group is a heading, for flags only")
-        if kind == "choice":
+        if "group" in o and (not isinstance(o["group"], str) or not o["group"]):
+            raise ExtensionError(f"{path}: option {arg} group is a heading")
+        cell = [k for k in ("row", "column") if k in o]
+        if cell and (
+            len(cell) < 2 or "group" not in o
+            or not all(isinstance(o[k], str) and o[k] for k in cell)
+        ):  # fmt: skip
+            raise ExtensionError(f"{path}: option {arg} names a row and a column, in a group")
+        if kind in ("choice", "multi"):
             choices = o.get("choices")
             if not isinstance(choices, list) or not choices or not all(
                 isinstance(c, dict) and isinstance(c.get("label"), str)
@@ -168,6 +181,15 @@ def _options(raw, path: Path) -> list[dict]:
                 for c in choices
             ):  # fmt: skip
                 raise ExtensionError(f"{path}: option {arg} needs choices with a label and value")
+        if kind == "multi":
+            values = [c.get("value") for c in o["choices"]]
+            if not all(isinstance(v, str) and v and "," not in v for v in values):
+                raise ExtensionError(f"{path}: option {arg}'s values are words without commas")
+            default = o.get("default")
+            if default is not None and (
+                not isinstance(default, list) or not all(v in values for v in default)
+            ):
+                raise ExtensionError(f"{path}: option {arg} default is a list of its values")
         if kind == "int":
             for k in ("default", "min", "max"):
                 if o.get(k) is not None and (isinstance(o[k], bool) or not isinstance(o[k], int)):
@@ -178,7 +200,8 @@ def _options(raw, path: Path) -> list[dict]:
 
 def argv_for(options: list[dict], values: dict[str, object]) -> list[str]:
     """The arguments for run(host, argv) from the window's fields: values by "arg", the option's
-    default where there's none. An int is kept within min and max; a choice whose value is null,
+    default where there's none. An int is kept within min and max; a multi's picks are joined
+    with commas in its choices' order; a choice whose value is null, a multi with nothing picked,
     an empty text and a flag that's off are left out."""
     argv: list[str] = []
     for o in options:
@@ -196,6 +219,11 @@ def argv_for(options: list[dict], values: dict[str, object]) -> list[str]:
         elif kind == "choice":
             if v is not None and v != "":
                 argv += [arg, str(v)]
+        elif kind == "multi":
+            picked = set(v) if isinstance(v, (list, tuple)) else set()
+            chosen = [c["value"] for c in o["choices"] if c["value"] in picked]
+            if chosen:
+                argv += [arg, ",".join(chosen)]
         elif kind == "text":
             text = str(v or "").strip()
             if text:
@@ -299,6 +327,8 @@ def load(inst: Installed) -> ModuleType:
     if spec is None or spec.loader is None:
         raise ExtensionError(f"Can't import {inst.folder}")
     module = importlib.util.module_from_spec(spec)
+    for old in [k for k in sys.modules if k == name or k.startswith(name + ".")]:
+        del sys.modules[old]  # an update in the Market: its modules load afresh, never stale
     sys.modules[name] = module
     try:
         spec.loader.exec_module(module)
@@ -308,6 +338,33 @@ def load(inst: Installed) -> ModuleType:
     if not callable(getattr(module, "run", None)):
         raise ExtensionError(f"{inst.manifest.name} has no run(host, argv)")
     return module
+
+
+PREVIEW_LINES = 12  # the most lines a preview shows
+_previews: dict[Path, tuple[tuple, ModuleType]] = {}
+
+
+def preview(inst: Installed, argv: list[str]) -> list[str] | None:
+    """What the extension would do with these arguments, from its optional
+    preview(look, argv): lines the window shows under its options and redraws as they change (a
+    plan, its order and how long it takes). None when it has none. look is a Lookups: it may
+    find files and read them, never change anything. The window calls it on its own thread, so
+    it must be quick. Errors are the caller's to show."""
+    folder = inst.folder
+    try:
+        stamp = (inst.manifest.version, (folder / "__init__.py").stat().st_mtime_ns)
+    except OSError:
+        stamp = (inst.manifest.version, 0)
+    cached = _previews.get(folder)
+    if cached is None or cached[0] != stamp:
+        cached = (stamp, load(inst))
+        _previews[folder] = cached
+    fn = getattr(cached[1], "preview", None)
+    if not callable(fn):
+        return None
+    out = fn(Lookups(), list(argv))
+    lines = [out] if isinstance(out, str) else list(out or [])
+    return [str(line)[:300] for line in lines[:PREVIEW_LINES]]
 
 
 def run(ext_id: str, argv: list[str], say: Callable[[str], None] = print, **host_args) -> int:
@@ -488,7 +545,18 @@ class Capture:
         self._rec.cancel()
 
 
-class Host:
+class Lookups:
+    """What an extension may look up without a run: what its preview(look, argv) gets. Host has
+    the same methods."""
+
+    def steam_root(self) -> Path | None:
+        return game.steam_root()
+
+    def steam_app_dir(self, appid: str) -> Path | None:
+        return game.steam_app_dir(str(appid))
+
+
+class Host(Lookups):
     """What an extension may do. One per run; see the module docstring for the list."""
 
     def __init__(
@@ -576,12 +644,6 @@ class Host:
         return process.bring_to_front(self.running(name))
 
     # --- Steam ---
-
-    def steam_root(self) -> Path | None:
-        return game.steam_root()
-
-    def steam_app_dir(self, appid: str) -> Path | None:
-        return game.steam_app_dir(str(appid))
 
     def steam_launch(self, appid: str, args: list[str]) -> None:
         """Start a Steam game with launch options added for this start only (steam -applaunch).

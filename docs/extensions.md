@@ -51,23 +51,43 @@ closes. Its runs show in the captures list as they're saved.
 |---|---|
 | `arg` | the command-line option, `--runs` |
 | `label` | the field's name in the window |
-| `kind` | `int` (a number box; `min`, `max`), `choice` (a segmented control; `choices`: `[{"label": "One per run", "value": "1"}, {"label": "One for all", "value": null}]`, null leaves the option out), `text` (left out when empty) or `flag` (a checkbox; on adds `arg`) |
+| `kind` | `int` (a number box; `min`, `max`), `choice` (one of `choices`: `[{"label": "Rounds", "value": "rounds"}, {"label": "Yours", "value": null}]`, null leaves the option out), `multi` (any number of `choices`, joined with commas: `--aa 2,4`; values are words without commas, the default a list of them, nothing picked leaves it out), `text` (left out when empty) or `flag` (a checkbox; on adds `arg`) |
 | `default` | used until the user sets the field; the window remembers what they set |
 | `help` | a flag's text beside its checkbox, in place of its `label` |
-| `group` | flags only: a heading for the flags that share it |
+| `group` | a heading: the options that share it sit under it, below the row |
+| `row`, `column` | in a group, both: the group becomes a table, one row per `row` (a setting, say), one column per `column` (its baseline, its test values), each option in its cell |
 
-The `int`, `choice` and `text` fields sit in one row with Start at its right end, so keep them
-to a few. Flags go under that row as a grid of checkboxes, as many columns as the panel's width
-fits, each `group` under its own heading (flags without one first), so a long list (a settings
-queue's settings, say) never pushes Start off the panel.
+Options without a group sit in one row, with Start at its right end, so keep them to a few;
+flags without a group go in a grid under it. Each group follows under its heading: a grid of
+fields, as many columns as the panel's width fits, or a table. A `choice` with up to three
+choices is a segmented control outside a table and a list otherwise; a `multi` is a list field
+whose menu ticks values, open again after each tick.
 
 ```json
 "options": [
-  {"arg": "--runs", "label": "Runs", "kind": "int", "default": 5, "min": 1, "max": 30},
-  {"arg": "--runs-per-launch", "label": "CS2 launches", "kind": "choice", "default": "1",
-   "choices": [{"label": "One per run", "value": "1"}, {"label": "One for all", "value": null}]}
+  {"arg": "--label", "label": "Name", "kind": "text"},
+  {"arg": "--runs", "label": "Runs per setup", "kind": "int", "default": 3, "min": 1, "max": 30,
+   "group": "Capture planner"},
+  {"arg": "--aa-base", "label": "Anti-aliasing baseline", "kind": "choice", "group": "Settings",
+   "row": "Anti-aliasing", "column": "Baseline",
+   "choices": [{"label": "Yours", "value": null}, {"label": "2X MSAA", "value": "2"}]},
+  {"arg": "--aa", "label": "Anti-aliasing tests", "kind": "multi", "group": "Settings",
+   "row": "Anti-aliasing", "column": "Test values",
+   "choices": [{"label": "2X MSAA", "value": "2"}, {"label": "4X MSAA", "value": "4"}]}
 ]
 ```
+
+### A preview of the run
+
+An extension may also have `preview(look, argv) -> list[str]`: what it would do with the
+arguments the fields make (a plan, its order, how long it takes). The window shows the lines in
+a box under the options, with Start beside it, and draws them again 200 ms after a field
+changes (`extension.preview`; at most 12 lines of 300 characters). `look` is an
+`extension.Lookups` (`steam_root()`, `steam_app_dir(appid)`): it finds and reads files, and
+must never change anything. It runs on the window's thread, so keep it quick. An error shows as
+`Preview failed: …` in the box. The window keeps the module for previews and loads it again,
+submodules too, when the extension's version or `__init__.py` changes, as `run` loads it fresh
+each time.
 
 ## The Market
 

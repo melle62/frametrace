@@ -30,6 +30,37 @@ OPTIONS = [
 ]  # fmt: skip
 
 
+AA = [{"label": w, "value": v} for w, v in (("None", "0"), ("2X", "2"), ("4X", "4"), ("8X", "8"))]
+MULTI = {"arg": "--aa", "label": "AA", "kind": "multi", "choices": [{"label": "2X", "value": "2"}]}
+PLANNER = [
+    {"arg": "--order", "label": "Order", "kind": "choice", "group": "Capture planner",
+     "default": "rounds",
+     "choices": [{"label": "Rounds", "value": "rounds"}, {"label": "Blocks", "value": "blocks"}]},
+    {"arg": "--every", "label": "Baseline every", "kind": "int", "group": "Capture planner",
+     "default": 3, "min": 1, "max": 10},
+    {"arg": "--warmup", "label": "Warm-up run", "kind": "flag", "group": "Capture planner"},
+    {"arg": "--aa-base", "label": "Anti-aliasing baseline", "kind": "choice",
+     "group": "Settings", "row": "Anti-aliasing", "column": "Baseline",
+     "choices": [{"label": "Yours", "value": None}, *AA]},
+    {"arg": "--aa", "label": "Anti-aliasing tests", "kind": "multi", "group": "Settings",
+     "row": "Anti-aliasing", "column": "Test", "choices": AA},
+    {"arg": "--fsr-base", "label": "FSR baseline", "kind": "choice", "group": "Settings",
+     "row": "FSR", "column": "Baseline",
+     "choices": [{"label": "Yours", "value": None}, {"label": "Off", "value": "0"}]},
+    {"arg": "--fsr", "label": "FSR tests", "kind": "multi", "group": "Settings", "row": "FSR",
+     "column": "Test", "choices": [{"label": "Off", "value": "0"}, {"label": "On", "value": "1"}]},
+]  # fmt: skip
+
+
+def test_argv_for_a_planner():
+    """Several values of one option (multi) are joined with commas in the choices' order;
+    nothing picked, or a value saved before the option was a multi (a flag's True), leaves it
+    out."""
+    argv = extension.argv_for(PLANNER, {"--aa": ["8", "2"], "--aa-base": "4", "--fsr": True})
+    assert argv == ["--order", "rounds", "--every", "3", "--aa-base", "4", "--aa", "2,8"]
+    assert "--aa" not in extension.argv_for(PLANNER, {"--aa": []})
+
+
 def test_argv_for_follows_the_manifest():
     argv = extension.argv_for(OPTIONS, {"--runs": "99", "--label": "  MSAA 4x "})
     assert argv == ["--runs", "30", "--label", "MSAA 4x"]  # kept within max; null choice left out
@@ -38,7 +69,7 @@ def test_argv_for_follows_the_manifest():
 
 
 def test_manifest_options_are_checked(tmp_path):
-    ok = write_ext(tmp_path / "a", CODE, options=OPTIONS)
+    ok = write_ext(tmp_path / "a", CODE, options=OPTIONS + PLANNER)
     assert [o["arg"] for o in extension.Manifest.read(ok).options][:2] == ["--runs",
                                                                              "--runs-per-launch"]  # fmt: skip
     for bad in (
@@ -47,16 +78,20 @@ def test_manifest_options_are_checked(tmp_path):
         [{"arg": "--x", "label": "X", "kind": "choice", "choices": []}],
         [{"arg": "--runs", "label": "", "kind": "int"}],
         [{"arg": "--runs", "label": "Runs", "kind": "int", "max": "10"}],
-        [{"arg": "--runs", "label": "Runs", "kind": "int", "group": "Test"}],  # flags only
         [{"arg": "--aa", "label": "Anti-aliasing", "kind": "flag", "group": ""}],
+        [{"arg": "--aa", "label": "AA", "kind": "flag", "group": "S", "row": "AA"}],  # no column
+        [{"arg": "--aa", "label": "AA", "kind": "flag", "row": "AA", "column": "Test"}],  # group
+        [{**MULTI, "choices": [{"label": "2X", "value": None}]}],  # a multi's values are words
+        [{**MULTI, "choices": [{"label": "2X", "value": "2,4"}]}],  # without commas
+        [{**MULTI, "default": "2"}],  # its default is a list
         "--runs",
-    ):
+    ):  # fmt: skip
         folder = write_ext(tmp_path / "b", CODE, options=bad)
         with pytest.raises(extension.ExtensionError):
             extension.Manifest.read(folder)
 
 
-def _window(tk_root, tmp_path, monkeypatch, options=OPTIONS):
+def _window(tk_root, tmp_path, monkeypatch, options=OPTIONS, code=CODE):
     from frametrace import gui, hotkey, presentmon, sysinfo
 
     class Listener:
@@ -82,7 +117,7 @@ def _window(tk_root, tmp_path, monkeypatch, options=OPTIONS):
     monkeypatch.setattr(extension, "DATA_ROOT", tmp_path / "extension-data")
     monkeypatch.setattr(extension, "APP_DIR", tmp_path)
     ext_root = tmp_path / "extensions"
-    write_ext(ext_root / "demo-ext", CODE, games=["CS2.exe"], options=options)
+    write_ext(ext_root / "demo-ext", code, games=["CS2.exe"], options=options)
     write_ext(ext_root / "other-ext", CODE, id="other-ext", games=["DayZ_x64.exe"])
     root = tmp_path / "captures"
     folders = _saved_captures(root, apps=("cs2.exe", "cs2.exe", "DayZ_x64.exe"))
@@ -233,4 +268,86 @@ def test_a_long_run_line_keeps_stop_on_the_panel(tk_root, tmp_path, monkeypatch)
     assert _right(stop) <= _right(stop.master)
     app.stop_extension()
     assert _pump(tk_root, lambda: app.ext_run["state"] == "stopped")
+    app.on_close()
+
+
+PREVIEW_CODE = """
+def preview(look, argv):
+    if "--boom" in argv:
+        raise ValueError("boom")
+    return ["plan " + " ".join(argv), "about 12 min"]
+"""
+PREVIEW = CODE + PREVIEW_CODE
+
+
+def _start(page):
+    from frametrace.instruments import FlatButton
+
+    return next(w for w in _walk(page)
+                if isinstance(w, FlatButton) and w.text.cget("text") == "Start")  # fmt: skip
+
+
+def test_a_planner_draws_its_groups_a_table_and_its_preview(tk_root, tmp_path, monkeypatch):
+    """Auto CS2 Benchmark's Capture planner (Melvin, 2026-12-03): fields in a group, the
+    settings as a table (a baseline and test values per setting), and the plan the extension
+    previews, redrawn as the fields change, with Start under it."""
+    from tkinter import ttk
+
+    from frametrace import gui
+    from frametrace.instruments import Check, Segmented
+
+    options = [{"arg": "--label", "label": "Name", "kind": "text"}, *PLANNER,
+               {"arg": "--boom", "label": "Break the preview", "kind": "flag"}]  # fmt: skip
+    app, h = _window(tk_root, tmp_path, monkeypatch, options=options, code=PREVIEW)
+    tk_root.deiconify()
+    tk_root.geometry("1200x900")
+    app.open_profile(h.key)
+    for _ in range(4):
+        tk_root.update()
+    page = app.page_profile
+    texts = _texts(page)
+    for word in ("capture planner", "settings", "anti-aliasing", "fsr", "baseline", "test"):
+        assert word in texts
+    assert "plan --order rounds --every 3" in texts and "about 12 min" in texts
+    assert any(isinstance(w, Segmented) for w in _walk(page))  # Order: two choices
+    assert any(isinstance(w, Check) for w in _walk(page))  # Warm-up run
+    boxes = [w for w in _walk(page) if isinstance(w, ttk.Combobox)]
+    multis = [b for b in boxes if hasattr(b, "menu")]
+    lists = [b for b in boxes if not hasattr(b, "menu") and str(b.cget("state")) == "readonly"]
+    assert len(multis) == 2 and len(lists) == 2  # the table: a list and a multi per row
+    aa_base, aa = lists[0], multis[0]
+    assert int(aa_base.grid_info()["row"]) == int(aa.grid_info()["row"])  # one row each
+    assert int(aa_base.grid_info()["column"]) < int(aa.grid_info()["column"])
+    start = _start(page)
+    assert start.winfo_rooty() > aa.winfo_rooty()  # under the plan, the last thing to read
+    assert _right(start) <= _right(start.master)
+    aa.menu.invoke(1)  # tick 2X
+    aa.menu.invoke(3)  # and 8X
+    aa.menu.unpost()
+    assert app.ext_values("demo-ext")["--aa"] == ["2", "8"]
+    assert aa.get() == "2X, 8X"
+    aa_base.set("4X")
+    aa_base.event_generate("<<ComboboxSelected>>")
+    assert app.ext_values("demo-ext")["--aa-base"] == "4"
+    assert _pump(tk_root, lambda: "plan --order rounds --every 3 --aa-base 4 --aa 2,8"
+                 in _texts(app.page_profile))  # fmt: skip
+    boom = next(w for w in _walk(page)
+                if isinstance(w, Check) and "break the preview" in _texts(w))  # fmt: skip
+    boom.toggle()
+    assert _pump(tk_root, lambda: "preview failed: boom" in _texts(app.page_profile))
+    assert gui.EXT_PREVIEW_MS <= 500  # redrawn soon after a change, not on every keystroke
+    app.on_close()
+
+
+def test_an_extension_without_a_preview_keeps_start_in_its_row(tk_root, tmp_path, monkeypatch):
+    app, h = _window(tk_root, tmp_path, monkeypatch, options=OPTIONS + PLANNER)
+    tk_root.deiconify()
+    tk_root.geometry("1200x900")
+    app.open_profile(h.key)
+    for _ in range(4):
+        tk_root.update()
+    start = _start(app.page_profile)
+    texts = _texts(start.master)
+    assert "runs" in texts and "name" in texts  # the row of fields without a group
+    assert app.ext_preview is None
     app.on_close()
