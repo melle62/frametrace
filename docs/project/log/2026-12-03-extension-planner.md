@@ -28,6 +28,10 @@
   its value as the page scrolled past (Tk's own combobox binding); the panel's list and number
   fields now pass the wheel to the page (`_wheel_scrolls_page`), with a test that fails
   without it. `preview()`'s docstring said "its own thread"; it runs on the window's thread.
+- CI on Windows (Python 3.13) hung in `pytest` for an hour: the planner test ticks the checklist
+  from code, and the menu then posted itself again; on Windows posting a menu waits until it
+  closes. The menu now opens again only after a tick in a menu the user opened
+  (`_ext_multi`), so a tick from code never posts it.
 - Not checked on Windows: the panel at 100%, 125% and 150%; the checklist menu reopening after
   a tick (Tk menus on Windows), and closing with a click outside or Esc; the wheel over a list
   field scrolling the page (`<MouseWheel>`; Linux's `<Button-4>`/`<Button-5>` are tested).

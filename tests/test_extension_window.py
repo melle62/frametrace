@@ -322,8 +322,8 @@ def test_a_planner_draws_its_groups_a_table_and_its_preview(tk_root, tmp_path, m
     assert start.winfo_rooty() > aa.winfo_rooty()  # under the plan, the last thing to read
     assert _right(start) <= _right(start.master)
     aa.menu.invoke(1)  # tick 2X
-    aa.menu.invoke(3)  # and 8X
-    aa.menu.unpost()
+    aa.menu.invoke(3)  # and 8X: the menu wasn't opened by a click, so it isn't posted again
+    tk_root.update()  # (on Windows a posted menu would wait for a click: CI hung, 2026-12-03)
     assert app.ext_values("demo-ext")["--aa"] == ["2", "8"]
     assert aa.get() == "2X, 8X"
     aa_base.set("4X")

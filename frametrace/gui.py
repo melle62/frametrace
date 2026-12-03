@@ -2642,16 +2642,21 @@ class App:
             width=max(len(w) for w, _ in choices) + 6,
         )  # fmt: skip
         menu = self._menu(box)
-        box.menu = menu  # for tests and for the reopen below
+        box.menu = menu  # for tests
+        opened = {"by_user": False}
 
         def open_(_e=None) -> str:
+            opened["by_user"] = True
             menu.tk_popup(box.winfo_rootx(), box.winfo_rooty() + box.winfo_height())
             return "break"
 
         def tick() -> None:
             save([v for _, v in choices if ticks[v].get()])
             var.set(words())
-            if box.winfo_ismapped():
+            # open it again only after a tick in the menu the user opened: on Windows posting a
+            # menu waits until it closes, so a tick from code (a test) must never post it
+            if opened["by_user"] and box.winfo_ismapped():
+                opened["by_user"] = False
                 box.after_idle(open_)
 
         for w, v in choices:
