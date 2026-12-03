@@ -118,6 +118,37 @@ def test_a_crashed_run_is_put_back_on_the_next(dirs, tmp_path):
     assert Host(Manifest(**MANIFEST)).restore() == []
 
 
+def test_windows_stays_awake_while_an_extension_runs(dirs, monkeypatch):
+    """An unattended plan (Auto CS2 Benchmark for a working day, Melvin 2026-12-03) needs the
+    PC and the game's window on: no sleep, no display off, until the run ends, also when it's
+    stopped."""
+    from frametrace import process
+
+    calls: list[int] = []
+    monkeypatch.setattr(process, "_execution_state", lambda f: calls.append(f) or True)
+    code = "def run(host, argv):\n    host.say(str(len(CALLS)))\n    return 0\n"
+    write_ext(dirs / "extensions" / "demo-ext", code.replace("CALLS", "__import__('frametrace')"
+              ".process._calls"))  # fmt: skip
+    monkeypatch.setattr(process, "_calls", calls, raising=False)
+    said: list[str] = []
+    assert extension.run("demo-ext", [], say=said.append) == 0
+    awake = process.ES_CONTINUOUS | process.ES_SYSTEM_REQUIRED | process.ES_DISPLAY_REQUIRED
+    assert said == ["1"]  # on while it ran
+    assert calls == [awake, process.ES_CONTINUOUS]  # and let go after
+    write_ext(dirs / "extensions" / "demo-ext", "def run(h, a):\n    raise KeyboardInterrupt\n")
+    calls.clear()
+    assert extension.run("demo-ext", []) == 130
+    assert calls == [awake, process.ES_CONTINUOUS]
+
+
+def test_keep_awake_does_nothing_off_windows(monkeypatch):
+    from frametrace import process
+
+    monkeypatch.setattr(process.sys, "platform", "linux")
+    with process.keep_awake() as on:
+        assert on is False
+
+
 def test_changing_a_file_needs_a_backup(dirs, tmp_path):
     cfg = tmp_path / "demo.cfg"
     cfg.write_text('"v"\n{\n}\n')

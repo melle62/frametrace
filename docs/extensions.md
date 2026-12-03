@@ -26,7 +26,9 @@ puts back any file the extension left changed, then deletes both folders. Ctrl+C
 the extension discards the run in progress and closes the game, and Frametrace puts back every
 file it changed. When a run ends any other way (the extension returns or fails), Frametrace also
 stops any recording the extension left going, without saving it, so PresentMon never outlives
-the run.
+the run. While a run lasts, Windows doesn't sleep or turn the display off for idleness
+(`process.keep_awake`), so a plan can run for a day unattended; a screen saver or a lock on idle
+still comes, and takes the game's window out of the front.
 
 Runs land in the captures folder like any other, and the window lists them: it looks at the
 folder every 2 s (`capture.captures_signature`) and shows new runs, and changed ones (a label, a

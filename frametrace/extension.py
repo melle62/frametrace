@@ -369,15 +369,17 @@ def preview(inst: Installed, argv: list[str]) -> list[str] | None:
 
 def run(ext_id: str, argv: list[str], say: Callable[[str], None] = print, **host_args) -> int:
     """Run an installed extension to the end. Files it backed up are put back afterwards, and
-    before it starts if an earlier run stopped without doing so. host_args go to Host: the
-    window passes stopping (an Event it sets for Stop) and its captures_root."""
+    before it starts if an earlier run stopped without doing so. Windows doesn't sleep or turn
+    the display off while it runs (process.keep_awake): extensions run unattended. host_args go
+    to Host: the window passes stopping (an Event it sets for Stop) and its captures_root."""
     inst = find(ext_id, host_args.pop("root", None))
     module = load(inst)
     host = Host(inst.manifest, say=say, **host_args)
     if restored := host.restore():
         say(f"Put back {len(restored)} file(s) an earlier run left changed.")
     try:
-        return int(module.run(host, list(argv)) or 0)
+        with process.keep_awake():
+            return int(module.run(host, list(argv)) or 0)
     except (Stopped, KeyboardInterrupt):
         host.stopping.set()
         say("Stopped.")
