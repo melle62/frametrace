@@ -227,7 +227,7 @@ matched to the menu; the rest of each range follows the menu's order and is unve
 | `r_csgo_cmaa_enable` | Multisampling Anti-Aliasing Mode: CMAA2 | seen 0; seen 1 = CMAA2 (bundles `20261130-231451-cs2` and `20261130-235343-cs2` "CMAA2") |
 | `videocfg_shadow_quality` | Global Shadow Quality | seen 2 = High; 0 Low, 1 Medium, 3 Very High |
 | `videocfg_dynamic_shadows` | Dynamic Shadows | seen 1 = All; 0 = Sun Only |
-| `videocfg_texture_detail` | Model / Texture Detail | seen 2 = High; 0 Low, 1 Medium |
+| `videocfg_texture_detail` | Model / Texture Detail | seen 2 = High; seen 0 = Low (every Dust Benchmark Base, `fec4eaf`); 1 Medium |
 | `r_texturefilteringquality` | Texture Filtering Mode | seen 3 = Anisotropic 4X (bundle `20261130-232721-cs2`, unlabelled) and seen 5 = 16X (Dust Benchmark Base bundle `20261130-010823-cs2`); 0 Bilinear, 1 Trilinear, 2 2X, 4 8X |
 | `shaderquality` | Shader Detail | seen 0 = Low; seen 1 = High (bundle `20261130-232226-cs2` "Shader High") |
 | `videocfg_particle_detail` | Particle Detail | seen 0 = Low; 2 was the default (High) |
@@ -405,7 +405,7 @@ export `fec4eaf`).
   (community, 1 person) — the largest GPU cost of MSAA, Ambient Occlusion and Particle Detail.
   At 2X already, Shader Detail Low, Ambient Occlusion Disabled and Particle Detail Low come
   before CMAA2 or None; say CMAA2 or None costs visibility behind grates (guide A). Shader
-  Detail Low → High costs −3.8% avg and +7.0% GPU busy (community, 1 person) — a large GPU
+  Detail Low → High costs −3.8% avg and +7.0% GPU busy (community, 1 person, 1 run) — a large GPU
   cost, close to MSAA 2X → 4X. Community: 2X → None is +15.1% avg / −14.3% GPU busy
   (2 runs); CMAA2 from None is −3.5% avg / +6.3% GPU busy (1 run). Don't suggest None or
   CMAA2 ahead of cutting Shader Detail, Ambient Occlusion and Particle Detail. Ambient
@@ -455,7 +455,7 @@ export `fec4eaf`).
   don't recommend None. Then cheap looks: Anisotropic 16X (16X → 4X is −0.1% avg,
   community, 1 person); Ambient Occlusion (Off → High −2.1% avg, +3.0% GPU busy;
   community, 1 person). Shader Detail Low → High costs −3.8% avg and +7.0% GPU busy
-  (community, 1 person; see Measured costs) — not a cheap look.
+  (community, 1 person, 1 run; see Measured costs) — not a cheap look.
   High Dynamic Range Performance → Quality is not measured; Quality → Performance gave +3.0% avg
   (community, 1 person). Then Particle Detail (Low → High: −2.5% avg, −10.2% CPU-side 1% low;
   community, 1 person). When it isn't met, use the average-FPS order above.
@@ -494,7 +494,7 @@ start/end cue, throw away the first pass after loading):
 - One change per run, back to baseline after each, in this order:
   1. Global Shadow Quality Medium or High → Very High (Medium ↔ High and Medium ↔ Low
      measured)
-  2. Model / Texture Detail High → Medium
+  2. Model / Texture Detail Low → High (`videocfg_texture_detail` 0 → 2)
   3. Texture Filtering Mode, one Trilinear run to check guide A's 1% low (284.7 → 266.1).
      Anisotropic 16X → 4X is measured (keep 16X; see Measured costs).
   4. FidelityFX Super Resolution Disabled → Quality
