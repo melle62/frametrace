@@ -1,4 +1,4 @@
-# Read the game's video config, not the Workshop Tools'
+# Read the game's video config, not the Workshop Tools' (#62)
 
 - Why: Melvin's first settings queue (Auto CS2 Benchmark 0.4.0, 2026-12-03 16:02) stopped
   after run 1: its check found `msaa_samples` 4 in the run's `result.json` where his
