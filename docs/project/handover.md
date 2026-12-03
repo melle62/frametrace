@@ -5,15 +5,15 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-12-03):** alpha. `main` = PR #56 (`58b8ddc`). Open: PR #57 (an extension
-brings its game's window to the front), PR #58 (community data 2026-12-03), PR #59 (CS2
-skill: Texture Detail direction, Shader "1 run"; ready for Melvin) and PR #60 (the 2026-12-03
-report). `pytest` on Linux (no Tk): 288 pass, 39 skip. CI on Python 3.10 and 3.13.
+**Status (2026-12-03):** alpha. `main` = PR #58 (`67783f5`). Open: PR #60 (the 2026-12-03
+report). `pytest` on Linux (no Tk): 290 pass, 40 skip. CI on Python 3.10 and 3.13.
 Dataset `data` `a69db08` (2026-12-03 02:26 UTC): 165 captures, 36 comparisons, 2
 contributors (Melvin trusted, now under key `5d05acd8…` since PR #45), 16 usable one-change
 pairs (CS2, Dust Benchmark). New since 2026-12-01: 43 runs of the Auto CS2 Benchmark
 extension on "Frametrace Mirage v1" and "v2", CS2 build 27045800; none count yet (hitch time
-over 1%).
+over 1%), and their recorded game settings are the CS2 Workshop Tools', not the game's
+(PR #62). The benchmark map is version 3 since 2026-12-03 (runs tagged "Frametrace Mirage
+v3").
 
 ## Docs
 
@@ -198,7 +198,8 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
    Base bundles of two sessions on 2026-11-30 differ by about 7%: compare only within one
    session. "Frametrace Mirage v2" bundles agree within about 1.5% across one evening, but
    its runs have 1.03-1.41% hitch time, over the 1% clean bar, so no v2 pair counts yet
-   (2026-12-03 report, Outcome).
+   (2026-12-03 report, Outcome). The map is version 3 since 2026-12-03 (a shorter start);
+   whether v3's runs are clean isn't known yet.
 2. Windows checks by hand of PR #11, #13, #17, #18, #19 and #28 (lists in AGENTS.md section 2:
    dragging with a real mouse, multi-select, benchmark tags); light mode by Melvin's own eye.
 3. The ForzaTech settings reader for FH6, then FH6 one-change runs.
@@ -212,7 +213,19 @@ Folded in from `docs/project/log/` (newest first):
 
 - 2026-12-03: PR #60 (this report's PR): `bots/research.md` rule 10 says when a benchmark's
   pairs all fail "both clean" (Mirage v2), lists background runs and whether their bundle left
-  them out, and reads a vanished contributor key as PR #45's new key.
+  them out, reads a vanished contributor key as PR #45's new key, and never reads a Base's
+  settings from a run that recorded the Workshop Tools' config. The report's Outcome corrects
+  the Mirage Base: Model / Texture Detail and Shader Detail Low, so tests run Low → High.
+- 2026-12-03: PR #59 (merged): the CS2 skill: Model / Texture Detail runs Low → High on Dust
+  (seen 0 = Low), Shader Detail's cost is "1 run".
+- 2026-12-03: PR #61 (merged): Claude's PR task works a new Claude PR on its next run.
+- 2026-12-03: PR #62 (merged): the Source 2 reader skips files with "tools" or "default" in
+  the name. Every dev-PC CS2 run of 2026-12-02, and of 2026-12-03 before it, recorded the
+  Workshop Tools' `cs2_video_tools.txt` (MSAA 4X, Shadows High, Texture Detail High) while the
+  game ran `cs2_video.txt` (None, Medium, Low). Open: Melvin decides whether to repair those
+  runs' `game_settings`, local and shared.
+- 2026-12-02: PR #57 (merged): `Host.focus()`: an extension brings its game's window to the
+  front (Auto CS2 Benchmark 0.4.1 does it at every launch).
 - 2026-12-02: PR #56 (merged): an extension's flags as a grid of checkboxes under its options
   row, grouped. Open: the panel on the dev PC at 100%, 125%, 150%.
 - 2026-12-02: PR #55 (merged): the Market (`frametrace/market.py`): official extensions from

@@ -128,6 +128,12 @@ RULES
    disappears and another key's captures grow by the same count, say it is the same person
    under a new key, not a new contributor (2026-12-03: `81bdccf7…` became `5d05acd8…`). The
    level comes from aggregate.py's Contributors table, not from the key's history.
+   Never read a Base's settings, or a test's direction, from a run whose game_settings came
+   from a game's tools config: game_settings.source naming `cs2_video_tools.txt`, or any dev-PC
+   CS2 run of 2026-12-02, or of 2026-12-03 before PR #62 (they recorded the CS2 Workshop
+   Tools' MSAA 4X, Shader High, Model / Texture Detail High; the game ran MSAA None, Shader
+   Low, Model / Texture Detail Low). Take that Base's settings from a later run of the same
+   tag, or say they are unknown.
 
 FRESHNESS: at the start of every digest, read
 https://api.github.com/repos/melle62/frametrace-data/actions/workflows/export.yml/runs?per_page=1
