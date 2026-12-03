@@ -405,11 +405,12 @@ export `fec4eaf`).
   (community, 1 person) — the largest GPU cost of MSAA, Ambient Occlusion and Particle Detail.
   At 2X already, Shader Detail Low, Ambient Occlusion Disabled and Particle Detail Low come
   before CMAA2 or None; say CMAA2 or None costs visibility behind grates (guide A). Shader
-  Detail Low → High costs −3.8% avg and +7.0% GPU busy (community, 1 person, 1 run) — a large GPU
-  cost, close to MSAA 2X → 4X. Community: 2X → None is +15.1% avg / −14.3% GPU busy
-  (2 runs); CMAA2 from None is −3.5% avg / +6.3% GPU busy (1 run). Don't suggest None or
-  CMAA2 ahead of cutting Shader Detail, Ambient Occlusion and Particle Detail. Ambient
-  Occlusion Off → High (`videocfg_ao_detail` 0 → 3) costs −2.1% avg and +3.0% GPU busy.
+  Detail Low → High costs −3.8% avg and +7.0% GPU busy (community, 1 person, 1 run)
+  — a large GPU cost, close to MSAA 2X → 4X. Community: 2X → None is +15.1% avg /
+  −14.3% GPU busy (2 runs); CMAA2 from None is −3.5% avg / +6.3% GPU busy (1 run).
+  Don't suggest None or CMAA2 ahead of cutting Shader Detail, Ambient Occlusion and
+  Particle Detail. Ambient Occlusion Off → High (`videocfg_ao_detail` 0 → 3) costs
+  −2.1% avg and +3.0% GPU busy.
   Particle Detail Low → High costs −2.5% avg and only +1.2% GPU busy but −10.2% CPU-side
   1% low. Added up, the one-change GPU busy costs of MSAA 2X → 4X (+7.9%), Ambient
   Occlusion Off → High (+3.0%) and Particle Detail Low → High (+1.2%) come to about
