@@ -1,4 +1,4 @@
-# Extension options: a list the user adds to
+# Extension options: a list the user adds to (#67)
 
 - Why: Melvin (2026-12-04) wants Auto CS2 Benchmark to run any Workshop benchmark map a user
   adds by its ID and name, kept in a list (first: Angel's CS2 FPS BENCHMARK DUST2, checked by
