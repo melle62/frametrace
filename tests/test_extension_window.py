@@ -353,3 +353,115 @@ def test_an_extension_without_a_preview_keeps_start_in_its_row(tk_root, tmp_path
     assert "runs" in texts and "name" in texts  # the row of fields without a group
     assert app.ext_preview is None
     app.on_close()
+
+
+LIBRARY = {
+    "arg": "--map", "label": "Map", "kind": "choice", "default": "ours",
+    "choices": [{"label": "Our map", "value": "ours"}],
+    "add": {"label": "Add map", "title": "Add a map", "prompt": "Its ID and name."},
+}  # fmt: skip
+LIBRARY_CODE = (
+    CODE
+    + """
+def add_choice(look, arg, text):
+    parts = text.split()
+    if len(parts) != 2 or not parts[0].isdigit():
+        return "Type the map's ID, then its name."
+    return {"label": parts[1] + " (" + parts[0] + ")", "value": parts[0] + ":" + parts[1]}
+"""
+)
+
+
+def test_a_choice_the_user_adds_to_is_checked(tmp_path):
+    ok = write_ext(tmp_path / "a", CODE, options=[LIBRARY])
+    assert extension.Manifest.read(ok).options[0]["add"]["label"] == "Add map"
+    for bad in (
+        [{**LIBRARY, "kind": "multi", "default": ["ours"]}],  # only a choice takes add
+        [{**LIBRARY, "add": "Add map"}],
+        [{**LIBRARY, "add": {"label": 3}}],
+    ):
+        folder = write_ext(tmp_path / "b", CODE, options=bad)
+        with pytest.raises(extension.ExtensionError):
+            extension.Manifest.read(folder)
+
+
+def test_argv_for_keeps_an_added_choice_and_drops_a_removed_one():
+    added = {"--map": [{"label": "de_dust2 (1)", "value": "1:de_dust2"}]}
+    assert extension.argv_for([LIBRARY], {"--map": "1:de_dust2"}, added) == ["--map", "1:de_dust2"]
+    assert extension.argv_for([LIBRARY], {"--map": "2:gone"}, added) == ["--map", "ours"]
+    assert extension.argv_for([LIBRARY], {"--map": "2:gone"}) == ["--map", "2:gone"]  # as before
+
+
+def test_add_choice_asks_the_extension(tmp_path):
+    folder = write_ext(tmp_path / "with", LIBRARY_CODE, options=[LIBRARY])
+    inst = extension.Installed(folder, extension.Manifest.read(folder))
+    got = extension.add_choice(inst, "--map", "  3240880604   de_dust2 ")
+    assert got == {"label": "de_dust2 (3240880604)", "value": "3240880604:de_dust2"}
+    with pytest.raises(extension.ExtensionError, match="Type the map's ID"):
+        extension.add_choice(inst, "--map", "dust")
+    with pytest.raises(extension.ExtensionError, match="Type something"):
+        extension.add_choice(inst, "--map", "   ")
+    plain = write_ext(tmp_path / "without", CODE, options=[LIBRARY])
+    inst = extension.Installed(plain, extension.Manifest.read(plain))
+    assert extension.add_choice(inst, "--map", "x y") == {"label": "x y", "value": "x y"}
+    broken = write_ext(tmp_path / "broken", CODE + "\ndef add_choice(look, arg, text):\n"
+                       "    return {'label': '', 'value': 'v'}\n", options=[LIBRARY])  # fmt: skip
+    inst = extension.Installed(broken, extension.Manifest.read(broken))
+    with pytest.raises(extension.ExtensionError, match="gave no choice"):
+        extension.add_choice(inst, "--map", "x")
+
+
+def test_the_user_adds_a_map_picks_it_and_removes_it(tk_root, tmp_path, monkeypatch):
+    """Auto CS2 Benchmark's map library (Melvin, 2026-12-04): any Workshop map by its ID and
+    name, kept between runs, picked from the list, removed again."""
+    from tkinter import ttk
+
+    from frametrace import gui
+    from frametrace.instruments import FlatButton
+
+    options = [LIBRARY, {"arg": "--label", "label": "Name", "kind": "text"}]
+    app, h = _window(tk_root, tmp_path, monkeypatch, options=options, code=LIBRARY_CODE)
+    asked = []
+    answers = iter(["dust", "3240880604 de_dust2"])
+
+    def ask(app_, title, prompt, initial="", choices=None, action="Save"):
+        asked.append((title, prompt, initial, action))
+        return next(answers)
+
+    monkeypatch.setattr(gui.TextDialog, "ask", staticmethod(ask))
+    app.open_profile(h.key)
+    tk_root.update()
+    texts = _texts(app.page_profile)
+    assert "add map" in texts and "remove" not in texts
+    inst = app.extensions_for(h)[0]
+    add = next(w for w in _walk(app.page_profile)
+               if isinstance(w, FlatButton) and w.text.cget("text") == "Add map")  # fmt: skip
+    add.command()
+    tk_root.update()
+    assert [a[0] for a in asked] == ["Add a map", "Add a map"] and asked[0][3] == "Add"
+    assert asked[1][1].startswith("Type the map's ID") and asked[1][2] == "dust"  # asked again
+    saved = json.loads((tmp_path / "settings.json").read_text())
+    assert saved["ext_choices"]["demo-ext"]["--map"] == [
+        {"label": "de_dust2 (3240880604)", "value": "3240880604:de_dust2"}
+    ]
+    assert saved["ext_options"]["demo-ext"]["--map"] == "3240880604:de_dust2"
+    assert app.ext_argv(inst) == ["--map", "3240880604:de_dust2"]
+    box = next(w for w in _walk(app.page_profile) if isinstance(w, ttk.Combobox))
+    assert box.get() == "de_dust2 (3240880604)"
+    assert list(box.cget("values")) == ["Our map", "de_dust2 (3240880604)"]
+    assert "remove" in _texts(app.page_profile)
+    box.set("Our map")  # picking the built-in one hides Remove
+    box.event_generate("<<ComboboxSelected>>")
+    tk_root.update()
+    assert app.ext_argv(inst) == ["--map", "ours"] and "remove" not in _texts(app.page_profile)
+    app.set_ext_value("demo-ext", "--map", "3240880604:de_dust2")
+    app.render_main()
+    tk_root.update()
+    remove = next(w for w in _walk(app.page_profile)
+                  if isinstance(w, FlatButton) and w.text.cget("text") == "Remove")  # fmt: skip
+    remove.command()
+    tk_root.update()
+    assert app.ext_added("demo-ext") == {"--map": []}
+    assert app.ext_argv(inst) == ["--map", "ours"]
+    assert "remove" not in _texts(app.page_profile)
+    app.on_close()

@@ -58,6 +58,7 @@ closes. Its runs show in the captures list as they're saved.
 | `help` | a flag's text beside its checkbox, in place of its `label` |
 | `group` | a heading: the options that share it sit under it, below the row |
 | `row`, `column` | in a group, both: the group becomes a table, one row per `row` (a setting, say), one column per `column` (its baseline, its test values), each option in its cell |
+| `add` | on a `choice`: a list the user adds to (below). `{"label": "Add map", "title": "Add a Workshop map", "prompt": "…"}`, each text optional |
 
 Options without a group sit in one row, with Start at its right end, so keep them to a few;
 flags without a group go in a grid under it. Each group follows under its heading: a grid of
@@ -77,6 +78,30 @@ whose menu ticks values, open again after each tick.
    "row": "Anti-aliasing", "column": "Test values",
    "choices": [{"label": "2X MSAA", "value": "2"}, {"label": "4X MSAA", "value": "4"}]}
 ]
+```
+
+### A list the user adds to
+
+A `choice` with `add` is a list field with an **Add** button beside it (its `label`). Add opens
+a small dialog with one line of text (its `title` and `prompt`), and the extension's optional
+`add_choice(look, arg, text)` turns that text into a choice: it returns
+`{"label": "de_dust2 (3240880604)", "value": "3240880604:de_dust2"}`, or a string that says
+what's wrong, which the dialog shows above the prompt while it asks again with the text kept.
+Without `add_choice` the text is both label and value. Like `preview`, it runs on the window's
+thread and may look things up (`look`), never change anything.
+
+The user's choices are kept in the window's `settings.json` (`ext_choices`, by extension and
+option) and listed after the manifest's own; the new one is picked. While one of them is
+picked, **Remove** sits next to Add and takes it out of the list (the option goes back to its
+default). A value no longer in the list (removed since) runs as the default
+(`extension.argv_for(options, values, added)`). The command line takes any value, as before:
+`ext run cs2-auto --map 3240880604:de_dust2`.
+
+```json
+{"arg": "--map", "label": "Map", "kind": "choice", "default": "frametrace",
+ "choices": [{"label": "Frametrace Mirage", "value": "frametrace"}],
+ "add": {"label": "Add map", "title": "Add a Workshop map",
+         "prompt": "The map's Workshop ID and its name, like `3240880604 de_dust2`."}}
 ```
 
 ### A preview of the run

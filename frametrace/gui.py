@@ -2315,11 +2315,69 @@ class App:
                 self.root.after_cancel(self.ext_preview_job)
             self.ext_preview_job = self.root.after(EXT_PREVIEW_MS, self.refresh_ext_preview)
 
+    def ext_added(self, ext_id: str) -> dict[str, list[dict]]:
+        """The choices the user added to the extension's options with "add", by arg."""
+        lib = (self.settings.get("ext_choices") or {}).get(ext_id) or {}
+        return {arg: [dict(c) for c in choices] for arg, choices in lib.items()}
+
+    def ext_argv(self, inst: extension.Installed) -> list[str]:
+        """The run's arguments from the extension's fields as set."""
+        m = inst.manifest
+        return extension.argv_for(m.options, self.ext_values(m.id), self.ext_added(m.id))
+
+    def add_ext_choice(self, inst: extension.Installed, o: dict) -> None:
+        """Ask for a new choice for an option with "add" (a Workshop map, say), have the
+        extension read it, keep it in settings.json and pick it. What's wrong with the text is
+        said in the dialog, which asks again with the text kept."""
+        m, arg = inst.manifest, o["arg"]
+        add = o.get("add") or {}
+        title = add.get("title") or add.get("label") or f"Add {o['label'].lower()}"
+        prompt = add.get("prompt") or f"A new {o['label'].lower()} for {m.name}."
+        text, problem = "", ""
+        while True:
+            answer = TextDialog.ask(
+                self, title, f"{problem}\n\n{prompt}" if problem else prompt, initial=text,
+                action="Add",
+            )  # fmt: skip
+            if answer is None:
+                return
+            try:
+                choice = extension.add_choice(inst, arg, answer)
+                break
+            except extension.ExtensionError as e:
+                text, problem = answer, str(e)
+            except Exception as e:  # noqa: BLE001  an extension's bug, said, never a crash
+                text, problem = answer, f"{m.name} couldn't read that: {e}"
+        lib = dict(self.settings.get("ext_choices") or {})
+        mine = dict(lib.get(m.id) or {})
+        own = {c.get("value") for c in o["choices"]}
+        kept = [c for c in mine.get(arg, []) if c.get("value") != choice["value"]]
+        mine[arg] = kept if choice["value"] in own else [*kept, choice]
+        lib[m.id] = mine
+        self.settings["ext_choices"] = lib
+        self.set_ext_value(m.id, arg, choice["value"])  # saves settings.json too
+        self.render_main()
+
+    def remove_ext_choice(self, inst: extension.Installed, o: dict, value: str) -> None:
+        """Take a choice the user added out of the list; the option goes back to its default
+        when it was the one picked."""
+        m, arg = inst.manifest, o["arg"]
+        lib = dict(self.settings.get("ext_choices") or {})
+        mine = dict(lib.get(m.id) or {})
+        mine[arg] = [c for c in mine.get(arg, []) if c.get("value") != value]
+        lib[m.id] = mine
+        self.settings["ext_choices"] = lib
+        if self.ext_values(m.id).get(arg, o.get("default")) == value:
+            self.set_ext_value(m.id, arg, o.get("default"))
+        else:
+            save_settings(self.settings)
+        self.render_main()
+
     def ext_preview_lines(self, inst: extension.Installed) -> list[str] | None:
         """The extension's preview of a run with the options as set, or None when it has none.
         An extension that doesn't load shows none (Start says why); a preview that fails says
         so in the box."""
-        argv = extension.argv_for(inst.manifest.options, self.ext_values(inst.manifest.id))
+        argv = self.ext_argv(inst)
         try:
             return extension.preview(inst, argv)
         except extension.ExtensionError:
@@ -2343,7 +2401,7 @@ class App:
         if self.recorder and self.recorder.state != "idle":
             self.show_note("A capture is recording.", "Stop it before an auto benchmark.", "warn")
             return
-        argv = extension.argv_for(m.options, self.ext_values(m.id))
+        argv = self.ext_argv(inst)
         stopping = threading.Event()
         events = self.events
 
@@ -2586,9 +2644,12 @@ class App:
         if kind == "multi":
             return self._ext_multi(holder, o, current, save)
         if kind == "choice":
+            added = self.ext_added(ext_id).get(arg, []) if o.get("add") is not None else []
             choices = [(c["label"], "" if c.get("value") is None else c["value"])
-                       for c in o["choices"]]  # fmt: skip
+                       for c in [*o["choices"], *added]]  # fmt: skip
             now = "" if current is None else str(current)
+            if o.get("add") is not None:
+                return self._ext_library(holder, inst, o, choices, now, added)
             if not table and len(choices) <= 3:
                 var = tk.StringVar(value=now)
                 return Segmented(holder, t, choices, var, lambda: save(var.get() or None))
@@ -2617,6 +2678,41 @@ class App:
         entry = ttk.Entry(holder, textvariable=var, width=18, font=t.fonts["body_sm"])
         var.trace_add("write", lambda *_a: save(var.get()))
         return entry
+
+    def _ext_library(self, holder, inst: extension.Installed, o: dict, choices, now, added):
+        """A choice the user adds to: its list (the manifest's choices, then the user's), an Add
+        button, and Remove while one of the user's own is picked."""
+        t = self.t
+        ext_id, arg = inst.manifest.id, o["arg"]
+        known = [v for _, v in choices]
+        if now not in known:  # removed since, or never set: the default
+            d = o.get("default")
+            now = "" if d is None else str(d)
+        cell = frame(holder, t, "surface1")
+        words = [w for w, _ in choices]
+        var = tk.StringVar(value=next((w for w, v in choices if v == now), words[0]))
+
+        def picked(_e=None) -> None:
+            self.set_ext_value(ext_id, arg, dict(choices).get(var.get()) or None)
+            self.root.after_idle(self.render_main)  # Remove shows for the user's own only
+
+        box = ttk.Combobox(
+            cell, textvariable=var, values=words, state="readonly", font=t.fonts["body_sm"],
+            width=max(len(w) for w in words) + 1,
+        )  # fmt: skip
+        box.bind("<<ComboboxSelected>>", picked)
+        self._wheel_scrolls_page(box).pack(side="left")
+        add = o.get("add") or {}
+        FlatButton(
+            cell, t, add.get("label") or "Add", lambda: self.add_ext_choice(inst, o), "ghost",
+            small=True,
+        ).pack(side="left", padx=(sp("sm"), 0))  # fmt: skip
+        if any(c.get("value") == now for c in added):
+            FlatButton(
+                cell, t, "Remove", lambda: self.remove_ext_choice(inst, o, now), "ghost",
+                small=True,
+            ).pack(side="left", padx=(sp("xs"), 0))  # fmt: skip
+        return cell
 
     def _wheel_scrolls_page(self, box: ttk.Combobox) -> ttk.Combobox:
         """The wheel over a list field scrolls the page: Tk's own binding would change the
@@ -6483,9 +6579,15 @@ class TextDialog:
 
     @staticmethod
     def ask(
-        app: App, title: str, prompt: str, initial: str = "", choices: list[str] | None = None
+        app: App,
+        title: str,
+        prompt: str,
+        initial: str = "",
+        choices: list[str] | None = None,
+        action: str = "Save",
     ) -> str | None:
-        """The text entered (may be empty), or None when cancelled."""
+        """The text entered (may be empty), or None when cancelled. action: the primary
+        button's word."""
         t, root = app.t, app.root
         win = tk.Toplevel(root, bg=t.c["background"])
         win.withdraw()  # placed over the window first, then shown (it flashed at 0, 0)
@@ -6516,7 +6618,7 @@ class TextDialog:
 
         row = frame(body, t)
         row.pack(fill="x", pady=(sp("md"), 0))
-        FlatButton(row, t, "Save", lambda: done(var.get().strip()), "primary", small=True).pack(
+        FlatButton(row, t, action, lambda: done(var.get().strip()), "primary", small=True).pack(
             side="right"
         )
         FlatButton(row, t, "Cancel", lambda: done(None), "ghost", small=True).pack(

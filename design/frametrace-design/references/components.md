@@ -809,7 +809,7 @@ One row is one run, or one **bundle**: runs the user put together by dragging on
 
 ## 39. TEXT DIALOG
 
-The one modal in the app: a single text question (rename a capture, name a group). Section 7's modal, adapted to Tk.
+The one modal in the app: a single text question (rename a capture, name a group, add a map to an extension's list). Section 7's modal, adapted to Tk.
 
 | Property | Value |
 |----------|-------|
@@ -819,7 +819,7 @@ The one modal in the app: a single text question (rename a capture, name a group
 | Title | `--subheading`, `--text1`; counts in it Plex Mono (`Rename (3 runs)`) |
 | Prompt | `--body-sm`, `--text2`, numbers in Plex Mono, 8px above / 16px below |
 | Field | Input (section 3) in `--body-sm`; a select with the user's groups when naming a group |
-| Actions | Right-aligned, 16px above: Cancel (ghost), Save (primary, last). Enter saves, Esc cancels |
+| Actions | Right-aligned, 16px above: Cancel (ghost), Save (primary, last; `Add` when it adds to a list, section 52). Enter saves, Esc cancels |
 
 ## 40. CONFIRM BANNER
 
@@ -987,6 +987,7 @@ An installed extension on its game's profile page (section 46), above the best p
 | Row | The options without a group: silk label + field each, left to right; `Start` (secondary) at its right end unless the extension has a preview |
 | Group | Silk heading, then its fields in a grid (`gui.flow`, as many columns as fit): a checkbox, or silk label + field. Up to three choices outside a table are a segmented control, more a list field |
 | Table | A group whose options name a row and a column: column headings in caption `--text3`, a row heading per row in body-sm `--text2`, each field filling its column so the columns line up; choices are list fields here |
+| List the user adds to | A `choice` with `add`: its list field (never a segmented control), then `Add map` (ghost, small) and, while one of the user's own entries is picked, `Remove` (ghost, small). Add opens the text dialog (section 39, primary button `Add`); what's wrong with the text shows above its prompt |
 | Checklist field | A `multi` option: a read-only list field showing the ticked values (`2X MSAA, 4X MSAA`, or `–`); a click opens the native menu (section 7, desktop app) with a `✓` per ticked value, and it opens again after each tick so several are picked in one go (a click outside closes it) |
 | Preview | When the extension has `preview()`: a `--background` well with a 1px `--border`, its lines in `mono_xs` `--text2`, wrapped to the well; redrawn 200 ms after a field changes. `Start` sits right of it, top-aligned: the plan is the last thing read before starting |
 | Running | Lamp + word (`Running`, `Stopping`, `Done`, `Stopped`, `Failed`), the run's arguments in mono `--text3`, `Stop` or `Close` right; the extension's last 14 lines in a `--background` well |
