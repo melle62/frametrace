@@ -20,6 +20,9 @@
   process in this cloud sandbox, on `main` too. `ruff check .`. The panel and the dialog seen
   in dark and light through a screenshot of the demo window with Auto CS2 Benchmark installed
   (fallback fonts). On Windows: no.
+- Review (Claude work, 2026-12-04): a choice whose label is already in the list for another
+  value is refused in the dialog (`extension.with_choice`, tested): the window's list picks by
+  label, so two entries with one label ran the wrong map.
 - Not checked on Windows: Add map, the dialog and Remove on the dev PC at 100% and 125%; a
   choice added, Frametrace restarted, the choice still picked.
 - Open: Auto CS2 Benchmark 0.6.0 (melle62/frametrace-cs2-auto, feature/map-library) uses it;

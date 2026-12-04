@@ -392,6 +392,18 @@ def test_argv_for_keeps_an_added_choice_and_drops_a_removed_one():
     assert extension.argv_for([LIBRARY], {"--map": "2:gone"}) == ["--map", "2:gone"]  # as before
 
 
+def test_with_choice_adds_once_and_refuses_a_label_twice():
+    dust = {"label": "de_dust2 (1)", "value": "1:de_dust2"}
+    assert extension.with_choice(LIBRARY, [], dust) == [dust]
+    assert extension.with_choice(LIBRARY, [dust], dict(dust)) == [dust]  # not twice
+    own = {"label": "Our map", "value": "ours"}
+    assert extension.with_choice(LIBRARY, [dust], own) == [dust]  # the manifest's own
+    with pytest.raises(extension.ExtensionError, match="in the list already"):
+        extension.with_choice(LIBRARY, [dust], {"label": "de_dust2 (1)", "value": "2:x"})
+    with pytest.raises(extension.ExtensionError, match="in the list already"):
+        extension.with_choice(LIBRARY, [], {"label": "Our map", "value": "9:other"})
+
+
 def test_add_choice_asks_the_extension(tmp_path):
     folder = write_ext(tmp_path / "with", LIBRARY_CODE, options=[LIBRARY])
     inst = extension.Installed(folder, extension.Manifest.read(folder))

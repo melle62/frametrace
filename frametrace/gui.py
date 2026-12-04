@@ -2343,6 +2343,7 @@ class App:
                 return
             try:
                 choice = extension.add_choice(inst, arg, answer)
+                mine_now = extension.with_choice(o, self.ext_added(m.id).get(arg, []), choice)
                 break
             except extension.ExtensionError as e:
                 text, problem = answer, str(e)
@@ -2350,9 +2351,7 @@ class App:
                 text, problem = answer, f"{m.name} couldn't read that: {e}"
         lib = dict(self.settings.get("ext_choices") or {})
         mine = dict(lib.get(m.id) or {})
-        own = {c.get("value") for c in o["choices"]}
-        kept = [c for c in mine.get(arg, []) if c.get("value") != choice["value"]]
-        mine[arg] = kept if choice["value"] in own else [*kept, choice]
+        mine[arg] = mine_now
         lib[m.id] = mine
         self.settings["ext_choices"] = lib
         self.set_ext_value(m.id, arg, choice["value"])  # saves settings.json too

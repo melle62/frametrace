@@ -419,6 +419,20 @@ def add_choice(inst: Installed, arg: str, text: str) -> dict:
     return {"label": out["label"].strip(), "value": out["value"].strip()}
 
 
+def with_choice(option: dict, added: list[dict], choice: dict) -> list[dict]:
+    """The user's choices for an option with "add" once choice is added: last in the list, or
+    left out when it is one of the manifest's own. A label already in the list for another value
+    is refused (ExtensionError): the window's list picks by label."""
+    own = option.get("choices") or []
+    kept = [c for c in added if c.get("value") != choice["value"]]
+    label, value = choice["label"], choice["value"]
+    if any(c.get("label") == label and c.get("value") != value for c in [*own, *kept]):
+        raise ExtensionError(f"{label} is in the list already.")
+    if any(c.get("value") == value for c in own):
+        return kept
+    return [*kept, choice]
+
+
 def run(ext_id: str, argv: list[str], say: Callable[[str], None] = print, **host_args) -> int:
     """Run an installed extension to the end. Files it backed up are put back afterwards, and
     before it starts if an earlier run stopped without doing so. Windows doesn't sleep or turn

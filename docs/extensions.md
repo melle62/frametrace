@@ -91,7 +91,8 @@ Without `add_choice` the text is both label and value. Like `preview`, it runs o
 thread and may look things up (`look`), never change anything.
 
 The user's choices are kept in the window's `settings.json` (`ext_choices`, by extension and
-option) and listed after the manifest's own; the new one is picked. While one of them is
+option) and listed after the manifest's own; the new one is picked. A label already in the
+list for another value is refused in the dialog (`extension.with_choice`). While one of them is
 picked, **Remove** sits next to Add and takes it out of the list (the option goes back to its
 default). A value no longer in the list (removed since) runs as the default
 (`extension.argv_for(options, values, added)`). The command line takes any value, as before:
