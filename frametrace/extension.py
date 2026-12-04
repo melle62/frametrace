@@ -149,7 +149,9 @@ def _options(raw, path: Path) -> list[dict]:
     "--aa 2,4"); its default is a list of values. Any option may name a "group": the window
     draws each group under the row with its own heading, its options in a grid, or as a table
     when they name a "row" and a "column" (one setting per row, say, with a column for each of
-    its fields)."""
+    its fields). A choice with "add" ({"label", "title", "prompt"}, all optional texts) is a
+    list the user adds to: the window shows an Add button that asks for one line of text, and
+    the extension's add_choice(look, arg, text) turns it into a choice (add_choice)."""
     if raw in (None, []):
         return []
     if not isinstance(raw, list):
@@ -181,6 +183,14 @@ def _options(raw, path: Path) -> list[dict]:
                 for c in choices
             ):  # fmt: skip
                 raise ExtensionError(f"{path}: option {arg} needs choices with a label and value")
+        if "add" in o:
+            add = o["add"]
+            if kind != "choice" or not isinstance(add, dict) or not all(
+                isinstance(add.get(k, ""), str) for k in ("label", "title", "prompt")
+            ):  # fmt: skip
+                raise ExtensionError(
+                    f"{path}: option {arg} add is an object of texts, on a choice option"
+                )
         if kind == "multi":
             values = [c.get("value") for c in o["choices"]]
             if not all(isinstance(v, str) and v and "," not in v for v in values):
@@ -198,15 +208,23 @@ def _options(raw, path: Path) -> list[dict]:
     return out
 
 
-def argv_for(options: list[dict], values: dict[str, object]) -> list[str]:
+def argv_for(
+    options: list[dict], values: dict[str, object], added: dict[str, list[dict]] | None = None
+) -> list[str]:
     """The arguments for run(host, argv) from the window's fields: values by "arg", the option's
     default where there's none. An int is kept within min and max; a multi's picks are joined
     with commas in its choices' order; a choice whose value is null, a multi with nothing picked,
-    an empty text and a flag that's off are left out."""
+    an empty text and a flag that's off are left out. added: the choices the user added to each
+    option with "add", by arg; when given, such an option's value must be one of its choices or
+    of those, or its default is used (a choice the user has removed since)."""
     argv: list[str] = []
     for o in options:
         arg, kind = o["arg"], o["kind"]
         v = values.get(arg, o.get("default"))
+        if kind == "choice" and o.get("add") is not None and added is not None:
+            known = {c.get("value") for c in [*o["choices"], *added.get(arg, [])]}
+            if v not in known:
+                v = o.get("default")
         if kind == "int":
             try:
                 n = int(v)  # type: ignore[arg-type]
@@ -344,12 +362,9 @@ PREVIEW_LINES = 12  # the most lines a preview shows
 _previews: dict[Path, tuple[tuple, ModuleType]] = {}
 
 
-def preview(inst: Installed, argv: list[str]) -> list[str] | None:
-    """What the extension would do with these arguments, from its optional
-    preview(look, argv): lines the window shows under its options and redraws as they change (a
-    plan, its order and how long it takes). None when it has none. look is a Lookups: it may
-    find files and read them, never change anything. The window calls it on the thread that
-    draws it, so it must be quick. Errors are the caller's to show."""
+def _preview_module(inst: Installed) -> ModuleType:
+    """The extension's module for the window's own calls (preview, add_choice): kept, and loaded
+    again when its version or __init__.py changes."""
     folder = inst.folder
     try:
         stamp = (inst.manifest.version, (folder / "__init__.py").stat().st_mtime_ns)
@@ -359,12 +374,63 @@ def preview(inst: Installed, argv: list[str]) -> list[str] | None:
     if cached is None or cached[0] != stamp:
         cached = (stamp, load(inst))
         _previews[folder] = cached
-    fn = getattr(cached[1], "preview", None)
+    return cached[1]
+
+
+def preview(inst: Installed, argv: list[str]) -> list[str] | None:
+    """What the extension would do with these arguments, from its optional
+    preview(look, argv): lines the window shows under its options and redraws as they change (a
+    plan, its order and how long it takes). None when it has none. look is a Lookups: it may
+    find files and read them, never change anything. The window calls it on the thread that
+    draws it, so it must be quick. Errors are the caller's to show."""
+    fn = getattr(_preview_module(inst), "preview", None)
     if not callable(fn):
         return None
     out = fn(Lookups(), list(argv))
     lines = [out] if isinstance(out, str) else list(out or [])
     return [str(line)[:300] for line in lines[:PREVIEW_LINES]]
+
+
+CHOICE_CHARS = 200  # the longest label or value add_choice may give
+
+
+def add_choice(inst: Installed, arg: str, text: str) -> dict:
+    """A choice the user adds to an option with "add": {"label": ..., "value": ...}, from the
+    one line of text the window asked for. The extension's optional add_choice(look, arg, text)
+    reads it (a Workshop ID and a map name, say) and returns the choice, or a string that says
+    what's wrong with the text, raised here as ExtensionError for the window to show. Without
+    add_choice the text is both label and value. Like preview(), it runs on the window's
+    thread: quick, and it may look things up (look: a Lookups), never change anything."""
+    text = " ".join(str(text or "").split())
+    if not text:
+        raise ExtensionError("Type something to add first.")
+    fn = getattr(_preview_module(inst), "add_choice", None)
+    if not callable(fn):
+        out: object = {"label": text, "value": text}
+    else:
+        out = fn(Lookups(), arg, text)
+    if isinstance(out, str):
+        raise ExtensionError(out)
+    if not isinstance(out, dict) or not all(
+        isinstance(out.get(k), str) and out[k].strip() and len(out[k]) <= CHOICE_CHARS
+        for k in ("label", "value")
+    ):  # fmt: skip
+        raise ExtensionError(f"{inst.manifest.name} gave no choice for that.")
+    return {"label": out["label"].strip(), "value": out["value"].strip()}
+
+
+def with_choice(option: dict, added: list[dict], choice: dict) -> list[dict]:
+    """The user's choices for an option with "add" once choice is added: last in the list, or
+    left out when it is one of the manifest's own. A label already in the list for another value
+    is refused (ExtensionError): the window's list picks by label."""
+    own = option.get("choices") or []
+    kept = [c for c in added if c.get("value") != choice["value"]]
+    label, value = choice["label"], choice["value"]
+    if any(c.get("label") == label and c.get("value") != value for c in [*own, *kept]):
+        raise ExtensionError(f"{label} is in the list already.")
+    if any(c.get("value") == value for c in own):
+        return kept
+    return [*kept, choice]
 
 
 def run(ext_id: str, argv: list[str], say: Callable[[str], None] = print, **host_args) -> int:
