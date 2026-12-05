@@ -117,7 +117,13 @@ RULES
    have more than 1% of their time in hitches (quality.CLEAN_HITCH_PCT), so no test on that
    tag can become a measured cost: say so, and never propose a test there as one that will
    move a skill's measured numbers (on 2026-12-03 every "Frametrace Mirage v2" run had
-   1.03-1.41%).
+   1.03-1.41%). Then read each run's data.sections[].spike_time_pct and name the sections
+   over 1%: they hold the hitch time (on 2026-12-03, Frametrace Mirage v3's smoke_stack
+   averaged 2.44% and close_quarters 2.00% over 36 runs; long_sightlines and firefight stayed
+   under 0.9%).
+   Write a resolution only as defaultres × defaultresheight read from the same run's
+   game_settings; never infer one from the other (a 2026-12-04 digest wrote 1280×720 for
+   runs at 1280×960).
    List any run with capture.foreground_is_game false (the game wasn't the window in
    front, so it may have run slowed down). In a bundle of three or more runs, the window and
    aggregate.py already leave out a run that disagrees with the others beyond noise (the

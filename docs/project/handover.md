@@ -5,15 +5,15 @@ doc has the state, the decisions and why. Every PR adds an entry to `docs/projec
 Claude's daily report work folds merged entries into this doc. Moved here from the claude.ai
 Project on 2026-11-29 (the Project syncs the repo, so this copy is the one it reads).
 
-**Status (2026-12-03):** alpha. `main` = PR #58 (`67783f5`). Open: PR #60 (the 2026-12-03
-report). `pytest` on Linux (no Tk): 290 pass, 40 skip. CI on Python 3.10 and 3.13.
-Dataset `data` `a69db08` (2026-12-03 02:26 UTC): 165 captures, 36 comparisons, 2
-contributors (Melvin trusted, now under key `5d05acd8…` since PR #45), 16 usable one-change
-pairs (CS2, Dust Benchmark). New since 2026-12-01: 43 runs of the Auto CS2 Benchmark
-extension on "Frametrace Mirage v1" and "v2", CS2 build 27045800; none count yet (hitch time
-over 1%), and their recorded game settings are the CS2 Workshop Tools', not the game's
-(PR #62). The benchmark map is version 3 since 2026-12-03 (runs tagged "Frametrace Mirage
-v3").
+**Status (2026-12-04):** alpha. `main` = PR #64 (`592b881`). Open: PR #65 (community data
+2026-12-04), PR #66 (the 2026-12-04 report). `pytest` on Linux (no Tk): 295 pass, 42 skip. CI on
+Python 3.10 and 3.13. Dataset `data` `8b53cb9` (2026-12-04 02:26 UTC): 215 captures, 37
+comparisons, 16 usable one-change pairs (CS2, Dust Benchmark). CS2 build 27045800. The
+Auto CS2 Benchmark runs on "Frametrace Mirage" v1, v2 and v3 don't count yet: every pair
+fails "both clean" (v3: 41 of 41). On v3 two of the map's four sections hold the hitch time
+(smoke_stack 1.58-3.39%, close_quarters 1.49-2.49% per run; long_sightlines and firefight
+under 0.9%). v3's 2026-12-03 plan (Base 12 runs, 638.8 FPS, spread 2.3%, 1280×960) moved
+no step outside the Base's spread (−1.4% to +1.3%).
 
 ## Docs
 
@@ -199,7 +199,8 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
    session. "Frametrace Mirage v2" bundles agree within about 1.5% across one evening, but
    its runs have 1.03-1.41% hitch time, over the 1% clean bar, so no v2 pair counts yet
    (2026-12-03 report, Outcome). The map is version 3 since 2026-12-03 (a shorter start);
-   whether v3's runs are clean isn't known yet.
+   v3's runs aren't clean either: its smoke_stack and close_quarters sections hold 1.5-3.4%
+   hitch time each (2026-12-04 report). Counted costs come from Dust Benchmark until then.
 2. Windows checks by hand of PR #11, #13, #17, #18, #19 and #28 (lists in AGENTS.md section 2:
    dragging with a real mouse, multi-select, benchmark tags); light mode by Melvin's own eye.
 3. The ForzaTech settings reader for FH6, then FH6 one-change runs.
@@ -211,7 +212,16 @@ and spotting a RAM speed problem (EXPO off), took a lot of manual work.
 
 Folded in from `docs/project/log/` (newest first):
 
-- 2026-12-03: PR #60 (this report's PR): `bots/research.md` rule 10 says when a benchmark's
+- 2026-12-04: PR #66 (this report's PR): `bots/research.md` rule 10 names the sections that
+  hold a benchmark's hitch time when its pairs all fail "both clean", and writes a resolution
+  only as both values read from one run. The Outcome: Mirage v3 can't give a measured cost
+  until smoke_stack and close_quarters hitch less, or the clean check leaves them out (your
+  go); TODAY runs on Dust.
+- 2026-12-03: PR #64 (merged): Windows doesn't sleep or turn the display off while an
+  extension runs (`process.keep_awake`). Open: a plan longer than the sleep timer on the dev PC.
+- 2026-12-03: PR #63 (merged): an extension's options as a planner: groups, tables, `multi`
+  values, and a `preview(look, argv)` of the plan beside Start. Open: the panel on the dev PC.
+- 2026-12-03: PR #60 (merged): `bots/research.md` rule 10 says when a benchmark's
   pairs all fail "both clean" (Mirage v2), lists background runs and whether their bundle left
   them out, reads a vanished contributor key as PR #45's new key, and never reads a Base's
   settings from a run that recorded the Workshop Tools' config. The report's Outcome corrects
