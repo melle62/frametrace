@@ -124,6 +124,14 @@ RULES
    Write a resolution only as defaultres × defaultresheight read from the same run's
    game_settings; never infer one from the other (a 2026-12-04 digest wrote 1280×720 for
    runs at 1280×960).
+   When a benchmark's Base runs in blocks between tests (a long run), compare each test bundle
+   with the Base blocks on either side of it, and give the spread of the block averages (on
+   2026-12-04, "Frametrace Mirage v3" Base `20261203-221518-cs2`: 64 runs in 8 blocks over
+   6.5 h, drift 0.7%).
+   When a run's label names another map or benchmark than its tag, say so and don't use it as
+   a Base or a test until Melvin confirms the tag (2026-12-04: "FPSFreq 1",
+   `20261204-072542-cs2`, tagged "de_dust2 (3240880604, 2026-02-01)", ran 819.6 FPS against
+   that tag's Base at about 909 with the same settings).
    List any run with capture.foreground_is_game false (the game wasn't the window in
    front, so it may have run slowed down). In a bundle of three or more runs, the window and
    aggregate.py already leave out a run that disagrees with the others beyond noise (the
